@@ -25,7 +25,7 @@ muda = { version = "0.22", default-features = false }
 
 # For the two undocumented uxtheme ordinals that make popup menus dark — see `dark.rs`. Pinned to the
 # range muda already requires so the tree holds one copy of it rather than two.
-windows-sys = { version = ">=0.60, <=0.61", features = [
+windows-sys = { version = ">=0.60, <=0.101", features = [
     "Win32_Foundation",
     "Win32_System_LibraryLoader",
     "Win32_System_Console",
