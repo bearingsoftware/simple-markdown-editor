@@ -50,14 +50,27 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   # **The sweep's lap length, and the per-shard cap that sizes it** (MDEDIT-191). A lap is
-  # `MUTANTS_SWEEP_RUNS` weekly runs of `MUTANTS_MAX_SHARDS` shards each, so the workspace is split
-  # into `MUTANTS_SWEEP_RUNS * MUTANTS_MAX_SHARDS` round-robin shards. Raise the first as the
-  # workspace grows; a shard over `MUTANTS_SWEEP_PER_SHARD` is annotated. Sized from run 40408425052
+  # `MUTANTS_SWEEP_RUNS` weekly runs. Raise it as the workspace grows, but it rehashes every file into a new slice
+  # (MDEDIT-217), so a slice that is too heavy gets more shards first: the plan runs
+  # `ceil(mutants / MUTANTS_SWEEP_PER_SHARD)` of them, at most `MUTANTS_SWEEP_MAX_SHARDS`.
+  #
+  # **A slice is a set of source files, not a stretch of the mutant list (MDEDIT-217).** It used to
+  # be `--shard g/96` over the global mutant index, so one mutant added anywhere moved every later
+  # one into another shard: runs 45128546666 and 45399084717 were two laps over a different tree
+  # and their shards had no mutants in common. Now `.github/scripts/sweep-scope.sh` gives each file
+  # to slice `cksum(path) mod (RUNS - HEAVY_SLICES)`, and its shards split that slice's own
+  # mutants. An edit moves mutants only inside its file's slice. `MUTANTS_HEAVY_FILE` holds 2702 of
+  # the workspace's 7392 mutants, more than a whole slice can carry, so it gets the last
+  # `MUTANTS_HEAVY_SLICES` slices to itself, round-robin over their shards (so only its own
+  # slices reshuffle). Sized from run 40408425052
   # (slice 0 at N=8): a mutant costs about 15 s on the heavy shards, and 146 mutants a shard ran shard
   # 2 out of its 40-minute budget with 35 survivors found and the rest untested. Sixteen slices halve
   # the work per shard, and 80 is the cap that keeps a shard inside the budget at that cost.
   MUTANTS_SWEEP_RUNS: 16
   MUTANTS_SWEEP_PER_SHARD: 80
+  MUTANTS_HEAVY_FILE: crates/app/src/editor.rs
+  MUTANTS_HEAVY_SLICES: 6
+  MUTANTS_SWEEP_MAX_SHARDS: 12
   # **One copy, read by both jobs**, because the count `plan` emits and the set the shards run have
   # to be the same set. Two lists that must agree is how MDEDIT-155 happened.
   #
@@ -279,25 +292,42 @@ jobs:
           set -o pipefail
 
           if [ "$MODE" = sweep ]; then
-            # **Each global shard is counted with the same flags the mutate step will use**, so the
-            # count is of the set that shard runs. A shard over the cap is annotated, not failed: the
-            # cap is a budget, and the sweep's own report is what says whether the budget held.
-            T=$((MUTANTS_SWEEP_RUNS * MUTANTS_MAX_SHARDS))
-            total=0
-            for s in $(seq 0 $((MUTANTS_MAX_SHARDS - 1))); do
-              g=$((SLICE * MUTANTS_MAX_SHARDS + s))
-              if ! cargo mutants --list $MUTANTS_EXCLUDES --shard "$g/$T" --sharding round-robin > /tmp/sweep-$s.list; then
-                echo "::error title=Sweep list failed::cargo-mutants --list failed for global shard $g of $T. A count of zero here would hide it, so the plan fails (MDEDIT-191)."
+            # **Each shard is counted with the same scope the mutate step will use**, from the same
+            # script, so the count is of the set that shard runs. A light slice gets as many shards as
+            # keep each under `MUTANTS_SWEEP_PER_SHARD`, between 1 and `MUTANTS_SWEEP_MAX_SHARDS`
+            # (MDEDIT-217); a heavy slice is a fixed `MUTANTS_MAX_SHARDS` of the one big file.
+            scope_of() {
+              mapfile -t scope < <(bash .github/scripts/sweep-scope.sh "$@")
+              if [ "${#scope[@]}" -eq 0 ]; then
+                echo "::error title=Sweep scope failed::sweep-scope.sh gave slice $SLICE no scope for '$*'. A count of zero here would hide it, so the plan fails (MDEDIT-217)."
                 echo "shards=[]" >> "$GITHUB_OUTPUT"
                 exit 1
               fi
-              n=$(grep -c '' /tmp/sweep-$s.list || true)
-              n=${n:-0}
-              total=$((total + n))
-              echo "global shard $g of $T: $n mutant(s)"
-              if [ "$n" -gt "$MUTANTS_SWEEP_PER_SHARD" ]; then
-                echo "::warning title=Sweep shard over its cap::global shard $g of $T has $n mutants, over the $MUTANTS_SWEEP_PER_SHARD cap. Raise MUTANTS_SWEEP_RUNS so each slice is smaller (MDEDIT-191)."
+            }
+            list_scope() {
+              if ! cargo mutants --list $MUTANTS_EXCLUDES "${scope[@]}" --sharding round-robin > "$1"; then
+                echo "::error title=Sweep list failed::cargo-mutants --list failed for slice $SLICE. A count of zero here would hide it, so the plan fails (MDEDIT-191)."
+                echo "shards=[]" >> "$GITHUB_OUTPUT"
+                exit 1
               fi
+              n=$(grep -c '' "$1" || true)
+              n=${n:-0}
+            }
+            if [ "$SLICE" -ge $((MUTANTS_SWEEP_RUNS - MUTANTS_HEAVY_SLICES)) ]; then
+              T=$MUTANTS_MAX_SHARDS
+            else
+              scope_of "$SLICE" 0 1
+              list_scope /tmp/sweep-all.list
+              T=$(( (n + MUTANTS_SWEEP_PER_SHARD - 1) / MUTANTS_SWEEP_PER_SHARD ))
+              [ "$T" -lt 1 ] && T=1
+              [ "$T" -gt "$MUTANTS_SWEEP_MAX_SHARDS" ] && T=$MUTANTS_SWEEP_MAX_SHARDS
+            fi
+            total=0
+            for s in $(seq 0 $((T - 1))); do
+              scope_of "$SLICE" "$s" "$T"
+              list_scope /tmp/sweep-$s.list
+              total=$((total + n))
+              echo "slice $SLICE shard $s of $T: $n mutant(s)"
             done
             if [ "$total" -eq 0 ]; then
               echo "::error title=Sweep generated no mutants::cargo-mutants listed nothing for slice $SLICE of $MUTANTS_SWEEP_RUNS. The whole workspace cannot generate none, so something is wrong with the list (MDEDIT-191)."
@@ -307,8 +337,8 @@ jobs:
             fi
             echo "mutants=$total" >> "$GITHUB_OUTPUT"
             echo "total=$T" >> "$GITHUB_OUTPUT"
-            echo "shards=[$(seq -s, 0 $((MUTANTS_MAX_SHARDS - 1)))]" >> "$GITHUB_OUTPUT"
-            echo "$total mutants over $MUTANTS_MAX_SHARDS shard(s) of global slice $SLICE, round-robin of $T"
+            echo "shards=[$(seq -s, 0 $((T - 1)))]" >> "$GITHUB_OUTPUT"
+            echo "$total mutants over $T shard(s) of slice $SLICE"
             exit 0
           fi
 
@@ -486,7 +516,15 @@ jobs:
               line="$(date -u +%FT%TZ) MemAvailableKB=$avail SwapFreeKB=$swap rootAvailB=$root mutantsScratchB=${scratch:-0} topRssKB_comm=$top testProcs_RssKB=$group mutant_log=$current"
               echo "sample $line"
               echo "$line" >> /tmp/resource-samples.log
-              sleep 30
+              # MDEDIT-217: slice 7 lost a runner twice with no log, so the lines that matter are the
+              # ones just before memory ran out. Under 10 GB the sample is every 5 s and names the
+              # five largest processes, so whatever the live log shows last says what was growing.
+              if [ "$avail" -lt 10000000 ]; then
+                echo "sample-top5 $(date -u +%FT%TZ) mutant_log=$current: $(ps -eo rss=,comm= --sort=-rss | sed -n 1,5p | tr -s ' ' | tr '\n' ';')" | tee -a /tmp/resource-samples.log
+                sleep 5
+              else
+                sleep 30
+              fi
             done
           ) &
           sampler=$!
@@ -498,35 +536,48 @@ jobs:
           # scripts match too, but never reach 3 GB) together hold over 3 GB. The floor was 2 GB until
           # run 45094735750, where shard 5 fell to 176 MB after a kill. If a run dips below 1 GB, a
           # cgroup `MemoryMax` backstop is the next step; capping nextest threads costs shard time and
-          # nothing shows it is needed. **A killed mutant counts as caught, not timed out, on
+          # nothing shows it is needed.
+          #
+          # **MDEDIT-217: the threshold is 8 GB and the poll is 0.25 s, because a shard still died.**
+          # Slice 7's toml, ini and xml lexer mutants (`+` to `*` on a cursor, so the lexer never
+          # advances and pushes spans forever) take four parallel test processes from nothing to
+          # 6-12 GB in about 30 s, and nearly every shard of run 46532911344 passed through 4-9 GB
+          # available. Two runs lost a runner at ~51 min with no log, so at 4 GB the watchdog was
+          # racing the kernel: once the box thrashes, a shell loop stops being scheduled before it
+          # sees the number. Acting at 8 GB leaves headroom for it to be late.
+          #
+          # **A killed mutant counts as caught, not timed out, on
           # purpose:** tests that blow past 3 GB are behaviour a test observed.
           (
             last_log=0
             while :; do
-              if [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 4000000 ]; then
+              if [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8000000 ]; then
                 procs=$(testprocs)
                 total=$(echo "$procs" | awk '{s+=$2} END {print s+0}')
                 if [ "$total" -gt 3000000 ]; then
-                  echo "memory watchdog: MemAvailable under 4 GB, killing $(echo "$procs" | wc -l) test process(es) holding ${total} KB: $(echo $procs | cut -c1-200)"
+                  echo "memory watchdog: MemAvailable under 8 GB, killing $(echo "$procs" | wc -l) test process(es) holding ${total} KB: $(echo $procs | cut -c1-200) (mutant_log=$(ls -t mutants.out/log 2>/dev/null | head -1))" | tee -a /tmp/resource-samples.log
                   echo "$procs" | awk '{print $1}' | xargs kill -KILL 2>/dev/null
                 elif [ $((SECONDS - last_log)) -ge 60 ]; then
                   last_log=$SECONDS
                   echo "memory watchdog: low memory, no runaway test (test processes hold ${total} KB; top: $(ps -eo rss=,args= --sort=-rss | sed -n 1p | cut -c1-200))"
                 fi
               fi
-              sleep 1
+              sleep 0.25
             done
           ) &
           watchdog=$!
           trap 'kill "$sampler" "$watchdog" 2>/dev/null' EXIT
           # **The only difference between the two modes is the scope.** A diff shard mutates its
-          # share of the diff; a sweep shard mutates its round-robin share of the whole workspace,
-          # which is global shard `slice * MAX_SHARDS + shard` of `N * MAX_SHARDS`.
+          # share of the diff; a sweep shard mutates its share of its slice's files, as the plan
+          # counted them (MDEDIT-217).
           if [ "$MODE" = sweep ]; then
-            g=$(( SLICE * MUTANTS_MAX_SHARDS + SHARD ))
-            scope=(--shard "$g/$SHARDS")
-            where="global shard $g of $SHARDS (sweep slice $SLICE)"
-            advice="Raise MUTANTS_SWEEP_RUNS so each slice is smaller:"
+            mapfile -t scope < <(bash .github/scripts/sweep-scope.sh "$SLICE" "$SHARD" "$SHARDS")
+            if [ "${#scope[@]}" -eq 0 ]; then
+              echo "::error title=Sweep scope failed::sweep-scope.sh gave slice $SLICE shard $SHARD no scope (MDEDIT-217)."
+              exit 1
+            fi
+            where="shard $SHARD of $SHARDS (sweep slice $SLICE)"
+            advice="Raise MUTANTS_SWEEP_MAX_SHARDS or lower MUTANTS_SWEEP_PER_SHARD so the slice has more shards:"
             advice+=" the sweep cap is deliberate, and the job's own 55-minute limit"
             advice+=" is the ceiling (MDEDIT-171, MDEDIT-191)."
           else
@@ -630,6 +681,8 @@ jobs:
           df -h / "$GITHUB_WORKSPACE"
           echo "last samples:"
           tail -n 20 /tmp/resource-samples.log || true
+          echo "kernel OOM and hung-task lines:"
+          sudo dmesg 2>/dev/null | grep -Ei 'out of memory|oom-kill|killed process|hung task' | tail -n 20 || true
 
       - name: Keep the resource samples
         if: always()
@@ -668,6 +721,7 @@ jobs:
         id: compare
         env:
           SLICE: ${{ needs.plan.outputs.slice }}
+          EXPECTED: ${{ needs.plan.outputs.total }}
           PLAN_RESULT: ${{ needs.plan.result }}
           MUTANTS_RESULT: ${{ needs.mutants.result }}
         run: |
@@ -678,12 +732,12 @@ jobs:
             count=$(find /tmp/reports -mindepth 1 -maxdepth 1 -type d -name 'mutants-report-shard-*' | wc -l)
           fi
           missing=""
-          for s in $(seq 0 $((MUTANTS_MAX_SHARDS - 1))); do
+          for s in $(seq 0 $((${EXPECTED:-0} - 1))); do
             [ -f "/tmp/reports/mutants-report-shard-$s/shard-done" ] || missing="$missing $s"
           done
-          if [ "$count" -ne "$MUTANTS_MAX_SHARDS" ] || [ -n "$missing" ]; then
+          if [ "$count" -ne "${EXPECTED:-0}" ] || [ -n "$missing" ]; then
             reports_ok=0
-            echo "::error title=Sweep shards did not all finish::Expected $MUTANTS_MAX_SHARDS mutants-report-shard-* artifacts, each with a shard-done marker. Found $count artifact(s); shard(s) without a marker:${missing:- none}. A shard that ran out of time, failed its baseline or failed to install does not finish, and an unfinished shard leaves part of the workspace unchecked (MDEDIT-191)."
+            echo "::error title=Sweep shards did not all finish::Expected $EXPECTED mutants-report-shard-* artifacts, each with a shard-done marker. Found $count artifact(s); shard(s) without a marker:${missing:- none}. A shard that ran out of time, failed its baseline or failed to install does not finish, and an unfinished shard leaves part of the workspace unchecked (MDEDIT-191)."
           fi
           echo "reports_ok=$reports_ok" >> "$GITHUB_OUTPUT"
 
@@ -708,9 +762,10 @@ jobs:
           echo "new=$new" >> "$GITHUB_OUTPUT"
 
           # Baseline entries for the files this slice mutated, that did not reappear. Another slice
-          # may own them, so this is a list to read, not a failure.
+          # may own them, so this is a list to read, not a failure. The heavy file is left out: it is
+          # spread over several slices, so its entries would read as fixed in every slice but one.
           cat /tmp/missed.txt /tmp/timeout.txt /tmp/caught.txt | sed -E 's/^([^:]+):.*/\1/' \
-            | LC_ALL=C sort -u > /tmp/slice-files.txt
+            | grep -vxF "$MUTANTS_HEAVY_FILE" | LC_ALL=C sort -u > /tmp/slice-files.txt
           awk 'NR == FNR { f[$0] = 1; next } { p = $0; sub(/^[A-Z]+ /, "", p); sub(/:.*/, "", p); if (p in f) print }' \
             /tmp/slice-files.txt /tmp/baseline.txt > /tmp/baseline-slice.txt
           LC_ALL=C comm -23 /tmp/baseline-slice.txt /tmp/current.txt > /tmp/fixed.txt
@@ -720,7 +775,7 @@ jobs:
           {
             echo "## Mutants sweep: slice $SLICE of $MUTANTS_SWEEP_RUNS (MDEDIT-191)"
             echo
-            echo "- Shards with a shard-done marker: $count of $MUTANTS_MAX_SHARDS"
+            echo "- Shards with a shard-done marker: $count of $EXPECTED"
             echo "- Known survivors and timeouts (in the baseline): $known"
             echo "- New, not in the baseline: $new"
             echo "- Plan: $PLAN_RESULT, shards: $MUTANTS_RESULT"
