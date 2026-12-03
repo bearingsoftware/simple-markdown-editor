@@ -516,7 +516,15 @@ jobs:
               line="$(date -u +%FT%TZ) MemAvailableKB=$avail SwapFreeKB=$swap rootAvailB=$root mutantsScratchB=${scratch:-0} topRssKB_comm=$top testProcs_RssKB=$group mutant_log=$current"
               echo "sample $line"
               echo "$line" >> /tmp/resource-samples.log
-              sleep 30
+              # MDEDIT-217: slice 7 lost a runner twice with no log, so the lines that matter are the
+              # ones just before memory ran out. Under 10 GB the sample is every 5 s and names the
+              # five largest processes, so whatever the live log shows last says what was growing.
+              if [ "$avail" -lt 10000000 ]; then
+                echo "sample-top5 $(date -u +%FT%TZ) mutant_log=$current: $(ps -eo rss=,comm= --sort=-rss | sed -n 1,5p | tr -s ' ' | tr '\n' ';')" | tee -a /tmp/resource-samples.log
+                sleep 5
+              else
+                sleep 30
+              fi
             done
           ) &
           sampler=$!
@@ -528,23 +536,33 @@ jobs:
           # scripts match too, but never reach 3 GB) together hold over 3 GB. The floor was 2 GB until
           # run 45094735750, where shard 5 fell to 176 MB after a kill. If a run dips below 1 GB, a
           # cgroup `MemoryMax` backstop is the next step; capping nextest threads costs shard time and
-          # nothing shows it is needed. **A killed mutant counts as caught, not timed out, on
+          # nothing shows it is needed.
+          #
+          # **MDEDIT-217: the threshold is 8 GB and the poll is 0.25 s, because a shard still died.**
+          # Slice 7's toml, ini and xml lexer mutants (`+` to `*` on a cursor, so the lexer never
+          # advances and pushes spans forever) take four parallel test processes from nothing to
+          # 6-12 GB in about 30 s, and nearly every shard of run 46532911344 passed through 4-9 GB
+          # available. Two runs lost a runner at ~51 min with no log, so at 4 GB the watchdog was
+          # racing the kernel: once the box thrashes, a shell loop stops being scheduled before it
+          # sees the number. Acting at 8 GB leaves headroom for it to be late.
+          #
+          # **A killed mutant counts as caught, not timed out, on
           # purpose:** tests that blow past 3 GB are behaviour a test observed.
           (
             last_log=0
             while :; do
-              if [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 4000000 ]; then
+              if [ "$(awk '/MemAvailable/ {print $2}' /proc/meminfo)" -lt 8000000 ]; then
                 procs=$(testprocs)
                 total=$(echo "$procs" | awk '{s+=$2} END {print s+0}')
                 if [ "$total" -gt 3000000 ]; then
-                  echo "memory watchdog: MemAvailable under 4 GB, killing $(echo "$procs" | wc -l) test process(es) holding ${total} KB: $(echo $procs | cut -c1-200)"
+                  echo "memory watchdog: MemAvailable under 8 GB, killing $(echo "$procs" | wc -l) test process(es) holding ${total} KB: $(echo $procs | cut -c1-200) (mutant_log=$(ls -t mutants.out/log 2>/dev/null | head -1))" | tee -a /tmp/resource-samples.log
                   echo "$procs" | awk '{print $1}' | xargs kill -KILL 2>/dev/null
                 elif [ $((SECONDS - last_log)) -ge 60 ]; then
                   last_log=$SECONDS
                   echo "memory watchdog: low memory, no runaway test (test processes hold ${total} KB; top: $(ps -eo rss=,args= --sort=-rss | sed -n 1p | cut -c1-200))"
                 fi
               fi
-              sleep 1
+              sleep 0.25
             done
           ) &
           watchdog=$!
@@ -663,6 +681,8 @@ jobs:
           df -h / "$GITHUB_WORKSPACE"
           echo "last samples:"
           tail -n 20 /tmp/resource-samples.log || true
+          echo "kernel OOM and hung-task lines:"
+          sudo dmesg 2>/dev/null | grep -Ei 'out of memory|oom-kill|killed process|hung task' | tail -n 20 || true
 
       - name: Keep the resource samples
         if: always()
