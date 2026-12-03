@@ -440,7 +440,7 @@ impl MenuBar {
         let recent_ids = Arc::clone(&self.recent_ids);
         let context_ids = Arc::clone(&self.context_ids);
         let encoding_ids = Arc::clone(&self.encoding_ids);
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             if let Some(command) = commands.get(&event.id).copied() {
                 deliver(command);
                 return;
@@ -468,7 +468,7 @@ impl MenuBar {
             if let Some(index) = index {
                 deliver(Command::OpenRecent(index));
             }
-        }));
+        })));
     }
 }
 
