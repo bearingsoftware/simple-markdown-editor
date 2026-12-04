@@ -1252,50 +1252,24 @@ MISSED crates/language/src/lib.rs: replace Marker::is_block -> bool with true
 MISSED crates/language/src/lib.rs: replace Segment::is_marker -> bool with false
 MISSED crates/language/src/lib.rs: replace Segment::is_marker -> bool with true
 MISSED crates/language/src/lib.rs: replace Segment::span -> ByteSpan with Default::default()
-MISSED crates/markers/src/classify.rs: delete match arm Tag::DefinitionList | Tag::DefinitionListTitle | Tag::DefinitionListDefinition in block_kind
-MISSED crates/markers/src/classify.rs: delete match arm Tag::FootnoteDefinition(_) in block_kind
-MISSED crates/markers/src/classify.rs: delete match arm Tag::HtmlBlock in block_kind
-MISSED crates/markers/src/classify.rs: delete match arm Tag::Table(_) in block_kind
-MISSED crates/markers/src/classify.rs: delete match arm Tag::Table(_) in marker_for
-MISSED crates/markers/src/classify.rs: delete match arm Tag::TableCell in block_kind
-MISSED crates/markers/src/classify.rs: delete match arm Tag::TableHead | Tag::TableRow in block_kind
 MISSED crates/markers/src/classify.rs: replace && with || in normalise_line_syntax
-MISSED crates/markers/src/classify.rs: replace + with * in mark_escapes
 MISSED crates/markers/src/classify.rs: replace + with * in mark_escapes
 MISSED crates/markers/src/classify.rs: replace + with * in normalise_line_syntax
 MISSED crates/markers/src/classify.rs: replace + with * in walk
-MISSED crates/markers/src/classify.rs: replace + with - in normalise_line_syntax
-MISSED crates/markers/src/classify.rs: replace - with / in label_end
 MISSED crates/markers/src/classify.rs: replace / with % in walk
 MISSED crates/markers/src/classify.rs: replace / with * in walk
 MISSED crates/markers/src/classify.rs: replace < with <= in fill
-MISSED crates/markers/src/classify.rs: replace < with <= in mark_escapes
 MISSED crates/markers/src/classify.rs: replace < with <= in walk
-MISSED crates/markers/src/classify.rs: replace < with > in mark_escapes
-MISSED crates/markers/src/classify.rs: replace <= with > in mark_escapes
 MISSED crates/markers/src/classify.rs: replace closes_block -> bool with false
 MISSED crates/markers/src/classify.rs: replace | with ^ in options
 MISSED crates/markers/src/classify.rs: replace | with ^ in options
 MISSED crates/markers/src/classify.rs: replace | with ^ in options
 MISSED crates/markers/src/classify.rs: replace | with ^ in options
 MISSED crates/markers/src/classify.rs: replace || with && in is_block_prefix
-MISSED crates/markers/src/lib.rs: replace + with * in shift
-MISSED crates/markers/src/lib.rs: replace + with * in shift
 MISSED crates/markers/src/lib.rs: replace + with - in shift
-MISSED crates/markers/src/lib.rs: replace -= with += in floor_boundary
-MISSED crates/markers/src/lib.rs: replace -= with /= in floor_boundary
-MISSED crates/markers/src/lib.rs: replace <impl Language for Markdown>::analyze -> Analysis with Default::default()
-MISSED crates/markers/src/lib.rs: replace <impl Language for Markdown>::conceals -> bool with false
-MISSED crates/markers/src/lib.rs: replace <impl Language for Markdown>::name -> &'static str with ""
-MISSED crates/markers/src/lib.rs: replace <impl Language for Markdown>::name -> &'static str with "xyzzy"
-MISSED crates/markers/src/lib.rs: replace == with != in analyze_at
 MISSED crates/markers/src/lib.rs: replace == with != in analyze_region
-MISSED crates/markers/src/lib.rs: replace > with < in floor_boundary
-MISSED crates/markers/src/lib.rs: replace > with == in floor_boundary
 MISSED crates/markers/src/lib.rs: replace > with >= in floor_boundary
-MISSED crates/markers/src/lib.rs: replace analyze_at -> Analysis with Default::default()
 MISSED crates/markers/src/lib.rs: replace analyze_region -> Analysis with Default::default()
-MISSED crates/markers/src/lib.rs: replace bench::analyze_with -> Analysis with Default::default()
 MISSED crates/markers/src/lib.rs: replace bench::options -> Options with Default::default()
 MISSED crates/markers/src/lib.rs: replace shift -> ByteSpan with Default::default()
 MISSED crates/offsets/src/lib.rs: replace * with + in LayoutPos::to_physical
@@ -1521,10 +1495,6 @@ TIMEOUT crates/json/src/validate.rs: replace += with -= in Checker<'a>::escape
 TIMEOUT crates/json/src/validate.rs: replace += with -= in Checker<'a>::string
 TIMEOUT crates/json/src/validate.rs: replace Checker<'a>::advance_one with ()
 TIMEOUT crates/json/src/validate.rs: replace Checker<'a>::escape with ()
-TIMEOUT crates/markers/src/classify.rs: replace += with *= in mark_escapes
-TIMEOUT crates/markers/src/classify.rs: replace += with *= in mark_escapes
-TIMEOUT crates/markers/src/classify.rs: replace += with *= in mark_escapes
-TIMEOUT crates/markers/src/classify.rs: replace += with *= in normalise_line_syntax
 TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::run
 TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::string
 TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::whitespace_end

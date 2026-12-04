@@ -9,7 +9,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use mdedit_markers::{Marker, Segment, SegmentKind, segment};
+use mdedit_markers::{BlockKind, Marker, Segment, SegmentKind, analyze, segment};
 use mdedit_offsets::ByteOffset;
 
 /// Everything the partition promises, in one place.
@@ -608,5 +608,156 @@ fn mdedit_216_real_list_markers_survive() {
             .map(|seg| &source[seg.span().start().get()..seg.span().end().get()])
             .collect();
         assert_eq!(found, expected, "{source:?}");
+    }
+}
+
+// ---- MDEDIT-218: mutants the first full sweep left alive ----
+
+fn marker_texts<'a>(source: &'a str, segments: &[Segment], wanted: Marker) -> Vec<&'a str> {
+    segments
+        .iter()
+        .filter(|seg| seg.kind() == SegmentKind::Marker(wanted))
+        .map(|seg| seg.span().slice(source))
+        .collect()
+}
+
+fn block_kinds(source: &str) -> Vec<BlockKind> {
+    assert_partitions(source, "mdedit-218 blocks");
+    analyze(source)
+        .blocks
+        .iter()
+        .map(mdedit_markers::Block::kind)
+        .collect()
+}
+
+/// Runs `work` on its own thread and fails the test, rather than hanging it, if it does not return.
+fn finishes_within<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> R {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    receiver
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the analysis did not finish: a loop has stopped making progress")
+}
+
+#[test]
+fn mdedit_218_every_block_kind_the_parser_opens_is_reported() {
+    let table = block_kinds("| a | b |\n|---|---|\n| 1 | 2 |\n");
+    assert_eq!(
+        table,
+        vec![
+            BlockKind::Table,
+            BlockKind::TableRow,
+            BlockKind::TableCell,
+            BlockKind::TableCell,
+            BlockKind::TableRow,
+            BlockKind::TableCell,
+            BlockKind::TableCell,
+        ]
+    );
+    assert_eq!(
+        block_kinds("[^1]: note\n"),
+        vec![BlockKind::Other, BlockKind::Paragraph]
+    );
+    assert_eq!(block_kinds("<div>\nx\n</div>\n"), vec![BlockKind::Html]);
+    assert_eq!(
+        block_kinds("Term\n: def\n"),
+        vec![BlockKind::Other, BlockKind::Other, BlockKind::Other]
+    );
+}
+
+#[test]
+fn mdedit_218_a_table_is_syntax_everywhere_the_cells_are_not() {
+    let source = "| a | b |\n|---|---|\n| 1 | 2 |\n";
+    let segments = assert_partitions(source, "mdedit-218 table");
+    assert_marker_shapes(source, &segments, "mdedit-218 table");
+
+    assert_eq!(
+        marker_texts(source, &segments, Marker::Table),
+        vec!["| ", " | ", " |", "|---|---|", "| ", " | ", " |"]
+    );
+}
+
+#[test]
+fn mdedit_218_a_footnote_label_ends_exactly_where_its_spacing_does() {
+    for (source, label) in [
+        ("[^a]:[x]: /u\n", "[^a]:"),
+        ("[^a]: [x]: /u\n", "[^a]: "),
+        ("[^a]:  [x]: /u\n", "[^a]:  "),
+    ] {
+        let segments = assert_partitions(source, "mdedit-218 label");
+        assert_eq!(
+            marker_texts(source, &segments, Marker::Footnote),
+            vec![label],
+            "{source:?}"
+        );
+    }
+}
+
+#[test]
+fn mdedit_218_a_list_on_the_second_line_keeps_its_bullet() {
+    let source = "\n- a\n";
+    let segments = assert_partitions(source, "mdedit-218 leading newline");
+    assert_eq!(
+        marker_texts(source, &segments, Marker::ListItem),
+        vec!["- "]
+    );
+}
+
+#[test]
+fn mdedit_218_a_quote_prefix_with_no_space_in_it_is_still_the_quotes() {
+    let source = "> > 1. one\n>>\n>>   two";
+    let segments = assert_partitions(source, "mdedit-218 quote");
+    assert_marker_shapes(source, &segments, "mdedit-218 quote");
+    assert_eq!(
+        marker_texts(source, &segments, Marker::BlockQuote),
+        vec!["> > ", ">>", ">>   "]
+    );
+}
+
+#[test]
+fn mdedit_218_escapes_mark_a_backslash_only_where_it_escapes() {
+    for (source, escapes) in [
+        ("a\\*b", 1),
+        ("\\a", 0),
+        ("`a\\*`", 0),
+        ("`a` `b\\*`", 0),
+        ("`a` \\*", 1),
+        ("`a\\*` \\*", 1),
+    ] {
+        let segments = assert_partitions(source, "mdedit-218 escapes");
+        assert_eq!(
+            marker_texts(source, &segments, Marker::Escape).len(),
+            escapes,
+            "{source:?}"
+        );
+    }
+}
+
+#[test]
+fn mdedit_218_a_backslash_ending_the_document_does_not_fail_the_parse() {
+    // A panic inside the locator is contained and comes back as one content segment with no blocks,
+    // which tiles, so only the block list can say the parse really happened.
+    for source in ["a\\", "`a` \\", "\\"] {
+        assert_partitions(source, "mdedit-218 trailing backslash");
+        assert!(
+            !analyze(source).blocks.is_empty(),
+            "{source:?}: the analysis fell back to all-content"
+        );
+    }
+}
+
+#[test]
+fn mdedit_218_the_locators_loops_all_make_progress() {
+    for source in [
+        "\\*a",
+        "- item\n- item",
+        "`c` text \\*",
+        "a `b` \\* `c\\*` d\n",
+    ] {
+        let owned = source.to_owned();
+        let analysis = finishes_within(move || analyze(&owned));
+        assert!(!analysis.blocks.is_empty(), "{source:?}");
     }
 }
