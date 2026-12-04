@@ -44,3 +44,13 @@ fn length_of_an_inverted_span_saturates_rather_than_wrapping() {
     assert_eq!(span(6, 2).len(), 0);
     assert!(span(6, 2).is_empty());
 }
+
+#[test]
+fn a_raw_range_becomes_a_span_with_both_ends() {
+    assert_eq!(ByteSpan::from(3..9), span(3, 9));
+}
+
+#[test]
+fn a_span_displays_as_its_range() {
+    assert_eq!(span(3, 9).to_string(), "3..9");
+}

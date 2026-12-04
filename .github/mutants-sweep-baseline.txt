@@ -1142,19 +1142,6 @@ MISSED crates/document/src/table.rs: replace < with == in Document::delete_table
 MISSED crates/document/src/table.rs: replace < with > in Document::delete_table_column
 MISSED crates/document/src/table.rs: replace match guard !escaped with true in split_row
 MISSED crates/document/src/table.rs: replace || with && in Document::caret_cell
-MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(Vec::new())
-MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(vec![0])
-MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(vec![1])
-MISSED crates/file/src/lib.rs: replace LoadedFile::set_newline with ()
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (None, 0)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (None, 1)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(0), 0)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(0), 1)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(1), 0)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(1), 1)
-MISSED crates/file/src/lib.rs: replace match guard error.kind() == io::ErrorKind::NotFound with true in matches_stamp
-MISSED crates/file/src/lib.rs: replace save_new -> Result<(), FileError> with Ok(())
-MISSED crates/file/src/lib.rs: replace temp_name -> String with "xyzzy".into()
 MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
 MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
 MISSED crates/highlight/src/lib.rs: replace && with || in syntaxes_that_error_in
@@ -1298,31 +1285,7 @@ MISSED crates/markers/src/lib.rs: replace analyze_region -> Analysis with Defaul
 MISSED crates/markers/src/lib.rs: replace bench::analyze_with -> Analysis with Default::default()
 MISSED crates/markers/src/lib.rs: replace bench::options -> Options with Default::default()
 MISSED crates/markers/src/lib.rs: replace shift -> ByteSpan with Default::default()
-MISSED crates/offsets/src/lib.rs: replace * with + in LayoutPos::to_physical
-MISSED crates/offsets/src/lib.rs: replace * with + in LayoutPos::to_physical
-MISSED crates/offsets/src/lib.rs: replace * with / in LayoutPos::to_physical
-MISSED crates/offsets/src/lib.rs: replace * with / in LayoutPos::to_physical
 MISSED crates/offsets/src/lib.rs: replace < with <= in ByteSpan::overlaps
-MISSED crates/offsets/src/lib.rs: replace <impl From<Range<usize>> for ByteSpan>::from -> Self with Default::default()
-MISSED crates/offsets/src/lib.rs: replace <impl fmt::Display for BlockId>::fmt -> fmt::Result with Ok(Default::default())
-MISSED crates/offsets/src/lib.rs: replace <impl fmt::Display for ByteOffset>::fmt -> fmt::Result with Ok(Default::default())
-MISSED crates/offsets/src/lib.rs: replace <impl fmt::Display for ByteSpan>::fmt -> fmt::Result with Ok(Default::default())
-MISSED crates/offsets/src/lib.rs: replace <impl fmt::Display for LayoutPos>::fmt -> fmt::Result with Ok(Default::default())
-MISSED crates/offsets/src/lib.rs: replace BlockId::get -> u32 with 0
-MISSED crates/offsets/src/lib.rs: replace BlockId::get -> u32 with 1
-MISSED crates/offsets/src/lib.rs: replace CharOffset::get -> usize with 0
-MISSED crates/offsets/src/lib.rs: replace CharOffset::get -> usize with 1
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (-1.0, -1.0)
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (-1.0, 0.0)
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (-1.0, 1.0)
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (0.0, -1.0)
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (0.0, 0.0)
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (0.0, 1.0)
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (1.0, -1.0)
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (1.0, 0.0)
-MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (1.0, 1.0)
-MISSED crates/offsets/src/lib.rs: replace LineIndex::get -> usize with 0
-MISSED crates/offsets/src/lib.rs: replace LineIndex::get -> usize with 1
 MISSED crates/session/src/lib.rs: delete ! in Tab::is_modified
 MISSED crates/session/src/lib.rs: replace * with +
 MISSED crates/session/src/lib.rs: replace - with + in Workspace::add_generated
