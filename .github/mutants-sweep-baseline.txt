@@ -1302,7 +1302,6 @@ MISSED crates/xml/src/lib.rs: replace > with >= in Lexer<'a>::entity
 MISSED crates/xml/src/lib.rs: replace match guard brackets == 0 with true in Lexer<'a>::declaration
 MISSED crates/xml/src/lib.rs: replace match guard terminator == Terminator::Instruction && self.peek(self.at + 1) == Some(b'>') with false in Lexer<'a>::attributes
 MISSED crates/xml/src/lib.rs: replace || with && in Lexer<'a>::is_name_start
-MISSED crates/yaml/src/lib.rs: replace && with || in Lexer<'a>::key_end
 MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
 MISSED crates/yaml/src/lib.rs: replace + with - in Lexer<'a>::token_end
 MISSED crates/yaml/src/lib.rs: replace < with <= in Lexer<'a>::boundary
