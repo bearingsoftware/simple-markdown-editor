@@ -544,3 +544,85 @@ fn what_counts_as_a_url() {
     assert!(!looks_like_url(""));
     assert!(!looks_like_url("see https://example.com for more"));
 }
+
+// ---- the edges ----
+
+mod common;
+
+#[test]
+fn italic_with_the_caret_at_the_start_of_a_live_delimiter_takes_back_the_pair() {
+    // The caret sits between two stars, and the second one opens a real emphasis. The pair is the
+    // two stars either side of the caret, and the delimiter starts *at* the caret, not before it.
+    let mut doc = at("**a*", 1);
+    assert!(doc.toggle_inline(Inline::Italic));
+    assert_eq!(doc.to_string(), "a*");
+}
+
+#[test]
+fn italic_with_the_caret_at_the_end_of_a_live_delimiter_takes_back_the_pair() {
+    let mut doc = at("*a**", 3);
+    assert!(doc.toggle_inline(Inline::Italic));
+    assert_eq!(doc.to_string(), "*a");
+}
+
+/// The two outer edges of a construct are outside it.
+#[test]
+fn a_caret_at_either_outer_edge_of_a_construct_is_outside_it() {
+    let text = "x **a** y";
+    let outside = [0, 1, 2, 7, 8, 9];
+    let inside = [3, 4, 5, 6];
+    for caret in outside {
+        assert!(!at(text, caret).is_inside(Inline::Bold), "caret {caret}");
+    }
+    for caret in inside {
+        assert!(at(text, caret).is_inside(Inline::Bold), "caret {caret}");
+    }
+}
+
+/// A loop that stops advancing on a run of one delimiter must fail this rather than hang the run.
+#[test]
+fn walking_a_delimiter_run_finishes() {
+    let inside = common::finishes_within(|| at("**a**", 2).is_inside(Inline::Bold));
+    assert!(inside);
+    let inside = common::finishes_within(|| at("a *b* c", 3).is_inside(Inline::Italic));
+    assert!(inside);
+}
+
+#[test]
+fn unwrapping_from_inside_the_closing_delimiter_leaves_the_caret_on_the_content() {
+    let mut doc = at("**a**", 4);
+    assert!(doc.toggle_inline(Inline::Bold));
+    assert_eq!(doc.to_string(), "a");
+    assert_eq!(doc.selection().head(), ByteOffset::new(1));
+}
+
+#[test]
+fn unwrapping_a_construct_that_does_not_start_the_line_keeps_the_text_around_it() {
+    let mut doc = at("xy **ab** z", 6);
+    assert!(doc.toggle_inline(Inline::Bold));
+    assert_eq!(doc.to_string(), "xy ab z");
+    assert_eq!(doc.selection().head(), ByteOffset::new(4));
+}
+
+#[test]
+fn the_dialog_target_is_the_selection_or_the_word() {
+    assert_eq!(
+        at("ab cd ef", 4).dialog_target(),
+        ByteSpan::new(ByteOffset::new(3), ByteOffset::new(5))
+    );
+    assert_eq!(
+        selecting("ab cd ef", 1, 7).dialog_target(),
+        ByteSpan::new(ByteOffset::new(1), ByteOffset::new(7))
+    );
+}
+
+#[test]
+fn replacing_the_dialog_target_lands_the_caret_after_it() {
+    let mut doc = at("ab cd", 4);
+    assert!(doc.replace_target("[x](y)"));
+    assert_eq!(doc.to_string(), "ab [x](y)");
+    assert_eq!(doc.selection().head(), ByteOffset::new(9));
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "ab cd");
+}

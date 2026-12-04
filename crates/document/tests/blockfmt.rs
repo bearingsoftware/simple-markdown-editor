@@ -719,3 +719,55 @@ fn boundary(text: &str, at: usize) -> usize {
     }
     at
 }
+
+// ---- the edges of the rewrites ----
+
+#[test]
+fn a_rule_in_an_empty_document_is_just_the_rule() {
+    let mut doc = Document::new();
+    assert!(doc.insert_rule());
+    assert_eq!(doc.to_string(), "---\n");
+    assert_eq!(doc.selection().head(), ByteOffset::new(4));
+}
+
+#[test]
+fn a_rule_at_the_end_of_a_document_has_no_blank_line_after_it() {
+    let mut doc = at("para", 0);
+    assert!(doc.insert_rule());
+    assert_eq!(doc.to_string(), "para\n\n---\n");
+    assert_eq!(doc.selection().head(), ByteOffset::new(10));
+}
+
+#[test]
+fn a_rule_before_a_blank_line_does_not_add_another() {
+    let mut doc = at("para\n\nnext", 1);
+    assert!(doc.insert_rule());
+    assert_eq!(doc.to_string(), "para\n\n---\n\nnext");
+    assert_eq!(doc.selection().head(), ByteOffset::new(10));
+}
+
+#[test]
+fn a_rule_before_text_gets_a_blank_line_after_it() {
+    let mut doc = at("one\ntwo\n", 0);
+    assert!(doc.insert_rule());
+    assert_eq!(doc.to_string(), "one\n\n---\n\ntwo\n");
+}
+
+/// The selection reaches exactly the end of the heading's block, which is not past it.
+#[test]
+fn a_selection_ending_at_the_end_of_a_setext_heading_is_inside_it() {
+    let text = "Title\n=====\n";
+    let mut doc = Document::from(text);
+    let end = doc.blocks()[0].span().end();
+    doc.set_selection(Selection::new(ByteOffset::ZERO, end));
+
+    assert!(doc.set_block(Block::Heading(2)));
+    assert_eq!(doc.to_string(), "## Title\n");
+}
+
+#[test]
+fn ticking_the_line_above_does_not_tick_the_next_lines_box() {
+    let mut doc = at("- a\n- [ ] b\n", 1);
+    assert!(!doc.toggle_selected_tasks());
+    assert_eq!(doc.to_string(), "- a\n- [ ] b\n");
+}
