@@ -1,256 +1,1586 @@
+MISSED crates/app/src/blocks.rs: replace + with * in visible
 MISSED crates/app/src/blocks.rs: replace += with *= in visible
+MISSED crates/app/src/blocks.rs: replace += with -= in visible
+MISSED crates/app/src/blocks.rs: replace < with <= in visible
+MISSED crates/app/src/blocks.rs: replace < with <= in visible
+MISSED crates/app/src/blocks.rs: replace < with == in visible
+MISSED crates/app/src/blocks.rs: replace < with > in visible
+MISSED crates/app/src/clicks.rs: replace - with / in Clicks::press
+MISSED crates/app/src/clipboard.rs: replace <impl Clipboard for HoldNothing>::read -> Option<String> with Some(String::new())
+MISSED crates/app/src/clipboard.rs: replace <impl Clipboard for System>::read -> Option<String> with None
+MISSED crates/app/src/clipboard.rs: replace <impl Clipboard for System>::read -> Option<String> with Some("xyzzy".into())
+MISSED crates/app/src/clipboard.rs: replace <impl Clipboard for System>::read -> Option<String> with Some(String::new())
+MISSED crates/app/src/clipboard.rs: replace <impl Clipboard for System>::write with ()
+MISSED crates/app/src/config.rs: replace * with +
 MISSED crates/app/src/config.rs: replace > with >= in Config::load_from
+MISSED crates/app/src/config.rs: replace Config::load -> Self with Default::default()
+MISSED crates/app/src/config.rs: replace default_config_path -> Option<PathBuf> with None
+MISSED crates/app/src/content.rs: replace < with <= in ContentRect::contains
+MISSED crates/app/src/content.rs: replace < with <= in ContentRect::contains
 MISSED crates/app/src/dialog.rs: replace && with || in contains
 MISSED crates/app/src/dialog.rs: replace * with + in height_of
 MISSED crates/app/src/dialog.rs: replace * with / in height_of
+MISSED crates/app/src/dialog.rs: replace + with * in height_of
+MISSED crates/app/src/dialog.rs: replace + with * in height_of
+MISSED crates/app/src/dialog.rs: replace + with - in field_rect
+MISSED crates/app/src/dialog.rs: replace + with - in field_rect
+MISSED crates/app/src/dialog.rs: replace + with - in field_rect
+MISSED crates/app/src/dialog.rs: replace + with - in height_of
+MISSED crates/app/src/dialog.rs: replace + with - in height_of
+MISSED crates/app/src/dialog.rs: replace - with + in button_rects
 MISSED crates/app/src/dialog.rs: replace - with + in height_of
+MISSED crates/app/src/dialog.rs: replace - with / in button_rects
 MISSED crates/app/src/dialog.rs: replace - with / in height_of
+MISSED crates/app/src/dialog.rs: replace / with * in place
+MISSED crates/app/src/dialog.rs: replace < with <= in Dialog::focus
 MISSED crates/app/src/dialog.rs: replace < with <= in contains
+MISSED crates/app/src/dialog.rs: replace < with <= in hit_test
+MISSED crates/app/src/dialog.rs: replace < with <= in hit_test
+MISSED crates/app/src/dialog.rs: replace Kind::destination -> usize with 0
+MISSED crates/app/src/dialog.rs: replace Kind::text -> usize with 1
+MISSED crates/app/src/dialog.rs: replace Kind::title -> &'static str with ""
+MISSED crates/app/src/dialog.rs: replace Kind::title -> &'static str with "xyzzy"
 MISSED crates/app/src/editor.rs: delete ! in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
 MISSED crates/app/src/editor.rs: delete ! in Editor<T>::dialog_key
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::list_width
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::note_picture_refused
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::popup_context_menu
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete ! in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: delete ! in Renderer::draw
 MISSED crates/app/src/editor.rs: delete - in Editor<T>::apply_chord
+MISSED crates/app/src/editor.rs: delete - in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete - in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: delete - in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: delete - in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: delete - in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: delete field maximized from struct mdedit_session::WindowPlacement expression in <impl ApplicationHandler<Wake> for Editor<T>>::resumed
+MISSED crates/app/src/editor.rs: delete match arm "-" | "_" in Editor<T>::apply_chord
+MISSED crates/app/src/editor.rs: delete match arm "a" | "A" in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm "c" | "C" in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm "k" | "K" in Editor<T>::apply_chord
+MISSED crates/app/src/editor.rs: delete match arm "v" | "V" in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm (Some(_), Some(previous)) in Editor<T>::fence_of_chunk
+MISSED crates/app/src/editor.rs: delete match arm (_, find::Focus::Secondary) in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: delete match arm (find::Mode::GoTo, _) in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: delete match arm Key::Character(character) in Editor<T>::dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Character(character) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Character(text) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Character(text) in Editor<T>::handle_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowDown) in Editor<T>::dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowDown) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowDown) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowLeft) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowLeft) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowLeft) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowRight) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowRight) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowRight) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowUp) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowUp) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Backspace) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Backspace) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Backspace) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Delete) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Delete) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Delete) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::End) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::End) in Editor<T>::handle_chord
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::End) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::End) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Enter) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Enter) in Editor<T>::handle_chord
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Enter) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Escape) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Home) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Home) in Editor<T>::handle_chord
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Home) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Home) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::PageDown) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::PageUp) in Editor<T>::handle_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Space) in Editor<T>::dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Space) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Space) in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Space) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Tab) in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Tab) in Editor<T>::handle_chord
+MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Tab) in Editor<T>::press_dialog_key
+MISSED crates/app/src/editor.rs: delete match arm MouseButton::Left in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm MouseButton::Middle in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm MouseButton::Right in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm Some(BlockKind::Heading(level)) in Editor<T>::estimate
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::CloseRequested in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::CursorLeft{..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::CursorMoved{position, ..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::Focused(true) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::Ime(ime) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm WindowEvent::KeyboardInput{event, ..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::ModifiersChanged(modifiers) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::MouseInput{state:ElementState::Pressed, button, ..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::MouseInput{state:ElementState::Released, button:MouseButton::Left, ..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::MouseWheel{delta, ..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::Moved(_) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm WindowEvent::RedrawRequested in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::Resized(size) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::ScaleFactorChanged{..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::ThemeChanged(_) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm toolbar::Action::Lists in Editor<T>::face_action
+MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::lay_out_items
+MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::on_idle
+MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::on_idle
+MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::on_idle
 MISSED crates/app/src/editor.rs: replace % with / in Editor<T>::draw_line_number
+MISSED crates/app/src/editor.rs: replace && with || in <impl ApplicationHandler<Wake> for Editor<T>>::user_event
+MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::handle_key
 MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::lay_out
 MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::lay_out
+MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::on_pointer_moved
+MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::body_line_height
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::button_face
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::button_face
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::digit_width
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_caret_line
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_field
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_field
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_field
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_matches
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_matches
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_matches
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_matches
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_menu_rows
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_menu_rows
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_pane
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_pane
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_preedit
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_row_label
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_row_selection
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_row_selection
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_row_selection
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_row_selection
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_rules
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_rules
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_rules
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_scrollbar
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_scrollbar
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_status_bar
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_tab
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_tab_menu_rows
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_toolbar
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_toolbar
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_toolbar
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_toolbar
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::draw_tooltip
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::face_baseline
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::lay_out
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::lay_out_run
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::lay_out_table
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::list_width
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::popup_context_menu
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::popup_context_menu
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::set_zoom
 MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::stamp
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::toggle_tab_menu
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::tooltip_line
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: replace * with + in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: replace * with + in Renderer::ensure_capacity
+MISSED crates/app/src/editor.rs: replace * with + in Renderer::ensure_image_capacity
+MISSED crates/app/src/editor.rs: replace * with + in Renderer::upload_pictures
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::body_line_height
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::button_face
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::button_face
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::digit_width
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_caret_line
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_caret_line
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_caret_line
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_buttons
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_field
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_glyphs
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_matches
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_matches
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_matches
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_matches
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_menu_rows
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_menu_rows
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_pane
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_pane
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_preedit
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_preedit
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_row_label
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_row_selection
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_row_selection
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_row_selection
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_row_selection
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_rules
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_rules
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_scrollbar
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_scrollbar
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_scrollbar
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_scrollbar
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_status_bar
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_tab
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_tab_menu_rows
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_table
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_table
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_table
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_toolbar
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_toolbar
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::draw_toolbar
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::lay_out
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::lay_out_run
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::lay_out_table
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::list_width
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::popup_context_menu
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::popup_context_menu
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::set_zoom
 MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::stamp
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::toggle_tab_menu
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::tooltip_line
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: replace * with / in Editor<T>::wheel
+MISSED crates/app/src/editor.rs: replace * with / in Renderer::ensure_capacity
+MISSED crates/app/src/editor.rs: replace * with / in Renderer::ensure_image_capacity
+MISSED crates/app/src/editor.rs: replace * with / in Renderer::upload_pictures
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_chunks
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_buttons
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_buttons
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_field
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_marks
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_menu_rows
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_pane
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_row_label
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_rules
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_squiggles
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_toolbar
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::draw_tooltip
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::estimate
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::find_origin
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::find_origin
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::find_origin
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::row_selection
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::row_selection
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::title
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace + with * in Renderer::draw
 MISSED crates/app/src/editor.rs: replace + with * in list_pieces
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_caret_line
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_buttons
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_buttons
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find_buttons
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_glyphs
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_label
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_label_glyphs
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_label_glyphs
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_marks
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_menu_rows
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_pane
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_pane
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_preedit
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_row_label
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_row_label
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_row_marks
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_rules
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_status_label
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_status_label
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_table
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_toolbar
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_tooltip
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::find_origin
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::place_picture
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::row_selection
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::row_selection
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::schedule_reconcile
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::scroll_pane
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::stamp
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::title
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::tooltip_anchor
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::warm
+MISSED crates/app/src/editor.rs: replace + with - in Renderer::draw
+MISSED crates/app/src/editor.rs: replace + with - in list_pieces
+MISSED crates/app/src/editor.rs: replace + with - in list_pieces
+MISSED crates/app/src/editor.rs: replace += with *= in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace += with *= in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace += with *= in picture_layout
+MISSED crates/app/src/editor.rs: replace += with -= in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace += with -= in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace += with -= in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace += with -= in picture_layout
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::click_scrollbar
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::click_toolbar
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::drag_thumb
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_chunks
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find_buttons
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_matches
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_menu_rows
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_row_selection
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_squiggles
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_status_bar
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_status_bar
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_tab_menu_rows
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_toolbar
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::offset_in_document
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::pan_by
+MISSED crates/app/src/editor.rs: replace - with + in reuse_highlights
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::click_scrollbar
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::drag_thumb
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_chunks
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_chunks
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_find
 MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_find_buttons
 MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_marks
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_matches
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_menu_rows
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_preedit
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_row_selection
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_scrollbar
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_squiggles
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_squiggles
 MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_status_bar
 MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_tab
 MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::draw_toolbar
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::lay_out_items
+MISSED crates/app/src/editor.rs: replace - with / in Editor<T>::offset_in_document
+MISSED crates/app/src/editor.rs: replace - with / in reuse_highlights
+MISSED crates/app/src/editor.rs: replace - with / in reuse_highlights
+MISSED crates/app/src/editor.rs: replace -= with += in reuse_highlights
+MISSED crates/app/src/editor.rs: replace -= with += in reuse_highlights
+MISSED crates/app/src/editor.rs: replace -= with /= in reuse_highlights
+MISSED crates/app/src/editor.rs: replace -= with /= in reuse_highlights
 MISSED crates/app/src/editor.rs: replace / with % in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: replace / with % in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::caret_row_edge
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_dialog
 MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_dialog_field
 MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_find
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_nested_break
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_quote
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_scrollbar
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_table
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_thematic_break
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_toolbar
 MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::draw_tooltip
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::face_baseline
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace / with % in Editor<T>::tooltip_anchor
 MISSED crates/app/src/editor.rs: replace / with * in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: replace / with * in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::build_frame
 MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::build_frame
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_dialog
 MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_dialog_field
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_quote
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_scrollbar
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_table
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_toolbar
 MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_tooltip
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::draw_tooltip
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace / with * in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::caret_place
+MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::delete_marker
+MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::draw_chunks
 MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::offset_in_document
+MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::right_click_at
+MISSED crates/app/src/editor.rs: replace < with <= in Editor<T>::set_zoom
 MISSED crates/app/src/editor.rs: replace < with <= in list_pieces
+MISSED crates/app/src/editor.rs: replace < with <= in nested_breaks
+MISSED crates/app/src/editor.rs: replace < with <= in nested_breaks
+MISSED crates/app/src/editor.rs: replace < with == in Editor<T>::draw_chunks
+MISSED crates/app/src/editor.rs: replace < with == in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace < with == in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace < with == in list_pieces
+MISSED crates/app/src/editor.rs: replace < with == in nested_breaks
+MISSED crates/app/src/editor.rs: replace < with > in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace < with > in Editor<T>::draw_find_term
+MISSED crates/app/src/editor.rs: replace < with > in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace <= with > in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
 MISSED crates/app/src/editor.rs: replace <= with > in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
+MISSED crates/app/src/editor.rs: replace <= with > in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace <= with > in Editor<T>::draw_size_picker
+MISSED crates/app/src/editor.rs: replace <= with > in Renderer::ensure_capacity
+MISSED crates/app/src/editor.rs: replace <= with > in Renderer::ensure_image_capacity
 MISSED crates/app/src/editor.rs: replace <impl ApplicationHandler<Wake> for Editor<T>>::new_events with ()
+MISSED crates/app/src/editor.rs: replace <impl ApplicationHandler<Wake> for Editor<T>>::resumed with ()
+MISSED crates/app/src/editor.rs: replace <impl ApplicationHandler<Wake> for Editor<T>>::user_event with ()
+MISSED crates/app/src/editor.rs: replace <impl ApplicationHandler<Wake> for Editor<T>>::window_event with ()
+MISSED crates/app/src/editor.rs: replace <impl std::fmt::Debug for Editor<T>>::fmt -> std::fmt::Result with Ok(Default::default())
+MISSED crates/app/src/editor.rs: replace == with != in <impl ApplicationHandler<Wake> for Editor<T>>::user_event
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::apply_appearance
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::attach_menu
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::draw_menu_rows
 MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::draw_pane
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::draw_tab
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::open_in_place_of_overflow
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::refresh_encodings_menu
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::refresh_tools_menu
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::refresh_view_menu
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::refresh_view_menu
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::remember_answered
 MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::toggle_menu
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::tooltip_anchor
+MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::track_window
+MISSED crates/app/src/editor.rs: replace == with != in list_pieces
+MISSED crates/app/src/editor.rs: replace == with != in list_pieces
+MISSED crates/app/src/editor.rs: replace > with < in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace > with < in Editor<T>::replace_all
+MISSED crates/app/src/editor.rs: replace > with < in Editor<T>::row_selection
 MISSED crates/app/src/editor.rs: replace > with < in Editor<T>::title
+MISSED crates/app/src/editor.rs: replace > with == in Editor<T>::draw_chunks
+MISSED crates/app/src/editor.rs: replace > with == in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace > with == in Editor<T>::draw_row_label
+MISSED crates/app/src/editor.rs: replace > with == in Editor<T>::fence_of_chunk
+MISSED crates/app/src/editor.rs: replace > with == in Editor<T>::replace_all
+MISSED crates/app/src/editor.rs: replace > with == in Editor<T>::row_selection
 MISSED crates/app/src/editor.rs: replace > with == in Editor<T>::title
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::draw_chunks
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::draw_dialog_text
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::draw_label
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::draw_row_label
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::draw_status_label
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::fence_of_chunk
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::hold_anchor
 MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::pan_by
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::replace_all
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::row_selection
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::row_selection
+MISSED crates/app/src/editor.rs: replace > with >= in Editor<T>::title
+MISSED crates/app/src/editor.rs: replace > with >= in list_pieces
+MISSED crates/app/src/editor.rs: replace > with >= in list_pieces
+MISSED crates/app/src/editor.rs: replace Editor<T>::atlas -> &Atlas with Box::leak(Box::new(Default::default()))
+MISSED crates/app/src/editor.rs: replace Editor<T>::attach_menu with ()
 MISSED crates/app/src/editor.rs: replace Editor<T>::build_latency -> &Latency with Box::leak(Box::new(Default::default()))
+MISSED crates/app/src/editor.rs: replace Editor<T>::copy_find with ()
 MISSED crates/app/src/editor.rs: replace Editor<T>::dialog_key -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::dialog_key -> bool with true
+MISSED crates/app/src/editor.rs: replace Editor<T>::drag_thumb -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::drag_thumb -> bool with true
+MISSED crates/app/src/editor.rs: replace Editor<T>::draw_dialog_buttons with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::draw_matches with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::draw_preedit with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::draw_rules with ()
 MISSED crates/app/src/editor.rs: replace Editor<T>::draw_size_picker with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::face_baseline -> f32 with 1.0
 MISSED crates/app/src/editor.rs: replace Editor<T>::find_key -> bool with false
 MISSED crates/app/src/editor.rs: replace Editor<T>::find_key -> bool with true
 MISSED crates/app/src/editor.rs: replace Editor<T>::first_paint -> Option<Instant> with None
+MISSED crates/app/src/editor.rs: replace Editor<T>::follow_system_appearance with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::forward_menu with ()
 MISSED crates/app/src/editor.rs: replace Editor<T>::gpu_error -> Option<&GpuError> with None
+MISSED crates/app/src/editor.rs: replace Editor<T>::handle_chord -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::handle_chord -> bool with true
+MISSED crates/app/src/editor.rs: replace Editor<T>::handle_ime -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::handle_ime -> bool with true
+MISSED crates/app/src/editor.rs: replace Editor<T>::handle_key -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::handle_key -> bool with true
+MISSED crates/app/src/editor.rs: replace Editor<T>::hold_highlighting with ()
 MISSED crates/app/src/editor.rs: replace Editor<T>::latency -> &Latency with Box::leak(Box::new(Default::default()))
+MISSED crates/app/src/editor.rs: replace Editor<T>::list_width -> f32 with 1.0
+MISSED crates/app/src/editor.rs: replace Editor<T>::measure_label -> f32 with -1.0
+MISSED crates/app/src/editor.rs: replace Editor<T>::measure_label -> f32 with 0.0
+MISSED crates/app/src/editor.rs: replace Editor<T>::measure_label -> f32 with 1.0
+MISSED crates/app/src/editor.rs: replace Editor<T>::note_picture_refused with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::on_focus with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::on_pointer_moved with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::on_resized with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::paste_find -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::paste_find -> bool with true
+MISSED crates/app/src/editor.rs: replace Editor<T>::popup_context_menu -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::popup_context_menu -> bool with true
+MISSED crates/app/src/editor.rs: replace Editor<T>::redraw with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::refresh_encodings_menu with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::refresh_recent_menu with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::refresh_tools_menu with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::refresh_view_menu with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::remember with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::reschedule with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::set_window_icon with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::system_appearance_changed -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::track_window with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::watch_session_end with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::wheel with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::whitespace -> bool with false
+MISSED crates/app/src/editor.rs: replace Editor<T>::with_about with ()
+MISSED crates/app/src/editor.rs: replace Editor<T>::with_double_click_interval with ()
+MISSED crates/app/src/editor.rs: replace Frame::fresh_at -> Option<Rc<Cached>> with None
+MISSED crates/app/src/editor.rs: replace Renderer::draw with ()
+MISSED crates/app/src/editor.rs: replace Renderer::ensure_capacity with ()
+MISSED crates/app/src/editor.rs: replace Renderer::ensure_image_capacity with ()
+MISSED crates/app/src/editor.rs: replace Renderer::resize with ()
+MISSED crates/app/src/editor.rs: replace Renderer::retire_pictures with ()
+MISSED crates/app/src/editor.rs: replace Renderer::upload_atlas with ()
+MISSED crates/app/src/editor.rs: replace Renderer::upload_pictures with ()
+MISSED crates/app/src/editor.rs: replace match guard !shift with false in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: replace match guard !shift with true in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: replace match guard !spans.is_empty() with true in Editor<T>::absorb_highlights
 MISSED crates/app/src/editor.rs: replace match guard grid.is_none() with true in Editor<T>::lay_out
+MISSED crates/app/src/editor.rs: replace match guard shift with false in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: replace match guard shift with true in Editor<T>::find_key
+MISSED crates/app/src/editor.rs: replace modifier_only -> bool with false
+MISSED crates/app/src/editor.rs: replace modifier_only -> bool with true
+MISSED crates/app/src/editor.rs: replace px -> f32 with 1.0
+MISSED crates/app/src/editor.rs: replace | with & in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: replace | with & in Editor<T>::on_focus
+MISSED crates/app/src/editor.rs: replace | with & in Editor<T>::on_focus
+MISSED crates/app/src/editor.rs: replace | with & in Renderer::ensure_capacity
+MISSED crates/app/src/editor.rs: replace | with & in Renderer::ensure_image_capacity
+MISSED crates/app/src/editor.rs: replace | with & in Renderer::upload_pictures
+MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::hover
+MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::on_focus
+MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::on_focus
+MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::ensure_capacity
+MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::ensure_image_capacity
+MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::upload_pictures
 MISSED crates/app/src/editor.rs: replace |= with &= in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
 MISSED crates/app/src/editor.rs: replace |= with &= in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::dismiss_panels
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::draw_chunks
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::draw_dialog_buttons
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::fence_of_chunk
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::fence_of_chunk
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::find_origin
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::go_to_line
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::handle_key
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::note_window
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::note_window
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::on_idle
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::on_idle
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::on_idle
+MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::on_idle
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::warm
+MISSED crates/app/src/editor.rs: replace || with && in list_pieces
+MISSED crates/app/src/editor.rs: replace || with && in reuse_highlights
+MISSED crates/app/src/editor.rs: replace || with && in reuse_highlights
+MISSED crates/app/src/field.rs: delete ! in Field::right
+MISSED crates/app/src/find.rs: delete ! in ascii_match
+MISSED crates/app/src/find.rs: delete ! in ascii_match
 MISSED crates/app/src/find.rs: delete match arm (Mode::Replace, Focus::Secondary) in Bar::active
+MISSED crates/app/src/find.rs: replace * with + in least_width
+MISSED crates/app/src/find.rs: replace * with / in least_width
+MISSED crates/app/src/find.rs: replace - with + in layout
 MISSED crates/app/src/find.rs: replace - with + in layout
 MISSED crates/app/src/find.rs: replace - with / in layout
 MISSED crates/app/src/find.rs: replace - with / in layout
+MISSED crates/app/src/find.rs: replace < with <= in ButtonRect::contains
+MISSED crates/app/src/find.rs: replace < with <= in ButtonRect::contains
 MISSED crates/app/src/find.rs: replace < with <= in Layout::over_field
+MISSED crates/app/src/find.rs: replace < with <= in layout
+MISSED crates/app/src/find.rs: replace == with != in least_width
 MISSED crates/app/src/find.rs: replace Bar::active -> &Field with Box::leak(Box::new(Default::default()))
+MISSED crates/app/src/find.rs: replace ascii_match -> Option<bool> with None
+MISSED crates/app/src/gpu.rs: delete field label from struct wgpu::SamplerDescriptor expression in create_atlas_parts
+MISSED crates/app/src/gpu.rs: delete field label from struct wgpu::SamplerDescriptor expression in create_image_parts
+MISSED crates/app/src/gpu.rs: delete field mag_filter from struct wgpu::SamplerDescriptor expression in create_atlas_parts
+MISSED crates/app/src/gpu.rs: delete field mag_filter from struct wgpu::SamplerDescriptor expression in create_image_parts
+MISSED crates/app/src/gpu.rs: delete field min_filter from struct wgpu::SamplerDescriptor expression in create_atlas_parts
+MISSED crates/app/src/gpu.rs: delete field min_filter from struct wgpu::SamplerDescriptor expression in create_image_parts
+MISSED crates/app/src/gpu.rs: delete field topology from struct wgpu::PrimitiveState expression in create_pipeline
+MISSED crates/app/src/gpu.rs: replace * with + in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace * with + in create_image_parts
+MISSED crates/app/src/gpu.rs: replace * with / in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace * with / in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace * with / in create_image_parts
+MISSED crates/app/src/gpu.rs: replace + with * in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace + with * in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace + with * in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace + with * in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace + with * in Atlas::insert
 MISSED crates/app/src/gpu.rs: replace + with * in Atlas::insert
 MISSED crates/app/src/gpu.rs: replace + with - in Atlas::insert
 MISSED crates/app/src/gpu.rs: replace + with - in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace + with - in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace + with - in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace += with *= in Atlas::insert
 MISSED crates/app/src/gpu.rs: replace += with *= in Atlas::insert
 MISSED crates/app/src/gpu.rs: replace += with -= in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace > with < in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace > with == in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace > with == in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace > with == in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace > with == in Atlas::insert
 MISSED crates/app/src/gpu.rs: replace > with >= in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace > with >= in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace > with >= in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace > with >= in Atlas::insert
+MISSED crates/app/src/gpu.rs: replace Atlas::get -> Option<AtlasEntry> with None
+MISSED crates/app/src/gpu.rs: replace Atlas::is_dirty -> bool with false
+MISSED crates/app/src/gpu.rs: replace Atlas::is_dirty -> bool with true
+MISSED crates/app/src/gpu.rs: replace Atlas::is_empty -> bool with false
+MISSED crates/app/src/gpu.rs: replace Atlas::is_empty -> bool with true
+MISSED crates/app/src/gpu.rs: replace Atlas::len -> usize with 0
+MISSED crates/app/src/gpu.rs: replace Atlas::len -> usize with 1
+MISSED crates/app/src/gpu.rs: replace Atlas::mark_clean with ()
+MISSED crates/app/src/gpu.rs: replace Atlas::pixels -> &[u8] with Vec::leak(Vec::new())
+MISSED crates/app/src/gpu.rs: replace Atlas::pixels -> &[u8] with Vec::leak(vec![0])
+MISSED crates/app/src/gpu.rs: replace Atlas::pixels -> &[u8] with Vec::leak(vec![1])
+MISSED crates/app/src/gpu.rs: replace | with & in create_atlas_parts
 MISSED crates/app/src/gpu.rs: replace | with & in create_image_parts
+MISSED crates/app/src/gpu.rs: replace | with ^ in create_atlas_parts
 MISSED crates/app/src/gpu.rs: replace | with ^ in create_image_parts
+MISSED crates/app/src/gpu.rs: replace || with && in Atlas::insert
+MISSED crates/app/src/highlighting.rs: replace <impl std::fmt::Debug for Worker>::fmt -> std::fmt::Result with Ok(Default::default())
+MISSED crates/app/src/hit.rs: replace && with || in place_of
+MISSED crates/app/src/hit.rs: replace + with * in offset_in_row
+MISSED crates/app/src/hit.rs: replace - with / in Chunk<'_>::row_bytes
+MISSED crates/app/src/hit.rs: replace / with * in offset_in_row
+MISSED crates/app/src/hit.rs: replace < with <= in Chunk<'_>::row_bytes
+MISSED crates/app/src/hit.rs: replace < with <= in offset_in_row
+MISSED crates/app/src/hit.rs: replace < with <= in offset_in_row
+MISSED crates/app/src/hit.rs: replace < with <= in place_of
 MISSED crates/app/src/hit.rs: replace < with <= in row_at
+MISSED crates/app/src/hit.rs: replace < with == in place_of
+MISSED crates/app/src/image.rs: replace && with || in lone
+MISSED crates/app/src/image.rs: replace && with || in lone
+MISSED crates/app/src/image.rs: replace match guard opening.slice(text).ends_with('[') && closing.slice(text).starts_with("](") with true in lone
+MISSED crates/app/src/image.rs: replace match guard whole.slice(text).starts_with("![") && whole.slice(text).ends_with(')') with true in lone
+MISSED crates/app/src/ime.rs: replace -= with += in Composition::cursor
+MISSED crates/app/src/ime.rs: replace > with >= in Composition::cursor
+MISSED crates/app/src/latency.rs: replace * with + in Latency::report
+MISSED crates/app/src/latency.rs: replace * with / in Latency::report
 MISSED crates/app/src/latency.rs: replace Latency::is_empty -> bool with true
 MISSED crates/app/src/latency.rs: replace Latency::len -> usize with 0
 MISSED crates/app/src/latency.rs: replace Latency::len -> usize with 1
+MISSED crates/app/src/list.rs: delete field top from struct Band expression in assemble
+MISSED crates/app/src/list.rs: replace && with || in units
+MISSED crates/app/src/list.rs: replace + with * in assemble
+MISSED crates/app/src/list.rs: replace + with * in assemble
+MISSED crates/app/src/list.rs: replace + with - in assemble
+MISSED crates/app/src/list.rs: replace + with - in assemble
 MISSED crates/app/src/list.rs: replace - with + in assemble
+MISSED crates/app/src/list.rs: replace < with <= in units
+MISSED crates/app/src/list.rs: replace > with >= in assemble
+MISSED crates/app/src/log.rs: replace * with +
+MISSED crates/app/src/log.rs: replace default_log_path -> Option<PathBuf> with None
+MISSED crates/app/src/log.rs: replace install_panic_hook with ()
+MISSED crates/app/src/log.rs: replace start with ()
+MISSED crates/app/src/main.rs: delete ! in main
+MISSED crates/app/src/main.rs: delete ! in main
+MISSED crates/app/src/main.rs: delete ! in start_from
+MISSED crates/app/src/main.rs: delete ! in wind_down
+MISSED crates/app/src/main.rs: delete match arm "--register" in handle_registration
+MISSED crates/app/src/main.rs: delete match arm "--unregister" in handle_registration
+MISSED crates/app/src/main.rs: replace * with + in main
+MISSED crates/app/src/main.rs: replace * with / in main
+MISSED crates/app/src/main.rs: replace <= with > in main
+MISSED crates/app/src/main.rs: replace <impl mdedit_app::prompt::ConflictPrompt for NativeConflict>::ask -> mdedit_app::prompt::Conflict with Default::default()
 MISSED crates/app/src/main.rs: replace <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask -> mdedit_app::prompt::Unsaved with Default::default()
+MISSED crates/app/src/main.rs: replace == with != in <impl mdedit_app::prompt::ConflictPrompt for NativeConflict>::ask
+MISSED crates/app/src/main.rs: replace == with != in <impl mdedit_app::prompt::ConflictPrompt for NativeConflict>::ask
 MISSED crates/app/src/main.rs: replace == with != in <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask
+MISSED crates/app/src/main.rs: replace == with != in <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask
+MISSED crates/app/src/main.rs: replace == with != in hand_off_files
+MISSED crates/app/src/main.rs: replace give_it_dialogs with ()
+MISSED crates/app/src/main.rs: replace hand_off_files -> bool with false
+MISSED crates/app/src/main.rs: replace hand_off_files -> bool with true
+MISSED crates/app/src/main.rs: replace handle_registration -> bool with false
+MISSED crates/app/src/main.rs: replace handle_registration -> bool with true
+MISSED crates/app/src/main.rs: replace main with ()
+MISSED crates/app/src/main.rs: replace match guard !workspace.tabs().is_empty() with false in start_from
+MISSED crates/app/src/main.rs: replace match guard !workspace.tabs().is_empty() with true in start_from
 MISSED crates/app/src/main.rs: replace match guard choice == "Discard" with false in <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask
 MISSED crates/app/src/main.rs: replace match guard choice == "Discard" with true in <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask
+MISSED crates/app/src/main.rs: replace match guard choice == "Reload" with false in <impl mdedit_app::prompt::ConflictPrompt for NativeConflict>::ask
+MISSED crates/app/src/main.rs: replace match guard choice == "Reload" with true in <impl mdedit_app::prompt::ConflictPrompt for NativeConflict>::ask
+MISSED crates/app/src/main.rs: replace match guard choice == keep with false in <impl mdedit_app::prompt::ConflictPrompt for NativeConflict>::ask
+MISSED crates/app/src/main.rs: replace match guard choice == keep with true in <impl mdedit_app::prompt::ConflictPrompt for NativeConflict>::ask
 MISSED crates/app/src/main.rs: replace match guard choice == save with false in <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask
 MISSED crates/app/src/main.rs: replace match guard choice == save with true in <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask
+MISSED crates/app/src/main.rs: replace publish_shell -> Option<mdedit_shell_win::Server> with None
+MISSED crates/app/src/main.rs: replace publish_shell -> Option<mdedit_shell_win::Server> with Some(Default::default())
+MISSED crates/app/src/main.rs: replace report_panic with ()
+MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::from(Default::default()), vec![Default::default()])
+MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::from(Default::default()), vec![])
+MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::from_iter([Default::default()]), vec![Default::default()])
+MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::from_iter([Default::default()]), vec![])
+MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::new(), vec![Default::default()])
+MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::new(), vec![])
+MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::new(Default::default()), vec![Default::default()])
+MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::new(Default::default()), vec![])
+MISSED crates/app/src/main.rs: replace start_reporting with ()
+MISSED crates/app/src/main.rs: replace wind_down with ()
+MISSED crates/app/src/pane.rs: replace + with * in RowRect::is_close
+MISSED crates/app/src/pane.rs: replace < with <= in RowRect::contains
+MISSED crates/app/src/pane.rs: replace < with <= in RowRect::is_close
+MISSED crates/app/src/pane.rs: replace < with <= in reveal
+MISSED crates/app/src/pane.rs: replace < with <= in reveal
+MISSED crates/app/src/pane.rs: replace > with >= in reveal
+MISSED crates/app/src/place.rs: delete field x from struct mdedit_text::Rule expression in row
+MISSED crates/app/src/place.rs: replace && with || in rows_kept
+MISSED crates/app/src/place.rs: replace + with * in row
+MISSED crates/app/src/place.rs: replace + with - in row
+MISSED crates/app/src/place.rs: replace > with >= in rows_kept
+MISSED crates/app/src/placement.rs: replace > with >= in restorable
 MISSED crates/app/src/popup.rs: replace * with + in grid::height
+MISSED crates/app/src/popup.rs: replace * with + in grid::width
+MISSED crates/app/src/popup.rs: replace * with + in height_of
+MISSED crates/app/src/popup.rs: replace * with + in width_of
+MISSED crates/app/src/popup.rs: replace * with / in grid::height
+MISSED crates/app/src/popup.rs: replace * with / in grid::width
+MISSED crates/app/src/popup.rs: replace * with / in height_of
+MISSED crates/app/src/popup.rs: replace * with / in width_of
+MISSED crates/app/src/popup.rs: replace + with *
+MISSED crates/app/src/popup.rs: replace + with * in contains
+MISSED crates/app/src/popup.rs: replace + with * in contains
+MISSED crates/app/src/popup.rs: replace + with * in grid::contains
 MISSED crates/app/src/popup.rs: replace + with * in grid::height
+MISSED crates/app/src/popup.rs: replace - with + in grid::caption_middle
+MISSED crates/app/src/popup.rs: replace < with <= in hit_test
+MISSED crates/app/src/popup.rs: replace < with <= in hit_test
 MISSED crates/app/src/quote.rs: replace && with || in assemble
+MISSED crates/app/src/quote.rs: replace - with / in units
+MISSED crates/app/src/quote.rs: replace > with >= in assemble
+MISSED crates/app/src/quote.rs: replace > with >= in assemble
+MISSED crates/app/src/scroll.rs: replace + with * in Scroll::reveal
+MISSED crates/app/src/scroll.rs: replace < with <= in Scroll::reveal
+MISSED crates/app/src/scroll.rs: replace > with >= in Scroll::reveal
+MISSED crates/app/src/scrollbar.rs: replace - with + in Bar::travel
 MISSED crates/app/src/scrollbar.rs: replace - with + in offset_for_thumb
+MISSED crates/app/src/scrollbar.rs: replace - with / in Bar::travel
+MISSED crates/app/src/scrollbar.rs: replace - with / in offset_for_thumb
 MISSED crates/app/src/scrollbar.rs: replace / with * in offset_for_thumb
+MISSED crates/app/src/scrollbar.rs: replace < with <= in hit_test
+MISSED crates/app/src/scrollbar.rs: replace < with <= in hit_test
+MISSED crates/app/src/scrollbar.rs: replace Bar::travel -> f32 with 1.0
+MISSED crates/app/src/status.rs: replace - with + in right_share
+MISSED crates/app/src/status.rs: replace == with != in errors
+MISSED crates/app/src/status.rs: replace > with < in errors
+MISSED crates/app/src/status.rs: replace > with == in errors
+MISSED crates/app/src/status.rs: replace > with >= in errors
+MISSED crates/app/src/status.rs: replace errors -> Option<String> with None
+MISSED crates/app/src/status.rs: replace errors -> Option<String> with Some("xyzzy".into())
+MISSED crates/app/src/status.rs: replace errors -> Option<String> with Some(String::new())
+MISSED crates/app/src/table.rs: replace && with || in cells
+MISSED crates/app/src/table.rs: replace * with + in optical_lift
+MISSED crates/app/src/table.rs: replace * with / in optical_lift
+MISSED crates/app/src/table.rs: replace + with * in assemble
+MISSED crates/app/src/table.rs: replace + with - in assemble
+MISSED crates/app/src/table.rs: replace + with - in assemble
+MISSED crates/app/src/table.rs: replace / with % in optical_lift
+MISSED crates/app/src/table.rs: replace / with * in optical_lift
 MISSED crates/app/src/table.rs: replace < with <= in Grid::column_at
+MISSED crates/app/src/table.rs: replace Grid::cell_of -> Option<(usize, usize)> with Some((0, 1))
+MISSED crates/app/src/table.rs: replace optical_lift -> f32 with -1.0
+MISSED crates/app/src/table.rs: replace optical_lift -> f32 with 0.0
+MISSED crates/app/src/table.rs: replace optical_lift -> f32 with 1.0
+MISSED crates/app/src/tabs.rs: replace + with * in TabRect::is_close
+MISSED crates/app/src/tabs.rs: replace - with / in overflowing
+MISSED crates/app/src/tabs.rs: replace < with <= in TabRect::contains
+MISSED crates/app/src/tabs.rs: replace < with <= in TabRect::is_close
+MISSED crates/app/src/tabs.rs: replace < with <= in overflowing
+MISSED crates/app/src/toolbar.rs: replace * with + in layout
+MISSED crates/app/src/toolbar.rs: replace * with + in overflowing
+MISSED crates/app/src/toolbar.rs: replace * with / in layout
+MISSED crates/app/src/toolbar.rs: replace * with / in overflowing
+MISSED crates/app/src/toolbar.rs: replace + with * in overflowing
+MISSED crates/app/src/toolbar.rs: replace + with * in width_of
+MISSED crates/app/src/toolbar.rs: replace + with - in layout
+MISSED crates/app/src/toolbar.rs: replace + with - in overflowing
+MISSED crates/app/src/toolbar.rs: replace + with - in overflowing
+MISSED crates/app/src/toolbar.rs: replace + with - in width_of
+MISSED crates/app/src/toolbar.rs: replace > with >= in layout
+MISSED crates/app/src/toolbar.rs: replace width_of -> f32 with -1.0
+MISSED crates/app/src/toolbar.rs: replace width_of -> f32 with 0.0
+MISSED crates/app/src/toolbar.rs: replace width_of -> f32 with 1.0
 MISSED crates/app/src/tooltip.rs: replace * with + in width_of
 MISSED crates/app/src/tooltip.rs: replace * with / in width_of
+MISSED crates/app/src/tooltip.rs: replace + with * in place
+MISSED crates/app/src/tooltip.rs: replace + with - in width_of
+MISSED crates/app/src/view.rs: delete ! in Builder<'_, 't>::apply
+MISSED crates/app/src/view.rs: delete match arm 2 in Theme::heading_size
 MISSED crates/app/src/view.rs: delete match arm 3 in Theme::heading_size
 MISSED crates/app/src/view.rs: delete match arm 4 in Theme::heading_size
 MISSED crates/app/src/view.rs: delete match arm 5 in Theme::heading_size
 MISSED crates/app/src/view.rs: delete match arm Marker::Emphasis in Builder<'_, 't>::apply
+MISSED crates/app/src/view.rs: delete match arm Token::Comment in Builder<'_, 't>::colour
+MISSED crates/app/src/view.rs: delete match arm Token::Literal in Builder<'_, 't>::colour
+MISSED crates/app/src/view.rs: delete match arm Token::Number in Builder<'_, 't>::colour
+MISSED crates/app/src/view.rs: delete match arm Token::Punctuation in Builder<'_, 't>::colour
+MISSED crates/app/src/view.rs: delete match arm Token::String in Builder<'_, 't>::colour
 MISSED crates/app/src/view.rs: replace * with + in Theme::heading_size
+MISSED crates/app/src/view.rs: replace + with * in Builder<'_, 't>::push_line
+MISSED crates/app/src/view.rs: replace + with * in Builder<'_, 't>::push_line
+MISSED crates/app/src/view.rs: replace + with - in fence_of
+MISSED crates/app/src/view.rs: replace - with + in substitute
+MISSED crates/app/src/view.rs: replace - with / in substitute
+MISSED crates/app/src/view.rs: replace < with <= in Builder<'_, 't>::push_range
+MISSED crates/app/src/view.rs: replace < with <= in clip
 MISSED crates/app/src/view.rs: replace < with <= in mark_for
+MISSED crates/app/src/view.rs: replace < with > in fence_of
+MISSED crates/app/src/view.rs: replace == with != in Builder<'_, 't>::decorate
+MISSED crates/app/src/view.rs: replace == with != in Builder<'_, 't>::decorate
+MISSED crates/app/src/view.rs: replace >= with < in build_runs_highlighted
 MISSED crates/app/src/view.rs: replace DecorState::end_line with ()
+MISSED crates/app/src/view.rs: replace match guard role == Role::Content with true in Builder<'_, 't>::decorate
+MISSED crates/document/src/format.rs: replace && with || in is_ordered
 MISSED crates/document/src/format.rs: replace && with || in leading_marker
+MISSED crates/document/src/format.rs: replace + with * in Document::enclosing
+MISSED crates/document/src/format.rs: replace + with * in Document::insert_rule
+MISSED crates/document/src/format.rs: replace + with * in Document::replace_target
+MISSED crates/document/src/format.rs: replace + with - in Document::insert_rule
+MISSED crates/document/src/format.rs: replace + with - in Document::replace_target
+MISSED crates/document/src/format.rs: replace - with + in Document::unwrap_construct
 MISSED crates/document/src/format.rs: replace - with + in Document::unwrap_fence
+MISSED crates/document/src/format.rs: replace < with <= in Document::empty_pair
+MISSED crates/document/src/format.rs: replace < with <= in Document::empty_pair
+MISSED crates/document/src/format.rs: replace < with <= in Document::enclosing
+MISSED crates/document/src/format.rs: replace < with <= in Document::enclosing
+MISSED crates/document/src/format.rs: replace < with <= in Document::task_box_in
+MISSED crates/document/src/format.rs: replace < with == in Document::empty_pair
+MISSED crates/document/src/format.rs: replace < with == in Document::empty_pair
+MISSED crates/document/src/format.rs: replace > with == in Document::enclosing
+MISSED crates/document/src/format.rs: replace > with == in Document::enclosing_setext
 MISSED crates/document/src/format.rs: replace > with >= in Document::enclosing
+MISSED crates/document/src/format.rs: replace > with >= in Document::enclosing_setext
+MISSED crates/document/src/format.rs: replace Document::dialog_target -> ByteSpan with Default::default()
+MISSED crates/document/src/format.rs: replace Document::replace_target -> bool with false
+MISSED crates/document/src/format.rs: replace Document::replace_target -> bool with true
 MISSED crates/document/src/format.rs: replace || with && in Document::empty_pair
+MISSED crates/document/src/format.rs: replace || with && in Document::insert_rule
+MISSED crates/document/src/format.rs: replace || with && in Document::selected_lines
+MISSED crates/document/src/history.rs: replace && with || in Edit::is_deletion
+MISSED crates/document/src/history.rs: replace && with || in Edit::is_insertion
+MISSED crates/document/src/history.rs: replace && with || in continues
+MISSED crates/document/src/history.rs: replace && with || in continues
+MISSED crates/document/src/history.rs: replace > with < in History::commit
+MISSED crates/document/src/history.rs: replace > with == in History::commit
+MISSED crates/document/src/history.rs: replace > with == in History::record
+MISSED crates/document/src/history.rs: replace > with >= in History::commit
+MISSED crates/document/src/history.rs: replace > with >= in History::record
+MISSED crates/document/src/history.rs: replace Edit::is_deletion -> bool with true
+MISSED crates/document/src/history.rs: replace History::break_group with ()
+MISSED crates/document/src/history.rs: replace History::in_transaction -> bool with false
+MISSED crates/document/src/lib.rs: delete field affinity from struct Self expression in Selection::with_affinity
+MISSED crates/document/src/lib.rs: delete match arm SegmentKind::Content in Document::paired_marker
+MISSED crates/document/src/lib.rs: replace != with == in Document::set_selection
+MISSED crates/document/src/lib.rs: replace * with +
+MISSED crates/document/src/lib.rs: replace + with * in Document::paired_marker
 MISSED crates/document/src/lib.rs: replace + with * in Document::source_line
+MISSED crates/document/src/lib.rs: replace + with - in Document::paired_marker
+MISSED crates/document/src/lib.rs: replace - with + in Document::word_at
+MISSED crates/document/src/lib.rs: replace < with <= in Document::block_at
+MISSED crates/document/src/lib.rs: replace < with <= in Document::code_block_at
 MISSED crates/document/src/lib.rs: replace < with <= in Document::resegment_scope
+MISSED crates/document/src/lib.rs: replace < with <= in Document::resegment_scope
+MISSED crates/document/src/lib.rs: replace < with <= in Document::resegment_scope
+MISSED crates/document/src/lib.rs: replace < with <= in Document::scope_for
 MISSED crates/document/src/lib.rs: replace < with <= in Document::source_line
+MISSED crates/document/src/lib.rs: replace == with != in Document::block_at
+MISSED crates/document/src/lib.rs: replace == with != in Document::code_block_at
+MISSED crates/document/src/lib.rs: replace == with != in Document::paired_marker
+MISSED crates/document/src/lib.rs: replace == with != in Document::paired_marker
+MISSED crates/document/src/lib.rs: replace == with != in Document::paired_marker
+MISSED crates/document/src/lib.rs: replace > with < in Document::block_at
+MISSED crates/document/src/lib.rs: replace > with < in Document::code_block_at
+MISSED crates/document/src/lib.rs: replace > with == in Document::block_at
+MISSED crates/document/src/lib.rs: replace > with == in Document::code_block_at
+MISSED crates/document/src/lib.rs: replace > with >= in Document::block_at
+MISSED crates/document/src/lib.rs: replace > with >= in Document::code_block_at
+MISSED crates/document/src/lib.rs: replace > with >= in Document::replace_all
+MISSED crates/document/src/lib.rs: replace Document::paired_marker -> Option<ByteSpan> with None
+MISSED crates/document/src/lib.rs: replace Document::paired_marker -> Option<ByteSpan> with Some(Default::default())
+MISSED crates/document/src/lib.rs: replace Document::set_language -> bool with false
+MISSED crates/document/src/lib.rs: replace Document::set_language -> bool with true
+MISSED crates/document/src/lib.rs: replace Selection::affinity -> Affinity with Default::default()
+MISSED crates/document/src/lib.rs: replace Selection::anchor -> ByteOffset with Default::default()
+MISSED crates/document/src/lib.rs: replace match guard other == kind with false in Document::paired_marker
+MISSED crates/document/src/lib.rs: replace match guard other == kind with true in Document::paired_marker
+MISSED crates/document/src/lib.rs: replace || with && in Document::is_char_boundary
 MISSED crates/document/src/table.rs: replace && with || in Document::caret_cell
+MISSED crates/document/src/table.rs: replace && with || in Document::table_at
 MISSED crates/document/src/table.rs: replace + with * in Document::rewrite
+MISSED crates/document/src/table.rs: replace < with <= in Document::delete_table_column
+MISSED crates/document/src/table.rs: replace < with <= in Document::delete_table_column
+MISSED crates/document/src/table.rs: replace < with == in Document::delete_table_column
+MISSED crates/document/src/table.rs: replace < with > in Document::delete_table_column
 MISSED crates/document/src/table.rs: replace match guard !escaped with true in split_row
+MISSED crates/document/src/table.rs: replace || with && in Document::caret_cell
+MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(Vec::new())
+MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(vec![0])
+MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(vec![1])
+MISSED crates/file/src/lib.rs: replace LoadedFile::set_newline with ()
+MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (None, 0)
+MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (None, 1)
+MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(0), 0)
+MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(0), 1)
+MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(1), 0)
+MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(1), 1)
+MISSED crates/file/src/lib.rs: replace match guard error.kind() == io::ErrorKind::NotFound with true in matches_stamp
+MISSED crates/file/src/lib.rs: replace save_new -> Result<(), FileError> with Ok(())
+MISSED crates/file/src/lib.rs: replace temp_name -> String with "xyzzy".into()
+MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
+MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
+MISSED crates/highlight/src/lib.rs: replace && with || in syntaxes_that_error_in
+MISSED crates/highlight/src/lib.rs: replace * with +
+MISSED crates/highlight/src/lib.rs: replace * with +
+MISSED crates/highlight/src/lib.rs: replace * with +
+MISSED crates/highlight/src/lib.rs: replace * with /
+MISSED crates/highlight/src/lib.rs: replace * with /
+MISSED crates/highlight/src/lib.rs: replace += with *= in highlight_within
+MISSED crates/highlight/src/lib.rs: replace > with == in highlight_within
+MISSED crates/highlight/src/lib.rs: replace > with == in highlight_within
+MISSED crates/highlight/src/lib.rs: replace > with >= in highlight_within
+MISSED crates/highlight/src/lib.rs: replace > with >= in highlight_within
+MISSED crates/highlight/src/lib.rs: replace >= with < in highlight_within
+MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> with vec!["xyzzy".into()]
+MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> with vec![String::new()]
+MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> with vec![]
+MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error_in -> Vec<String> with vec![]
+MISSED crates/highlight/src/lib.rs: replace || with && in highlight_within
+MISSED crates/image/src/decode.rs: replace <impl std::fmt::Debug for Picture>::fmt -> std::fmt::Result with Ok(Default::default())
+MISSED crates/image/src/decode.rs: replace match guard skipped == payload with true in count_app_segments
+MISSED crates/image/src/resolve.rs: replace && with || in url_scheme
 MISSED crates/image/src/resolve.rs: replace < with <= in url_scheme
 MISSED crates/ini/src/lib.rs: replace && with || in looks_numeric
+MISSED crates/ini/src/lib.rs: replace -= with += in floor_boundary
+MISSED crates/ini/src/lib.rs: replace -= with /= in floor_boundary
+MISSED crates/ini/src/lib.rs: replace <impl Language for Ini>::analyze -> Analysis with Default::default()
 MISSED crates/ini/src/lib.rs: replace == with != in looks_numeric
 MISSED crates/ini/src/lib.rs: replace == with != in looks_numeric
+MISSED crates/ini/src/lib.rs: replace > with < in floor_boundary
+MISSED crates/ini/src/lib.rs: replace > with == in floor_boundary
+MISSED crates/ini/src/lib.rs: replace > with >= in floor_boundary
 MISSED crates/ini/src/lib.rs: replace || with && in looks_numeric
+MISSED crates/json/src/format.rs: delete match arm b'"' in meaningful_bytes
+MISSED crates/json/src/format.rs: delete match arm b'\\' in meaningful_bytes
+MISSED crates/json/src/format.rs: replace += with *= in meaningful_bytes
+MISSED crates/json/src/format.rs: replace += with *= in meaningful_bytes
+MISSED crates/json/src/format.rs: replace += with *= in meaningful_bytes
 MISSED crates/json/src/format.rs: replace += with -= in meaningful_bytes
+MISSED crates/json/src/format.rs: replace += with -= in meaningful_bytes
+MISSED crates/json/src/format.rs: replace += with -= in meaningful_bytes
+MISSED crates/json/src/format.rs: replace < with <= in meaningful_bytes
+MISSED crates/json/src/format.rs: replace < with <= in meaningful_bytes
+MISSED crates/json/src/format.rs: replace < with <= in meaningful_bytes
+MISSED crates/json/src/format.rs: replace < with == in meaningful_bytes
+MISSED crates/json/src/format.rs: replace < with == in meaningful_bytes
 MISSED crates/json/src/format.rs: replace < with == in meaningful_bytes
 MISSED crates/json/src/format.rs: replace < with > in meaningful_bytes
+MISSED crates/json/src/format.rs: replace < with > in meaningful_bytes
+MISSED crates/json/src/format.rs: replace < with > in meaningful_bytes
+MISSED crates/json/src/format.rs: replace < with > in meaningful_bytes
+MISSED crates/json/src/format.rs: replace > with >= in opened_immediately
+MISSED crates/json/src/format.rs: replace meaningful_bytes -> String with "xyzzy".into()
+MISSED crates/json/src/format.rs: replace meaningful_bytes -> String with String::new()
+MISSED crates/json/src/lib.rs: delete match arm b':' in Lexer<'a>::run
 MISSED crates/json/src/lib.rs: replace += with *= in Lexer<'a>::number
+MISSED crates/json/src/lib.rs: replace -= with += in floor_boundary
+MISSED crates/json/src/lib.rs: replace -= with /= in floor_boundary
+MISSED crates/json/src/lib.rs: replace < with <= in Lexer<'a>::advance_one
+MISSED crates/json/src/lib.rs: replace < with == in Lexer<'a>::advance_one
+MISSED crates/json/src/lib.rs: replace < with > in Lexer<'a>::advance_one
+MISSED crates/json/src/lib.rs: replace <impl Language for Json>::analyze -> Analysis with Default::default()
+MISSED crates/json/src/lib.rs: replace <impl Language for Json>::format -> Option<Result<String, Diagnostic>> with None
+MISSED crates/json/src/lib.rs: replace <impl Language for Json>::format -> Option<Result<String, Diagnostic>> with Some(Ok("xyzzy".into()))
+MISSED crates/json/src/lib.rs: replace <impl Language for Json>::format -> Option<Result<String, Diagnostic>> with Some(Ok(String::new()))
+MISSED crates/json/src/lib.rs: replace <impl Language for Json>::validate -> Vec<Diagnostic> with vec![]
+MISSED crates/json/src/lib.rs: replace == with != in Lexer<'a>::close
+MISSED crates/json/src/lib.rs: replace == with != in Lexer<'a>::push
+MISSED crates/json/src/lib.rs: replace > with < in floor_boundary
+MISSED crates/json/src/lib.rs: replace > with == in floor_boundary
+MISSED crates/json/src/lib.rs: replace > with >= in floor_boundary
+MISSED crates/json/src/validate.rs: delete match arm Tok::Open(bracket) in Checker<'a>::step
+MISSED crates/json/src/validate.rs: delete match arm Tok::Open(bracket) in Checker<'a>::step
+MISSED crates/json/src/validate.rs: replace + with * in Checker<'a>::escape
+MISSED crates/json/src/validate.rs: replace + with * in Checker<'a>::escape
+MISSED crates/json/src/validate.rs: replace += with *= in Checker<'a>::escape
+MISSED crates/json/src/validate.rs: replace += with *= in Checker<'a>::number
+MISSED crates/json/src/validate.rs: replace += with -= in Checker<'a>::escape
+MISSED crates/json/src/validate.rs: replace < with <= in Checker<'a>::advance_one
+MISSED crates/json/src/validate.rs: replace < with <= in Checker<'a>::escape
+MISSED crates/json/src/validate.rs: replace < with == in Checker<'a>::escape
+MISSED crates/json/src/validate.rs: replace < with > in Checker<'a>::escape
+MISSED crates/language/src/lib.rs: replace <impl Language for Plain>::conceals -> bool with true
+MISSED crates/language/src/lib.rs: replace <impl Language for Plain>::name -> &'static str with ""
+MISSED crates/language/src/lib.rs: replace <impl Language for Plain>::name -> &'static str with "xyzzy"
+MISSED crates/language/src/lib.rs: replace Block::depth -> u16 with 0
+MISSED crates/language/src/lib.rs: replace Block::depth -> u16 with 1
+MISSED crates/language/src/lib.rs: replace Block::span -> ByteSpan with Default::default()
+MISSED crates/language/src/lib.rs: replace Language::format -> Option<Result<String, Diagnostic>> with None
+MISSED crates/language/src/lib.rs: replace Language::format -> Option<Result<String, Diagnostic>> with Some(Ok("xyzzy".into()))
+MISSED crates/language/src/lib.rs: replace Language::format -> Option<Result<String, Diagnostic>> with Some(Ok(String::new()))
+MISSED crates/language/src/lib.rs: replace Language::validate -> Vec<Diagnostic> with vec![]
+MISSED crates/language/src/lib.rs: replace Marker::is_block -> bool with false
+MISSED crates/language/src/lib.rs: replace Marker::is_block -> bool with true
+MISSED crates/language/src/lib.rs: replace Segment::is_marker -> bool with false
+MISSED crates/language/src/lib.rs: replace Segment::is_marker -> bool with true
+MISSED crates/language/src/lib.rs: replace Segment::span -> ByteSpan with Default::default()
+MISSED crates/markers/src/classify.rs: delete match arm Tag::DefinitionList | Tag::DefinitionListTitle | Tag::DefinitionListDefinition in block_kind
+MISSED crates/markers/src/classify.rs: delete match arm Tag::FootnoteDefinition(_) in block_kind
+MISSED crates/markers/src/classify.rs: delete match arm Tag::HtmlBlock in block_kind
+MISSED crates/markers/src/classify.rs: delete match arm Tag::Table(_) in block_kind
+MISSED crates/markers/src/classify.rs: delete match arm Tag::Table(_) in marker_for
+MISSED crates/markers/src/classify.rs: delete match arm Tag::TableCell in block_kind
+MISSED crates/markers/src/classify.rs: delete match arm Tag::TableHead | Tag::TableRow in block_kind
+MISSED crates/markers/src/classify.rs: replace && with || in normalise_line_syntax
+MISSED crates/markers/src/classify.rs: replace + with * in mark_escapes
+MISSED crates/markers/src/classify.rs: replace + with * in mark_escapes
+MISSED crates/markers/src/classify.rs: replace + with * in normalise_line_syntax
 MISSED crates/markers/src/classify.rs: replace + with * in walk
+MISSED crates/markers/src/classify.rs: replace + with - in normalise_line_syntax
+MISSED crates/markers/src/classify.rs: replace - with / in label_end
 MISSED crates/markers/src/classify.rs: replace / with % in walk
 MISSED crates/markers/src/classify.rs: replace / with * in walk
+MISSED crates/markers/src/classify.rs: replace < with <= in fill
+MISSED crates/markers/src/classify.rs: replace < with <= in mark_escapes
+MISSED crates/markers/src/classify.rs: replace < with <= in walk
+MISSED crates/markers/src/classify.rs: replace < with > in mark_escapes
+MISSED crates/markers/src/classify.rs: replace <= with > in mark_escapes
 MISSED crates/markers/src/classify.rs: replace closes_block -> bool with false
+MISSED crates/markers/src/classify.rs: replace | with ^ in options
+MISSED crates/markers/src/classify.rs: replace | with ^ in options
+MISSED crates/markers/src/classify.rs: replace | with ^ in options
+MISSED crates/markers/src/classify.rs: replace | with ^ in options
+MISSED crates/markers/src/classify.rs: replace || with && in is_block_prefix
+MISSED crates/markers/src/lib.rs: replace + with * in shift
+MISSED crates/markers/src/lib.rs: replace + with * in shift
 MISSED crates/markers/src/lib.rs: replace + with - in shift
+MISSED crates/markers/src/lib.rs: replace -= with += in floor_boundary
+MISSED crates/markers/src/lib.rs: replace -= with /= in floor_boundary
+MISSED crates/markers/src/lib.rs: replace <impl Language for Markdown>::analyze -> Analysis with Default::default()
+MISSED crates/markers/src/lib.rs: replace <impl Language for Markdown>::conceals -> bool with false
+MISSED crates/markers/src/lib.rs: replace <impl Language for Markdown>::name -> &'static str with ""
+MISSED crates/markers/src/lib.rs: replace <impl Language for Markdown>::name -> &'static str with "xyzzy"
+MISSED crates/markers/src/lib.rs: replace == with != in analyze_at
 MISSED crates/markers/src/lib.rs: replace == with != in analyze_region
+MISSED crates/markers/src/lib.rs: replace > with < in floor_boundary
+MISSED crates/markers/src/lib.rs: replace > with == in floor_boundary
+MISSED crates/markers/src/lib.rs: replace > with >= in floor_boundary
+MISSED crates/markers/src/lib.rs: replace analyze_at -> Analysis with Default::default()
 MISSED crates/markers/src/lib.rs: replace analyze_region -> Analysis with Default::default()
+MISSED crates/markers/src/lib.rs: replace bench::analyze_with -> Analysis with Default::default()
+MISSED crates/markers/src/lib.rs: replace bench::options -> Options with Default::default()
 MISSED crates/markers/src/lib.rs: replace shift -> ByteSpan with Default::default()
+MISSED crates/offsets/src/lib.rs: replace * with + in LayoutPos::to_physical
+MISSED crates/offsets/src/lib.rs: replace * with + in LayoutPos::to_physical
+MISSED crates/offsets/src/lib.rs: replace * with / in LayoutPos::to_physical
+MISSED crates/offsets/src/lib.rs: replace * with / in LayoutPos::to_physical
 MISSED crates/offsets/src/lib.rs: replace < with <= in ByteSpan::overlaps
+MISSED crates/offsets/src/lib.rs: replace <impl From<Range<usize>> for ByteSpan>::from -> Self with Default::default()
+MISSED crates/offsets/src/lib.rs: replace <impl fmt::Display for BlockId>::fmt -> fmt::Result with Ok(Default::default())
+MISSED crates/offsets/src/lib.rs: replace <impl fmt::Display for ByteOffset>::fmt -> fmt::Result with Ok(Default::default())
+MISSED crates/offsets/src/lib.rs: replace <impl fmt::Display for ByteSpan>::fmt -> fmt::Result with Ok(Default::default())
+MISSED crates/offsets/src/lib.rs: replace <impl fmt::Display for LayoutPos>::fmt -> fmt::Result with Ok(Default::default())
+MISSED crates/offsets/src/lib.rs: replace BlockId::get -> u32 with 0
+MISSED crates/offsets/src/lib.rs: replace BlockId::get -> u32 with 1
+MISSED crates/offsets/src/lib.rs: replace CharOffset::get -> usize with 0
+MISSED crates/offsets/src/lib.rs: replace CharOffset::get -> usize with 1
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (-1.0, -1.0)
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (-1.0, 0.0)
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (-1.0, 1.0)
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (0.0, -1.0)
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (0.0, 0.0)
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (0.0, 1.0)
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (1.0, -1.0)
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (1.0, 0.0)
+MISSED crates/offsets/src/lib.rs: replace LayoutPos::to_physical -> (f32, f32) with (1.0, 1.0)
+MISSED crates/offsets/src/lib.rs: replace LineIndex::get -> usize with 0
+MISSED crates/offsets/src/lib.rs: replace LineIndex::get -> usize with 1
+MISSED crates/session/src/lib.rs: delete ! in Tab::is_modified
+MISSED crates/session/src/lib.rs: replace * with +
+MISSED crates/session/src/lib.rs: replace - with + in Workspace::add_generated
+MISSED crates/session/src/lib.rs: replace - with + in Workspace::add_untitled
+MISSED crates/session/src/lib.rs: replace - with / in Workspace::add_generated
+MISSED crates/session/src/lib.rs: replace - with / in Workspace::add_untitled
+MISSED crates/session/src/lib.rs: replace > with == in Workspace::restore_session
+MISSED crates/session/src/lib.rs: replace > with >= in Workspace::restore_session
+MISSED crates/session/src/lib.rs: replace Tab::is_untitled -> bool with false
+MISSED crates/session/src/lib.rs: replace Tab::is_untitled -> bool with true
+MISSED crates/session/src/lib.rs: replace Workspace::active_path -> Option<&Path> with None
+MISSED crates/session/src/lib.rs: replace Workspace::add_generated -> usize with 0
+MISSED crates/session/src/lib.rs: replace Workspace::add_generated -> usize with 1
+MISSED crates/session/src/lib.rs: replace Workspace::add_untitled -> usize with 0
+MISSED crates/session/src/lib.rs: replace Workspace::add_untitled -> usize with 1
+MISSED crates/session/src/lib.rs: replace Workspace::bind_to_path -> Result<(), SessionError> with Ok(())
+MISSED crates/session/src/lib.rs: replace Workspace::forget_file with ()
+MISSED crates/session/src/lib.rs: replace Workspace::reopen_tab_as -> Result<(), SessionError> with Ok(())
+MISSED crates/session/src/lib.rs: replace Workspace::set_active_file with ()
+MISSED crates/session/src/lib.rs: replace default_session_path -> Option<PathBuf> with None
+MISSED crates/session/src/lib.rs: replace default_session_path -> Option<PathBuf> with Some(Default::default())
+MISSED crates/session/src/lib.rs: replace match guard active == index with true in Workspace::close
+MISSED crates/session/src/path.rs: replace match guard metadata.is_file() with true in from_command_line
 MISSED crates/session/src/recent.rs: replace > with >= in read
+MISSED crates/session/src/recent.rs: replace Recent::beside_session -> Self with Default::default()
 MISSED crates/session/src/snapshot.rs: replace * with +
 MISSED crates/session/src/snapshot.rs: replace * with +
+MISSED crates/session/src/snapshot.rs: replace * with +
+MISSED crates/session/src/snapshot.rs: replace * with /
+MISSED crates/session/src/snapshot.rs: replace > with == in Store::read_all
+MISSED crates/session/src/snapshot.rs: replace > with >= in Store::read_all
+MISSED crates/session/src/snapshot.rs: replace Store::beside_session -> Option<Self> with None
 MISSED crates/toml/src/lib.rs: delete match arm b'#' in Lexer<'a>::assignment
+MISSED crates/toml/src/lib.rs: delete match arm b',' | b'=' in Lexer<'a>::values
 MISSED crates/toml/src/lib.rs: delete match arm b'\'' | b'"' in Lexer<'a>::assignment
+MISSED crates/toml/src/lib.rs: delete match arm b']' | b'}' in Lexer<'a>::values
+MISSED crates/toml/src/lib.rs: replace && with || in looks_numeric
 MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::string
+MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::string
+MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::word_end
+MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::word_end
+MISSED crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::assignment
+MISSED crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::boundary
+MISSED crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::quoted_end
+MISSED crates/toml/src/lib.rs: replace += with -= in Lexer<'a>::boundary
+MISSED crates/toml/src/lib.rs: replace -= with += in floor_boundary
+MISSED crates/toml/src/lib.rs: replace -= with /= in floor_boundary
+MISSED crates/toml/src/lib.rs: replace < with <= in Lexer<'a>::boundary
+MISSED crates/toml/src/lib.rs: replace < with == in Lexer<'a>::boundary
+MISSED crates/toml/src/lib.rs: replace < with > in Lexer<'a>::boundary
+MISSED crates/toml/src/lib.rs: replace <impl Language for Toml>::analyze -> Analysis with Default::default()
+MISSED crates/toml/src/lib.rs: replace == with != in Lexer<'a>::assignment
+MISSED crates/toml/src/lib.rs: replace == with != in Lexer<'a>::assignment
+MISSED crates/toml/src/lib.rs: replace == with != in Lexer<'a>::quoted_end
+MISSED crates/toml/src/lib.rs: replace > with < in Lexer<'a>::body
+MISSED crates/toml/src/lib.rs: replace > with < in floor_boundary
+MISSED crates/toml/src/lib.rs: replace > with == in floor_boundary
 MISSED crates/toml/src/lib.rs: replace > with >= in Lexer<'a>::word_end
+MISSED crates/toml/src/lib.rs: replace > with >= in floor_boundary
 MISSED crates/toml/src/lib.rs: replace match guard body + offset + delimiter.len() <= end with false in Lexer<'a>::string
+MISSED crates/xml/src/lib.rs: delete match arm b'"' | b'\'' in Lexer<'a>::declaration
+MISSED crates/xml/src/lib.rs: delete match arm b'[' in Lexer<'a>::declaration
+MISSED crates/xml/src/lib.rs: replace && with || in Lexer<'a>::start_tag
+MISSED crates/xml/src/lib.rs: replace + with * in Lexer<'a>::attributes
+MISSED crates/xml/src/lib.rs: replace + with - in Lexer<'a>::attributes
 MISSED crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
 MISSED crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
+MISSED crates/xml/src/lib.rs: replace += with -= in Lexer<'a>::declaration
+MISSED crates/xml/src/lib.rs: replace < with > in Lexer<'a>::declaration
+MISSED crates/xml/src/lib.rs: replace <impl Language for Xml>::analyze -> Analysis with Default::default()
+MISSED crates/xml/src/lib.rs: replace <impl Language for Xml>::analyze_region -> Option<Analysis> with None
+MISSED crates/xml/src/lib.rs: replace == with != in Lexer<'a>::attributes
+MISSED crates/xml/src/lib.rs: replace == with != in Lexer<'a>::attributes
+MISSED crates/xml/src/lib.rs: replace == with != in Lexer<'a>::declaration
+MISSED crates/xml/src/lib.rs: replace > with >= in Lexer<'a>::entity
+MISSED crates/xml/src/lib.rs: replace match guard brackets == 0 with true in Lexer<'a>::declaration
+MISSED crates/xml/src/lib.rs: replace match guard terminator == Terminator::Instruction && self.peek(self.at + 1) == Some(b'>') with false in Lexer<'a>::attributes
+MISSED crates/xml/src/lib.rs: replace || with && in Lexer<'a>::is_name_start
+MISSED crates/yaml/src/lib.rs: delete match arm b' ' | b'\t' in Lexer<'a>::flow
+MISSED crates/yaml/src/lib.rs: delete match arm b'\'' | b'"' in Lexer<'a>::scalar
+MISSED crates/yaml/src/lib.rs: delete match arm quote @(b'\'' | b'"') in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace && with || in Lexer<'a>::flow
+MISSED crates/yaml/src/lib.rs: replace && with || in Lexer<'a>::key_end
+MISSED crates/yaml/src/lib.rs: replace && with || in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace && with || in looks_numeric
+MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::body
+MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::value
+MISSED crates/yaml/src/lib.rs: replace + with - in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::key_end
+MISSED crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace - with + in Lexer<'a>::value
+MISSED crates/yaml/src/lib.rs: replace -= with += in floor_boundary
+MISSED crates/yaml/src/lib.rs: replace -= with /= in floor_boundary
 MISSED crates/yaml/src/lib.rs: replace < with <= in Lexer<'a>::boundary
 MISSED crates/yaml/src/lib.rs: replace < with == in Lexer<'a>::boundary
 MISSED crates/yaml/src/lib.rs: replace < with > in Lexer<'a>::boundary
+MISSED crates/yaml/src/lib.rs: replace < with > in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace <impl Language for Yaml>::analyze -> Analysis with Default::default()
+MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::key_end
+MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::key_end
+MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::push
+MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::token_end
+MISSED crates/yaml/src/lib.rs: replace == with != in looks_numeric
+MISSED crates/yaml/src/lib.rs: replace > with < in floor_boundary
+MISSED crates/yaml/src/lib.rs: replace > with == in floor_boundary
+MISSED crates/yaml/src/lib.rs: replace > with >= in Lexer<'a>::flow
+MISSED crates/yaml/src/lib.rs: replace > with >= in floor_boundary
+MISSED crates/yaml/src/lib.rs: replace match guard at > start && self.source.as_bytes()[at - 1].is_ascii_whitespace() with true in Lexer<'a>::flow
+TIMEOUT crates/app/src/blocks.rs: replace += with *= in visible
+TIMEOUT crates/app/src/editor.rs: delete ! in Editor<T>::close_all
+TIMEOUT crates/app/src/editor.rs: replace && with || in Editor<T>::concealed_at
+TIMEOUT crates/app/src/editor.rs: replace += with *= in Editor<T>::draw_marks
+TIMEOUT crates/app/src/editor.rs: replace += with *= in Editor<T>::draw_row_marks
+TIMEOUT crates/app/src/editor.rs: replace -= with += in Editor<T>::previous_boundary
+TIMEOUT crates/app/src/editor.rs: replace < with <= in Editor<T>::concealed_at
+TIMEOUT crates/app/src/editor.rs: replace < with == in Editor<T>::concealed_at
+TIMEOUT crates/app/src/editor.rs: replace == with != in Editor<T>::caret_before
+TIMEOUT crates/app/src/editor.rs: replace Editor<T>::absorb_highlights -> bool with false
+TIMEOUT crates/app/src/editor.rs: replace Editor<T>::absorb_highlights -> bool with true
+TIMEOUT crates/app/src/editor.rs: replace Editor<T>::concealed_at -> Option<ByteSpan> with Some(Default::default())
+TIMEOUT crates/app/src/editor.rs: replace Editor<T>::highlight_counts -> (usize, usize, usize) with (0, 1, 0)
+TIMEOUT crates/app/src/editor.rs: replace Editor<T>::highlight_counts -> (usize, usize, usize) with (0, 1, 1)
+TIMEOUT crates/app/src/editor.rs: replace Editor<T>::highlight_counts -> (usize, usize, usize) with (1, 1, 0)
+TIMEOUT crates/app/src/editor.rs: replace Editor<T>::highlight_counts -> (usize, usize, usize) with (1, 1, 1)
+TIMEOUT crates/app/src/editor.rs: replace Editor<T>::start_highlighting with ()
+TIMEOUT crates/app/src/find.rs: replace += with *= in matches
+TIMEOUT crates/app/src/find.rs: replace += with -= in matches
+TIMEOUT crates/app/src/highlighting.rs: replace Highlighter::collect -> Vec<Answer> with vec![]
+TIMEOUT crates/app/src/highlighting.rs: replace Highlighter::request with ()
+TIMEOUT crates/app/src/highlighting.rs: replace Highlighter::start with ()
+TIMEOUT crates/app/src/ime.rs: replace -= with /= in Composition::cursor
+TIMEOUT crates/app/src/quote.rs: replace + with * in units
+TIMEOUT crates/app/src/quote.rs: replace + with - in units
+TIMEOUT crates/app/src/quote.rs: replace < with <= in units
+TIMEOUT crates/app/src/tabs.rs: replace += with *= in overflowing
+TIMEOUT crates/app/src/view.rs: replace != with == in Builder<'_, 't>::push_line
 TIMEOUT crates/app/src/view.rs: replace + with * in Builder<'_, 't>::push_split
 TIMEOUT crates/app/src/view.rs: replace + with - in Builder<'_, 't>::push_split
+TIMEOUT crates/app/src/view.rs: replace < with <= in Builder<'_, 't>::push_line
 TIMEOUT crates/app/src/view.rs: replace < with <= in Builder<'_, 't>::push_split
+TIMEOUT crates/document/src/format.rs: replace += with *= in Document::enclosing
+TIMEOUT crates/file/src/lib.rs: replace + with * in normalise_newlines
+TIMEOUT crates/file/src/lib.rs: replace + with - in normalise_newlines
+TIMEOUT crates/image/src/resolve.rs: replace += with *= in percent_decode
 TIMEOUT crates/ini/src/lib.rs: replace + with * in Lexer<'a>::run
 TIMEOUT crates/ini/src/lib.rs: replace + with - in Lexer<'a>::run
 TIMEOUT crates/ini/src/lib.rs: replace < with <= in Lexer<'a>::run
 TIMEOUT crates/json/src/format.rs: replace += with *= in meaningful_bytes
+TIMEOUT crates/json/src/format.rs: replace += with *= in meaningful_bytes
+TIMEOUT crates/json/src/format.rs: replace += with *= in meaningful_bytes
+TIMEOUT crates/json/src/format.rs: replace += with -= in meaningful_bytes
+TIMEOUT crates/json/src/format.rs: replace += with -= in meaningful_bytes
+TIMEOUT crates/json/src/format.rs: replace += with -= in meaningful_bytes
+TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::advance_one
+TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::advance_one
+TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::close
+TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::literal
+TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::number
+TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::open
 TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::run
+TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::run
+TIMEOUT crates/json/src/lib.rs: replace += with *= in Lexer<'a>::run
+TIMEOUT crates/json/src/lib.rs: replace += with -= in Lexer<'a>::advance_one
+TIMEOUT crates/json/src/lib.rs: replace += with -= in Lexer<'a>::string
+TIMEOUT crates/json/src/lib.rs: replace < with == in Lexer<'a>::literal
+TIMEOUT crates/json/src/lib.rs: replace < with == in Lexer<'a>::run
+TIMEOUT crates/json/src/lib.rs: replace < with > in Lexer<'a>::literal
+TIMEOUT crates/json/src/lib.rs: replace < with > in Lexer<'a>::run
+TIMEOUT crates/json/src/lib.rs: replace Lexer<'a>::advance_one with ()
+TIMEOUT crates/json/src/lib.rs: replace Lexer<'a>::close with ()
+TIMEOUT crates/json/src/lib.rs: replace Lexer<'a>::literal with ()
 TIMEOUT crates/json/src/lib.rs: replace Lexer<'a>::number with ()
+TIMEOUT crates/json/src/lib.rs: replace Lexer<'a>::open with ()
+TIMEOUT crates/json/src/lib.rs: replace Lexer<'a>::string with ()
 TIMEOUT crates/json/src/lib.rs: replace match guard byte.is_ascii_whitespace() with true in Lexer<'a>::run
+TIMEOUT crates/json/src/validate.rs: replace += with *= in Checker<'a>::advance_one
+TIMEOUT crates/json/src/validate.rs: replace += with *= in Checker<'a>::advance_one
+TIMEOUT crates/json/src/validate.rs: replace += with *= in Checker<'a>::escape
+TIMEOUT crates/json/src/validate.rs: replace += with *= in Checker<'a>::literal
+TIMEOUT crates/json/src/validate.rs: replace += with *= in Checker<'a>::number
+TIMEOUT crates/json/src/validate.rs: replace += with *= in Checker<'a>::skip_whitespace
 TIMEOUT crates/json/src/validate.rs: replace += with *= in Checker<'a>::string
 TIMEOUT crates/json/src/validate.rs: replace += with *= in is_json_number
+TIMEOUT crates/json/src/validate.rs: replace += with *= in is_json_number
+TIMEOUT crates/json/src/validate.rs: replace += with *= in is_json_number
+TIMEOUT crates/json/src/validate.rs: replace += with -= in Checker<'a>::advance_one
+TIMEOUT crates/json/src/validate.rs: replace += with -= in Checker<'a>::escape
+TIMEOUT crates/json/src/validate.rs: replace += with -= in Checker<'a>::escape
 TIMEOUT crates/json/src/validate.rs: replace += with -= in Checker<'a>::escape
 TIMEOUT crates/json/src/validate.rs: replace += with -= in Checker<'a>::string
+TIMEOUT crates/json/src/validate.rs: replace Checker<'a>::advance_one with ()
 TIMEOUT crates/json/src/validate.rs: replace Checker<'a>::escape with ()
+TIMEOUT crates/markers/src/classify.rs: replace += with *= in mark_escapes
+TIMEOUT crates/markers/src/classify.rs: replace += with *= in mark_escapes
+TIMEOUT crates/markers/src/classify.rs: replace += with *= in mark_escapes
+TIMEOUT crates/markers/src/classify.rs: replace += with *= in normalise_line_syntax
 TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::run
+TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::string
+TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::whitespace_end
+TIMEOUT crates/toml/src/lib.rs: replace + with - in Lexer<'a>::run
+TIMEOUT crates/toml/src/lib.rs: replace + with - in Lexer<'a>::string
+TIMEOUT crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::assignment
+TIMEOUT crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::quoted_end
+TIMEOUT crates/toml/src/lib.rs: replace += with -= in Lexer<'a>::assignment
+TIMEOUT crates/toml/src/lib.rs: replace += with -= in Lexer<'a>::quoted_end
+TIMEOUT crates/toml/src/lib.rs: replace < with <= in Lexer<'a>::run
+TIMEOUT crates/toml/src/lib.rs: replace Lexer<'a>::boundary -> usize with 0
+TIMEOUT crates/toml/src/lib.rs: replace Lexer<'a>::word_end -> usize with 0
+TIMEOUT crates/xml/src/lib.rs: replace != with == in Lexer<'a>::text
+TIMEOUT crates/xml/src/lib.rs: replace && with || in Lexer<'a>::word_end
+TIMEOUT crates/xml/src/lib.rs: replace + with * in Lexer<'a>::instruction
+TIMEOUT crates/xml/src/lib.rs: replace + with * in Lexer<'a>::start_tag
 TIMEOUT crates/xml/src/lib.rs: replace + with * in Lexer<'a>::word_end
+TIMEOUT crates/xml/src/lib.rs: replace + with - in Lexer<'a>::word_end
+TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::attributes
 TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
+TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
+TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
+TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
+TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::entity
+TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::text
+TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::value
 TIMEOUT crates/xml/src/lib.rs: replace += with -= in Lexer<'a>::declaration
 TIMEOUT crates/xml/src/lib.rs: replace += with -= in Lexer<'a>::declaration
+TIMEOUT crates/xml/src/lib.rs: replace < with == in Lexer<'a>::attributes
 TIMEOUT crates/xml/src/lib.rs: replace < with == in Lexer<'a>::text
+TIMEOUT crates/xml/src/lib.rs: replace < with > in Lexer<'a>::attributes
 TIMEOUT crates/xml/src/lib.rs: replace < with > in Lexer<'a>::text
 TIMEOUT crates/xml/src/lib.rs: replace == with != in Lexer<'a>::run
 TIMEOUT crates/xml/src/lib.rs: replace > with >= in Lexer<'a>::word_end
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::cdata with ()
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::comment with ()
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::declaration with ()
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::end_tag with ()
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::instruction with ()
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::markup with ()
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::start_tag with ()
 TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::text with ()
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::value with ()
+TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::word_end -> usize with 1
 TIMEOUT crates/xml/src/lib.rs: replace match guard byte.is_ascii_whitespace() with true in Lexer<'a>::attributes
+TIMEOUT crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::flow
+TIMEOUT crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::run
+TIMEOUT crates/yaml/src/lib.rs: replace + with - in Lexer<'a>::run
+TIMEOUT crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::boundary
+TIMEOUT crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::key_end
+TIMEOUT crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::token_end
+TIMEOUT crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::boundary
+TIMEOUT crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::flow
+TIMEOUT crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::key_end
+TIMEOUT crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::token_end
+TIMEOUT crates/yaml/src/lib.rs: replace < with <= in Lexer<'a>::run
+TIMEOUT crates/yaml/src/lib.rs: replace < with == in Lexer<'a>::run
 TIMEOUT crates/yaml/src/lib.rs: replace Lexer<'a>::boundary -> usize with 0
 TIMEOUT crates/yaml/src/lib.rs: replace Lexer<'a>::boundary -> usize with 1
