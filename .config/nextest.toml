@@ -33,3 +33,12 @@ status-level = "fail"
 # `finishes_within` guard count, and makes every killed mutant cheaper.
 [profile.mutants]
 fail-fast = { max-fail = 1, terminate = "immediate" }
+
+# Terminating at the first failure is not enough on its own: nextest runs one test per core, and a
+# hang mutant that every unguarded test reaches fills every slot before a guarded test is scheduled
+# (run 47384130695: four `lex` tests spun for 60 s and the guarded ones never started). So guarded
+# tests run first, found by name: **a test that guards a hang ends in `_finishes`**. A filter on the
+# binary would be tidier, but nextest rejects a binary filter that matches nothing in the workspace.
+[[profile.mutants.overrides]]
+filter = 'test(/_finishes$/)'
+priority = 100

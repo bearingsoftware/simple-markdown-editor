@@ -754,7 +754,7 @@ fn mdedit_218_a_backslash_ending_the_document_does_not_fail_the_parse() {
 }
 
 #[test]
-fn mdedit_218_the_locators_loops_all_make_progress() {
+fn mdedit_218_every_locator_loop_finishes() {
     for source in [
         "\\*a",
         "- item\n- item",

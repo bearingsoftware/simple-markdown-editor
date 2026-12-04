@@ -616,10 +616,12 @@ it is green.
 **A hang is killed by a guarded test, not by the timeout** (MDEDIT-220). A test that runs its input
 on a thread under `finishes_within` (in each crate's `tests/common/mod.rs`) fails a looping mutant in
 seconds. That only counts because the mutation runs use the `mutants` nextest profile, which
-terminates every running test at the first failure. Under the default profile the other, unguarded
-tests went on spinning until the 60 s limit, and the guarded kill was scored TIMEOUT anyway; slice 0
-of run 47353859546 reported 36 of them. Prove a guarded kill with the sweep, not by running only the
-new test binary.
+terminates every running test at the first failure, and runs **tests whose names end in `_finishes`**
+first. Under the default profile the other, unguarded tests went on spinning until the 60 s limit,
+and the guarded kill was scored TIMEOUT anyway (slice 0 of run 47353859546 reported 36). With
+termination alone they still filled every core before the guarded test was scheduled (run
+47384130695). So name a guarded test `*_finishes`, and prove its kill with the sweep, not by running
+only the new test binary.
 
 The baseline is by mutation text, so it survives the move to file slices (MDEDIT-217), but the old
 slice numbers mean nothing now: every slice changed membership once, so expect the first lap after
