@@ -484,6 +484,8 @@ jobs:
           SHARDS: ${{ needs.plan.outputs.total }}
           MODE: ${{ needs.plan.outputs.mode }}
           SLICE: ${{ needs.plan.outputs.slice }}
+          # The first failure ends the mutant, running tests included (MDEDIT-220); see .config/nextest.toml.
+          NEXTEST_PROFILE: mutants
         run: |
           set +e
           # MDEDIT-209: sampled from inside this step so the lines stream to its live log and survive
