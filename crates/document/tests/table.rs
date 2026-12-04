@@ -292,3 +292,59 @@ proptest! {
         }
     }
 }
+
+// ---- the edges ----
+
+const TWO_TABLES: &str =
+    "| a | b |\n|---|---|\n| 1 | 2 |\n\ntext\n\n| c | d |\n|---|---|\n| 3 | 4 |\n";
+
+#[test]
+fn a_caret_in_prose_beside_a_table_is_not_in_it() {
+    let text = "line one\nline two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nafter one\nafter two\n";
+    for needle in ["line two", "after two"] {
+        let doc = at(text, needle);
+        assert!(doc.table_at(doc.selection().head()).is_none(), "{needle}");
+        assert_eq!(doc.caret_cell(), None, "{needle}");
+    }
+    let doc = at(text, "1 |");
+    assert!(doc.table_at(doc.selection().head()).is_some());
+}
+
+#[test]
+fn the_cell_is_counted_within_its_own_table() {
+    assert_eq!(at(TWO_TABLES, "4").caret_cell(), Some((1, 1)));
+    assert_eq!(at(TWO_TABLES, "c").caret_cell(), Some((0, 0)));
+    assert_eq!(at(TWO_TABLES, "3").caret_cell(), Some((1, 0)));
+}
+
+#[test]
+fn deleting_a_column_from_the_second_of_two_tables_leaves_the_first_alone() {
+    let mut doc = at(TWO_TABLES, "d");
+    assert!(doc.delete_table_column());
+    assert_eq!(
+        doc.to_string(),
+        "| a | b |\n|---|---|\n| 1 | 2 |\n\ntext\n\n| c   |\n| --- |\n| 3   |\n"
+    );
+}
+
+/// A body row with fewer cells than the header has nothing in the column being removed.
+#[test]
+fn a_column_is_deleted_from_a_table_with_a_short_row() {
+    let mut doc = at("| a | b | c |\n|---|---|---|\n| 1 | 2 |\n", "c");
+    assert!(doc.delete_table_column());
+    assert_eq!(
+        doc.to_string(),
+        "| a   | b   |\n| --- | --- |\n| 1   | 2   |\n"
+    );
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "| a | b | c |\n|---|---|---|\n| 1 | 2 |\n");
+}
+
+/// What stays keeps its own alignment, not the alignment of the column that went.
+#[test]
+fn the_alignment_goes_with_the_column() {
+    let mut doc = at("| a | b |\n| :-- | --: |\n| 1 | 2 |\n", "a");
+    assert!(doc.delete_table_column());
+    let table = doc.table_at(ByteOffset::ZERO).expect("still a table");
+    assert_eq!(table.alignments, vec![Alignment::Right]);
+}

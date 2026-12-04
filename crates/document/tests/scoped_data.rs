@@ -420,3 +420,39 @@ fn a_scoped_analysis_says_it_is_scoped() {
         "which is what schedules the whole-document parse when the typing stops"
     );
 }
+
+/// Inside a transaction the parse waits for the end, so no edit takes the scoped path.
+#[test]
+fn an_edit_inside_a_transaction_does_not_reparse_a_region() {
+    let (source, at) = buried_json("  \"x\": 1,\n");
+    let mut document = Document::with_text(&source, &mdedit_json::JSON);
+    assert!(!document.is_scoped());
+
+    document.transact(|document| {
+        document
+            .insert(ByteOffset::new(at), "  \"y\": 2,\n")
+            .unwrap();
+        assert!(
+            !document.is_scoped(),
+            "the region parse should have been deferred to the end of the transaction"
+        );
+    });
+    assert!(!document.is_scoped());
+}
+
+/// Under the whole-document limit an edit re-parses the lot, whatever the language can do regionally.
+#[test]
+fn a_document_under_the_limit_is_reparsed_whole() {
+    let mut text = String::from("{\n");
+    text.push_str(&json_padding(0, 40));
+    text.push_str("  \"last\": null\n}\n");
+    assert!(
+        text.len() > 2000 && text.len() < 16 * 1024,
+        "{}",
+        text.len()
+    );
+
+    let mut document = Document::with_text(&text, &mdedit_json::JSON);
+    document.insert(ByteOffset::new(6), "x").unwrap();
+    assert!(!document.is_scoped());
+}

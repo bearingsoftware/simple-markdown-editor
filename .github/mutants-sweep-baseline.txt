@@ -1062,86 +1062,30 @@ MISSED crates/app/src/view.rs: replace match guard role == Role::Content with tr
 MISSED crates/document/src/format.rs: replace && with || in is_ordered
 MISSED crates/document/src/format.rs: replace && with || in leading_marker
 MISSED crates/document/src/format.rs: replace + with * in Document::enclosing
-MISSED crates/document/src/format.rs: replace + with * in Document::insert_rule
-MISSED crates/document/src/format.rs: replace + with * in Document::replace_target
-MISSED crates/document/src/format.rs: replace + with - in Document::insert_rule
-MISSED crates/document/src/format.rs: replace + with - in Document::replace_target
-MISSED crates/document/src/format.rs: replace - with + in Document::unwrap_construct
 MISSED crates/document/src/format.rs: replace - with + in Document::unwrap_fence
-MISSED crates/document/src/format.rs: replace < with <= in Document::empty_pair
-MISSED crates/document/src/format.rs: replace < with <= in Document::empty_pair
-MISSED crates/document/src/format.rs: replace < with <= in Document::enclosing
-MISSED crates/document/src/format.rs: replace < with <= in Document::enclosing
 MISSED crates/document/src/format.rs: replace < with <= in Document::task_box_in
-MISSED crates/document/src/format.rs: replace < with == in Document::empty_pair
-MISSED crates/document/src/format.rs: replace < with == in Document::empty_pair
 MISSED crates/document/src/format.rs: replace > with == in Document::enclosing
-MISSED crates/document/src/format.rs: replace > with == in Document::enclosing_setext
 MISSED crates/document/src/format.rs: replace > with >= in Document::enclosing
-MISSED crates/document/src/format.rs: replace > with >= in Document::enclosing_setext
-MISSED crates/document/src/format.rs: replace Document::dialog_target -> ByteSpan with Default::default()
-MISSED crates/document/src/format.rs: replace Document::replace_target -> bool with false
 MISSED crates/document/src/format.rs: replace Document::replace_target -> bool with true
 MISSED crates/document/src/format.rs: replace || with && in Document::empty_pair
-MISSED crates/document/src/format.rs: replace || with && in Document::insert_rule
 MISSED crates/document/src/format.rs: replace || with && in Document::selected_lines
-MISSED crates/document/src/history.rs: replace && with || in Edit::is_deletion
-MISSED crates/document/src/history.rs: replace && with || in Edit::is_insertion
-MISSED crates/document/src/history.rs: replace && with || in continues
-MISSED crates/document/src/history.rs: replace && with || in continues
-MISSED crates/document/src/history.rs: replace > with < in History::commit
-MISSED crates/document/src/history.rs: replace > with == in History::commit
-MISSED crates/document/src/history.rs: replace > with == in History::record
-MISSED crates/document/src/history.rs: replace > with >= in History::commit
-MISSED crates/document/src/history.rs: replace > with >= in History::record
-MISSED crates/document/src/history.rs: replace Edit::is_deletion -> bool with true
-MISSED crates/document/src/history.rs: replace History::break_group with ()
-MISSED crates/document/src/history.rs: replace History::in_transaction -> bool with false
-MISSED crates/document/src/lib.rs: delete field affinity from struct Self expression in Selection::with_affinity
-MISSED crates/document/src/lib.rs: delete match arm SegmentKind::Content in Document::paired_marker
-MISSED crates/document/src/lib.rs: replace != with == in Document::set_selection
-MISSED crates/document/src/lib.rs: replace * with +
-MISSED crates/document/src/lib.rs: replace + with * in Document::paired_marker
 MISSED crates/document/src/lib.rs: replace + with * in Document::source_line
-MISSED crates/document/src/lib.rs: replace + with - in Document::paired_marker
-MISSED crates/document/src/lib.rs: replace - with + in Document::word_at
-MISSED crates/document/src/lib.rs: replace < with <= in Document::block_at
-MISSED crates/document/src/lib.rs: replace < with <= in Document::code_block_at
 MISSED crates/document/src/lib.rs: replace < with <= in Document::resegment_scope
 MISSED crates/document/src/lib.rs: replace < with <= in Document::resegment_scope
 MISSED crates/document/src/lib.rs: replace < with <= in Document::resegment_scope
 MISSED crates/document/src/lib.rs: replace < with <= in Document::scope_for
 MISSED crates/document/src/lib.rs: replace < with <= in Document::source_line
-MISSED crates/document/src/lib.rs: replace == with != in Document::block_at
 MISSED crates/document/src/lib.rs: replace == with != in Document::code_block_at
-MISSED crates/document/src/lib.rs: replace == with != in Document::paired_marker
-MISSED crates/document/src/lib.rs: replace == with != in Document::paired_marker
-MISSED crates/document/src/lib.rs: replace == with != in Document::paired_marker
-MISSED crates/document/src/lib.rs: replace > with < in Document::block_at
 MISSED crates/document/src/lib.rs: replace > with < in Document::code_block_at
 MISSED crates/document/src/lib.rs: replace > with == in Document::block_at
 MISSED crates/document/src/lib.rs: replace > with == in Document::code_block_at
 MISSED crates/document/src/lib.rs: replace > with >= in Document::block_at
 MISSED crates/document/src/lib.rs: replace > with >= in Document::code_block_at
-MISSED crates/document/src/lib.rs: replace > with >= in Document::replace_all
-MISSED crates/document/src/lib.rs: replace Document::paired_marker -> Option<ByteSpan> with None
-MISSED crates/document/src/lib.rs: replace Document::paired_marker -> Option<ByteSpan> with Some(Default::default())
-MISSED crates/document/src/lib.rs: replace Document::set_language -> bool with false
-MISSED crates/document/src/lib.rs: replace Document::set_language -> bool with true
-MISSED crates/document/src/lib.rs: replace Selection::affinity -> Affinity with Default::default()
-MISSED crates/document/src/lib.rs: replace Selection::anchor -> ByteOffset with Default::default()
-MISSED crates/document/src/lib.rs: replace match guard other == kind with false in Document::paired_marker
-MISSED crates/document/src/lib.rs: replace match guard other == kind with true in Document::paired_marker
 MISSED crates/document/src/lib.rs: replace || with && in Document::is_char_boundary
 MISSED crates/document/src/table.rs: replace && with || in Document::caret_cell
-MISSED crates/document/src/table.rs: replace && with || in Document::table_at
 MISSED crates/document/src/table.rs: replace + with * in Document::rewrite
 MISSED crates/document/src/table.rs: replace < with <= in Document::delete_table_column
-MISSED crates/document/src/table.rs: replace < with <= in Document::delete_table_column
-MISSED crates/document/src/table.rs: replace < with == in Document::delete_table_column
-MISSED crates/document/src/table.rs: replace < with > in Document::delete_table_column
 MISSED crates/document/src/table.rs: replace match guard !escaped with true in split_row
-MISSED crates/document/src/table.rs: replace || with && in Document::caret_cell
 MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
 MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
 MISSED crates/highlight/src/lib.rs: replace && with || in syntaxes_that_error_in
@@ -1405,7 +1349,6 @@ TIMEOUT crates/app/src/view.rs: replace + with * in Builder<'_, 't>::push_split
 TIMEOUT crates/app/src/view.rs: replace + with - in Builder<'_, 't>::push_split
 TIMEOUT crates/app/src/view.rs: replace < with <= in Builder<'_, 't>::push_line
 TIMEOUT crates/app/src/view.rs: replace < with <= in Builder<'_, 't>::push_split
-TIMEOUT crates/document/src/format.rs: replace += with *= in Document::enclosing
 TIMEOUT crates/file/src/lib.rs: replace + with * in normalise_newlines
 TIMEOUT crates/file/src/lib.rs: replace + with - in normalise_newlines
 TIMEOUT crates/image/src/resolve.rs: replace += with *= in percent_decode
