@@ -1253,7 +1253,6 @@ MISSED crates/language/src/lib.rs: replace Segment::is_marker -> bool with false
 MISSED crates/language/src/lib.rs: replace Segment::is_marker -> bool with true
 MISSED crates/language/src/lib.rs: replace Segment::span -> ByteSpan with Default::default()
 MISSED crates/markers/src/classify.rs: replace && with || in normalise_line_syntax
-MISSED crates/markers/src/classify.rs: replace + with * in mark_escapes
 MISSED crates/markers/src/classify.rs: replace + with * in normalise_line_syntax
 MISSED crates/markers/src/classify.rs: replace + with * in walk
 MISSED crates/markers/src/classify.rs: replace / with % in walk
