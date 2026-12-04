@@ -92,7 +92,7 @@ fn region(source: &str, start: usize, end: usize) -> String {
 }
 
 #[test]
-fn an_object_lexes_to_exact_segments_and_members() {
+fn an_object_lexes_to_exact_segments_and_members_finishes() {
     assert_eq!(lexed(r#"{"a":1}"#), "P0..1 K1..4 P4..5 N5..6 P6..7 | 1..6");
     assert_eq!(
         lexed(r#"{"a": 1, "b": [true, null], "c": "x"}"#),
@@ -110,13 +110,13 @@ fn an_object_lexes_to_exact_segments_and_members() {
 }
 
 #[test]
-fn a_colon_is_punctuation_and_does_not_begin_a_member() {
+fn a_colon_is_punctuation_and_does_not_begin_a_member_finishes() {
     assert_eq!(lexed(":"), "P0..1 | ");
     assert_eq!(lexed("{:1}"), "P0..2 N2..3 P3..4 | 2..3");
 }
 
 #[test]
-fn members_end_before_the_comma_and_before_the_closer() {
+fn members_end_before_the_comma_and_before_the_closer_finishes() {
     assert_eq!(
         lexed("[1,2,3]"),
         "P0..1 N1..2 P2..3 N3..4 P4..5 N5..6 P6..7 | 1..2 3..4 5..6"
@@ -129,13 +129,13 @@ fn members_end_before_the_comma_and_before_the_closer() {
 }
 
 #[test]
-fn a_closer_at_depth_zero_is_harmless_and_depth_does_not_wrap() {
+fn a_closer_at_depth_zero_is_harmless_and_depth_does_not_wrap_finishes() {
     assert_eq!(lexed(r#"}{"a":1}"#), "P0..2 K2..5 P5..6 N6..7 P7..8 | 2..7");
     assert_eq!(lexed("}}}[1]"), "P0..4 N4..5 P5..6 | 4..5");
 }
 
 #[test]
-fn strings_end_at_the_right_quote() {
+fn strings_end_at_the_right_quote_finishes() {
     assert_eq!(lexed(r#""a\"b""#), "S0..6 | ");
     assert_eq!(lexed(r#""a\\""#), "S0..5 | ");
     assert_eq!(lexed(r#""a\\" "b""#), "S0..5 C5..6 S6..9 | ");
@@ -145,14 +145,14 @@ fn strings_end_at_the_right_quote() {
 }
 
 #[test]
-fn a_string_followed_by_a_colon_is_a_key_even_past_whitespace() {
+fn a_string_followed_by_a_colon_is_a_key_even_past_whitespace_finishes() {
     assert_eq!(lexed(r#""k" : 1"#), "K0..3 C3..4 P4..5 C5..6 N6..7 | ");
     assert_eq!(lexed(r#""k" , 1"#), "S0..3 C3..4 P4..5 C5..6 N6..7 | ");
     assert_eq!(lexed(r#""k""#), "S0..3 | ");
 }
 
 #[test]
-fn numbers_and_literals_take_their_whole_run() {
+fn numbers_and_literals_take_their_whole_run_finishes() {
     assert_eq!(lexed("1.2.3 x"), "N0..5 C5..7 | ");
     assert_eq!(lexed("-"), "N0..1 | ");
     assert_eq!(lexed("-1e+5,2"), "N0..5 P5..6 N6..7 | ");
@@ -164,7 +164,7 @@ fn numbers_and_literals_take_their_whole_run() {
 }
 
 #[test]
-fn whitespace_and_nonsense_are_content_and_coalesce() {
+fn whitespace_and_nonsense_are_content_and_coalesce_finishes() {
     assert_eq!(lexed("@@ @"), "C0..4 | ");
     assert_eq!(lexed("[ ]"), "P0..1 C1..2 P2..3 | ");
     assert_eq!(lexed("[  \t\n]"), "P0..1 C1..5 P5..6 | ");
@@ -174,7 +174,7 @@ fn whitespace_and_nonsense_are_content_and_coalesce() {
 }
 
 #[test]
-fn a_multi_byte_character_is_one_unit_everywhere() {
+fn a_multi_byte_character_is_one_unit_everywhere_finishes() {
     assert_eq!(lexed("[é]"), "P0..1 C1..3 P3..4 | 1..3");
     assert_eq!(lexed("é"), "C0..2 | ");
     assert_eq!(lexed("{é"), "P0..1 C1..3 | 1..3");
@@ -185,21 +185,21 @@ fn a_multi_byte_character_is_one_unit_everywhere() {
 }
 
 #[test]
-fn a_region_that_ends_inside_a_character_stops_before_it() {
+fn a_region_that_ends_inside_a_character_stops_before_it_finishes() {
     assert_eq!(region("[1]é", 0, 4), "P0..1 N1..2 P2..3 | 1..2");
     assert_eq!(region("[1]é", 0, 5), "P0..1 N1..2 P2..3 C3..5 | 1..2");
     assert_eq!(region("[1]🙂", 0, 6), "P0..1 N1..2 P2..3 | 1..2");
 }
 
 #[test]
-fn a_region_that_starts_inside_a_character_starts_before_it() {
+fn a_region_that_starts_inside_a_character_starts_before_it_finishes() {
     assert_eq!(region("é[1]", 1, 4), "C0..2 P2..3 N3..4 | 3..4");
     assert_eq!(region("aé[1]", 2, 6), "C1..3 P3..4 N4..5 P5..6 | 1..6");
     assert_eq!(region("a🙂[1]", 3, 8), "C1..5 P5..6 N6..7 P7..8 | 1..8");
 }
 
 #[test]
-fn a_region_is_lexed_in_the_coordinates_of_the_whole() {
+fn a_region_is_lexed_in_the_coordinates_of_the_whole_finishes() {
     assert_eq!(region("[1,2]", 3, 5), "N3..4 P4..5 | 3..4");
     assert_eq!(
         region(r#"{"a":1,"b":2}"#, 7, 13),
@@ -214,7 +214,7 @@ fn a_region_is_lexed_in_the_coordinates_of_the_whole() {
 }
 
 #[test]
-fn the_trait_forwards_to_the_functions() {
+fn the_trait_forwards_to_the_functions_finishes() {
     let source = r#"{"a": [1, true]}"#;
     let via_trait = finishes_within(move || Json.analyze(source));
     assert_eq!(render(source, &via_trait), render(source, &analyze(source)));
@@ -271,7 +271,7 @@ fn diagnosed(source: &str) -> String {
 }
 
 #[test]
-fn an_opener_where_a_key_or_colon_or_comma_belongs_is_still_opened() {
+fn an_opener_where_a_key_or_colon_or_comma_belongs_is_still_opened_finishes() {
     assert_eq!(
         diagnosed("{[]: 1}"),
         "1..2 an object key must be a string ; 3..4 a `:` belongs after an object key ; \
@@ -297,7 +297,7 @@ fn an_opener_where_a_key_or_colon_or_comma_belongs_is_still_opened() {
 }
 
 #[test]
-fn unicode_escapes_need_exactly_four_hex_digits() {
+fn unicode_escapes_need_exactly_four_hex_digits_finishes() {
     assert_eq!(diagnosed(r#"["\u0041"]"#), "");
     assert_eq!(diagnosed(r#"["\u00e9x"]"#), "");
     assert_eq!(diagnosed(r#"["\u12345"]"#), "");
@@ -314,7 +314,7 @@ fn unicode_escapes_need_exactly_four_hex_digits() {
 }
 
 #[test]
-fn other_escapes_are_judged_where_they_sit() {
+fn other_escapes_are_judged_where_they_sit_finishes() {
     assert_eq!(diagnosed(r#"["a\x"]"#), "3..5 not an escape JSON knows");
     assert_eq!(diagnosed(r#"["a\é"]"#), "3..6 not an escape JSON knows");
     assert_eq!(diagnosed(r#"["\" \\ \/ \b \f \n \r \t"]"#), "");
@@ -337,7 +337,7 @@ fn other_escapes_are_judged_where_they_sit() {
 }
 
 #[test]
-fn a_raw_control_character_is_reported_where_it_sits_and_the_string_goes_on() {
+fn a_raw_control_character_is_reported_where_it_sits_and_the_string_goes_on_finishes() {
     assert_eq!(
         diagnosed("[\"a\nb\"]"),
         "3..4 a control character must be escaped"
@@ -357,7 +357,7 @@ fn a_raw_control_character_is_reported_where_it_sits_and_the_string_goes_on() {
 }
 
 #[test]
-fn numbers_are_judged_whole_at_their_exact_bytes() {
+fn numbers_are_judged_whole_at_their_exact_bytes_finishes() {
     assert_eq!(diagnosed("[1.5e+3, -0, 0.5, 1e5, 12.50, 0e0, 7E-2]"), "");
     assert_eq!(
         diagnosed("[1.5e+, 01, 1., .5, +1, 1e, 1.2.3, -]"),
@@ -375,7 +375,7 @@ fn numbers_are_judged_whole_at_their_exact_bytes() {
 }
 
 #[test]
-fn bare_words_and_stray_bytes_point_at_themselves() {
+fn bare_words_and_stray_bytes_point_at_themselves_finishes() {
     assert_eq!(
         diagnosed("[tru, nul, truex]"),
         "1..4 only `true`, `false` and `null` are bare words in JSON ; \
@@ -397,7 +397,7 @@ fn bare_words_and_stray_bytes_point_at_themselves() {
 // ---- the oracle ----
 
 #[test]
-fn the_oracle_drops_whitespace_outside_strings_and_keeps_it_inside() {
+fn the_oracle_drops_whitespace_outside_strings_and_keeps_it_inside_finishes() {
     for (source, expected) in [
         (
             r#"{"a b" : "c  d" , "e":[ 1 , 2 ]}"#,
@@ -414,7 +414,7 @@ fn the_oracle_drops_whitespace_outside_strings_and_keeps_it_inside() {
 }
 
 #[test]
-fn the_oracle_survives_a_backslash_before_a_multi_byte_character() {
+fn the_oracle_survives_a_backslash_before_a_multi_byte_character_finishes() {
     for (source, expected) in [
         ("\"\\é\"", "\"\\é\""),
         ("\"\\é\" 1", "\"\\é\"1"),
@@ -433,7 +433,7 @@ fn the_oracle_survives_a_backslash_before_a_multi_byte_character() {
 // ---- the formatter ----
 
 #[test]
-fn containers_are_emptied_or_broken_open_by_what_is_inside() {
+fn containers_are_emptied_or_broken_open_by_what_is_inside_finishes() {
     for (source, expected) in [
         (
             r#"{"a":[],"b":{},"c":[1,[2]]}"#,

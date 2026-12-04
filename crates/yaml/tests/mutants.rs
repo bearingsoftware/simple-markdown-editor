@@ -85,7 +85,7 @@ fn region(source: &str, start: usize, end: usize) -> String {
 }
 
 #[test]
-fn documents_lex_to_exact_segments_and_blocks() {
+fn documents_lex_to_exact_segments_and_blocks_finishes() {
     for (source, expected) in [
         (
             "a: 1\nb: two\n",
@@ -260,7 +260,7 @@ fn documents_lex_to_exact_segments_and_blocks() {
 }
 
 #[test]
-fn a_region_is_lexed_in_the_coordinates_of_the_whole() {
+fn a_region_is_lexed_in_the_coordinates_of_the_whole_finishes() {
     for (source, start, end, expected) in [
         (
             "é: 1\nb: 2\n",
@@ -299,7 +299,7 @@ fn a_region_is_lexed_in_the_coordinates_of_the_whole() {
 }
 
 #[test]
-fn the_trait_forwards_to_the_functions() {
+fn the_trait_forwards_to_the_functions_finishes() {
     let source = "a: 1
 b: [x, y]
 ";
@@ -319,7 +319,7 @@ b: [x, y]
 }
 
 #[test]
-fn quoting_indentation_and_comments_are_measured_from_the_right_place() {
+fn quoting_indentation_and_comments_are_measured_from_the_right_place_finishes() {
     for (source, expected) in [
         ("\"abc\": 1\n", "K0..5 P5..6 C6..7 N7..8 C8..9 | 0..9"),
         ("'a\\': b\n", "K0..4 P4..5 C5..8 | 0..8"),
