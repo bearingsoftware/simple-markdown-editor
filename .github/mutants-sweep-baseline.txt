@@ -1302,42 +1302,12 @@ MISSED crates/xml/src/lib.rs: replace > with >= in Lexer<'a>::entity
 MISSED crates/xml/src/lib.rs: replace match guard brackets == 0 with true in Lexer<'a>::declaration
 MISSED crates/xml/src/lib.rs: replace match guard terminator == Terminator::Instruction && self.peek(self.at + 1) == Some(b'>') with false in Lexer<'a>::attributes
 MISSED crates/xml/src/lib.rs: replace || with && in Lexer<'a>::is_name_start
-MISSED crates/yaml/src/lib.rs: delete match arm b' ' | b'\t' in Lexer<'a>::flow
-MISSED crates/yaml/src/lib.rs: delete match arm b'\'' | b'"' in Lexer<'a>::scalar
-MISSED crates/yaml/src/lib.rs: delete match arm quote @(b'\'' | b'"') in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace && with || in Lexer<'a>::flow
 MISSED crates/yaml/src/lib.rs: replace && with || in Lexer<'a>::key_end
-MISSED crates/yaml/src/lib.rs: replace && with || in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace && with || in looks_numeric
-MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::body
 MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::value
 MISSED crates/yaml/src/lib.rs: replace + with - in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::key_end
-MISSED crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace - with + in Lexer<'a>::value
-MISSED crates/yaml/src/lib.rs: replace -= with += in floor_boundary
-MISSED crates/yaml/src/lib.rs: replace -= with /= in floor_boundary
 MISSED crates/yaml/src/lib.rs: replace < with <= in Lexer<'a>::boundary
-MISSED crates/yaml/src/lib.rs: replace < with == in Lexer<'a>::boundary
-MISSED crates/yaml/src/lib.rs: replace < with > in Lexer<'a>::boundary
-MISSED crates/yaml/src/lib.rs: replace < with > in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace <impl Language for Yaml>::analyze -> Analysis with Default::default()
-MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::key_end
-MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::key_end
-MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::push
-MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace == with != in Lexer<'a>::token_end
-MISSED crates/yaml/src/lib.rs: replace == with != in looks_numeric
-MISSED crates/yaml/src/lib.rs: replace > with < in floor_boundary
-MISSED crates/yaml/src/lib.rs: replace > with == in floor_boundary
 MISSED crates/yaml/src/lib.rs: replace > with >= in Lexer<'a>::flow
 MISSED crates/yaml/src/lib.rs: replace > with >= in floor_boundary
-MISSED crates/yaml/src/lib.rs: replace match guard at > start && self.source.as_bytes()[at - 1].is_ascii_whitespace() with true in Lexer<'a>::flow
 TIMEOUT crates/app/src/blocks.rs: replace += with *= in visible
 TIMEOUT crates/app/src/editor.rs: delete ! in Editor<T>::close_all
 TIMEOUT crates/app/src/editor.rs: replace && with || in Editor<T>::concealed_at
@@ -1422,17 +1392,3 @@ TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::text with ()
 TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::value with ()
 TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::word_end -> usize with 1
 TIMEOUT crates/xml/src/lib.rs: replace match guard byte.is_ascii_whitespace() with true in Lexer<'a>::attributes
-TIMEOUT crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::flow
-TIMEOUT crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::run
-TIMEOUT crates/yaml/src/lib.rs: replace + with - in Lexer<'a>::run
-TIMEOUT crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::boundary
-TIMEOUT crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::key_end
-TIMEOUT crates/yaml/src/lib.rs: replace += with *= in Lexer<'a>::token_end
-TIMEOUT crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::boundary
-TIMEOUT crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::flow
-TIMEOUT crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::key_end
-TIMEOUT crates/yaml/src/lib.rs: replace += with -= in Lexer<'a>::token_end
-TIMEOUT crates/yaml/src/lib.rs: replace < with <= in Lexer<'a>::run
-TIMEOUT crates/yaml/src/lib.rs: replace < with == in Lexer<'a>::run
-TIMEOUT crates/yaml/src/lib.rs: replace Lexer<'a>::boundary -> usize with 0
-TIMEOUT crates/yaml/src/lib.rs: replace Lexer<'a>::boundary -> usize with 1
