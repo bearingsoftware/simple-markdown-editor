@@ -90,3 +90,29 @@ fn a_stamp_is_taken_on_load() {
         "without a stamp every later comparison says unchanged, and the feature does nothing"
     );
 }
+
+#[test]
+fn a_stamp_survives_being_split_into_parts_and_back() {
+    let stamp = mdedit_file::Stamp::from_parts(Some(5), 3);
+    assert_eq!(stamp.parts(), (Some(5), 3));
+    assert_eq!(mdedit_file::Stamp::from_parts(None, 3).parts(), (None, 3));
+}
+
+#[test]
+fn a_path_whose_metadata_cannot_be_read_is_not_reported_as_gone() {
+    let dir = TempDir::new().unwrap();
+    let stamp = mdedit_file::Stamp::from_parts(None, 0);
+    #[cfg(unix)]
+    let path = {
+        let file = dir.path().join("plain");
+        std::fs::write(&file, "x").unwrap();
+        file.join("child")
+    };
+    #[cfg(windows)]
+    let path = dir.path().join("bad<name");
+
+    assert_eq!(
+        mdedit_file::matches_stamp(&path, stamp),
+        DiskState::Unchanged
+    );
+}

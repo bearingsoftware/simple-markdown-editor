@@ -1142,19 +1142,6 @@ MISSED crates/document/src/table.rs: replace < with == in Document::delete_table
 MISSED crates/document/src/table.rs: replace < with > in Document::delete_table_column
 MISSED crates/document/src/table.rs: replace match guard !escaped with true in split_row
 MISSED crates/document/src/table.rs: replace || with && in Document::caret_cell
-MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(Vec::new())
-MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(vec![0])
-MISSED crates/file/src/lib.rs: replace LoadedFile::original_bytes -> &[u8] with Vec::leak(vec![1])
-MISSED crates/file/src/lib.rs: replace LoadedFile::set_newline with ()
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (None, 0)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (None, 1)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(0), 0)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(0), 1)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(1), 0)
-MISSED crates/file/src/lib.rs: replace Stamp::parts -> (Option<u64>, u64) with (Some(1), 1)
-MISSED crates/file/src/lib.rs: replace match guard error.kind() == io::ErrorKind::NotFound with true in matches_stamp
-MISSED crates/file/src/lib.rs: replace save_new -> Result<(), FileError> with Ok(())
-MISSED crates/file/src/lib.rs: replace temp_name -> String with "xyzzy".into()
 MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
 MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
 MISSED crates/highlight/src/lib.rs: replace && with || in syntaxes_that_error_in
