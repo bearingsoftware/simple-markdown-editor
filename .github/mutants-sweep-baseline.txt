@@ -1109,16 +1109,7 @@ MISSED crates/image/src/decode.rs: replace <impl std::fmt::Debug for Picture>::f
 MISSED crates/image/src/decode.rs: replace match guard skipped == payload with true in count_app_segments
 MISSED crates/image/src/resolve.rs: replace && with || in url_scheme
 MISSED crates/image/src/resolve.rs: replace < with <= in url_scheme
-MISSED crates/ini/src/lib.rs: replace && with || in looks_numeric
-MISSED crates/ini/src/lib.rs: replace -= with += in floor_boundary
-MISSED crates/ini/src/lib.rs: replace -= with /= in floor_boundary
-MISSED crates/ini/src/lib.rs: replace <impl Language for Ini>::analyze -> Analysis with Default::default()
-MISSED crates/ini/src/lib.rs: replace == with != in looks_numeric
-MISSED crates/ini/src/lib.rs: replace == with != in looks_numeric
-MISSED crates/ini/src/lib.rs: replace > with < in floor_boundary
-MISSED crates/ini/src/lib.rs: replace > with == in floor_boundary
 MISSED crates/ini/src/lib.rs: replace > with >= in floor_boundary
-MISSED crates/ini/src/lib.rs: replace || with && in looks_numeric
 MISSED crates/json/src/format.rs: replace += with *= in meaningful_bytes
 MISSED crates/json/src/format.rs: replace += with -= in meaningful_bytes
 MISSED crates/json/src/format.rs: replace < with <= in meaningful_bytes
@@ -1200,34 +1191,14 @@ MISSED crates/session/src/snapshot.rs: replace * with /
 MISSED crates/session/src/snapshot.rs: replace > with == in Store::read_all
 MISSED crates/session/src/snapshot.rs: replace > with >= in Store::read_all
 MISSED crates/session/src/snapshot.rs: replace Store::beside_session -> Option<Self> with None
-MISSED crates/toml/src/lib.rs: delete match arm b'#' in Lexer<'a>::assignment
-MISSED crates/toml/src/lib.rs: delete match arm b',' | b'=' in Lexer<'a>::values
-MISSED crates/toml/src/lib.rs: delete match arm b'\'' | b'"' in Lexer<'a>::assignment
-MISSED crates/toml/src/lib.rs: delete match arm b']' | b'}' in Lexer<'a>::values
-MISSED crates/toml/src/lib.rs: replace && with || in looks_numeric
-MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::string
-MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::string
 MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::word_end
 MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::word_end
-MISSED crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::assignment
 MISSED crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::boundary
-MISSED crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::quoted_end
 MISSED crates/toml/src/lib.rs: replace += with -= in Lexer<'a>::boundary
-MISSED crates/toml/src/lib.rs: replace -= with += in floor_boundary
-MISSED crates/toml/src/lib.rs: replace -= with /= in floor_boundary
 MISSED crates/toml/src/lib.rs: replace < with <= in Lexer<'a>::boundary
 MISSED crates/toml/src/lib.rs: replace < with == in Lexer<'a>::boundary
 MISSED crates/toml/src/lib.rs: replace < with > in Lexer<'a>::boundary
-MISSED crates/toml/src/lib.rs: replace <impl Language for Toml>::analyze -> Analysis with Default::default()
-MISSED crates/toml/src/lib.rs: replace == with != in Lexer<'a>::assignment
-MISSED crates/toml/src/lib.rs: replace == with != in Lexer<'a>::assignment
-MISSED crates/toml/src/lib.rs: replace == with != in Lexer<'a>::quoted_end
-MISSED crates/toml/src/lib.rs: replace > with < in Lexer<'a>::body
-MISSED crates/toml/src/lib.rs: replace > with < in floor_boundary
-MISSED crates/toml/src/lib.rs: replace > with == in floor_boundary
-MISSED crates/toml/src/lib.rs: replace > with >= in Lexer<'a>::word_end
 MISSED crates/toml/src/lib.rs: replace > with >= in floor_boundary
-MISSED crates/toml/src/lib.rs: replace match guard body + offset + delimiter.len() <= end with false in Lexer<'a>::string
 MISSED crates/xml/src/lib.rs: replace && with || in Lexer<'a>::start_tag
 MISSED crates/xml/src/lib.rs: replace <impl Language for Xml>::analyze_region -> Option<Analysis> with None
 MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
@@ -1270,18 +1241,3 @@ TIMEOUT crates/app/src/view.rs: replace < with <= in Builder<'_, 't>::push_split
 TIMEOUT crates/file/src/lib.rs: replace + with * in normalise_newlines
 TIMEOUT crates/file/src/lib.rs: replace + with - in normalise_newlines
 TIMEOUT crates/image/src/resolve.rs: replace += with *= in percent_decode
-TIMEOUT crates/ini/src/lib.rs: replace + with * in Lexer<'a>::run
-TIMEOUT crates/ini/src/lib.rs: replace + with - in Lexer<'a>::run
-TIMEOUT crates/ini/src/lib.rs: replace < with <= in Lexer<'a>::run
-TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::run
-TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::string
-TIMEOUT crates/toml/src/lib.rs: replace + with * in Lexer<'a>::whitespace_end
-TIMEOUT crates/toml/src/lib.rs: replace + with - in Lexer<'a>::run
-TIMEOUT crates/toml/src/lib.rs: replace + with - in Lexer<'a>::string
-TIMEOUT crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::assignment
-TIMEOUT crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::quoted_end
-TIMEOUT crates/toml/src/lib.rs: replace += with -= in Lexer<'a>::assignment
-TIMEOUT crates/toml/src/lib.rs: replace += with -= in Lexer<'a>::quoted_end
-TIMEOUT crates/toml/src/lib.rs: replace < with <= in Lexer<'a>::run
-TIMEOUT crates/toml/src/lib.rs: replace Lexer<'a>::boundary -> usize with 0
-TIMEOUT crates/toml/src/lib.rs: replace Lexer<'a>::word_end -> usize with 0
