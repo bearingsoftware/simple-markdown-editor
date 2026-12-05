@@ -1228,24 +1228,8 @@ MISSED crates/toml/src/lib.rs: replace > with == in floor_boundary
 MISSED crates/toml/src/lib.rs: replace > with >= in Lexer<'a>::word_end
 MISSED crates/toml/src/lib.rs: replace > with >= in floor_boundary
 MISSED crates/toml/src/lib.rs: replace match guard body + offset + delimiter.len() <= end with false in Lexer<'a>::string
-MISSED crates/xml/src/lib.rs: delete match arm b'"' | b'\'' in Lexer<'a>::declaration
-MISSED crates/xml/src/lib.rs: delete match arm b'[' in Lexer<'a>::declaration
 MISSED crates/xml/src/lib.rs: replace && with || in Lexer<'a>::start_tag
-MISSED crates/xml/src/lib.rs: replace + with * in Lexer<'a>::attributes
-MISSED crates/xml/src/lib.rs: replace + with - in Lexer<'a>::attributes
-MISSED crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
-MISSED crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
-MISSED crates/xml/src/lib.rs: replace += with -= in Lexer<'a>::declaration
-MISSED crates/xml/src/lib.rs: replace < with > in Lexer<'a>::declaration
-MISSED crates/xml/src/lib.rs: replace <impl Language for Xml>::analyze -> Analysis with Default::default()
 MISSED crates/xml/src/lib.rs: replace <impl Language for Xml>::analyze_region -> Option<Analysis> with None
-MISSED crates/xml/src/lib.rs: replace == with != in Lexer<'a>::attributes
-MISSED crates/xml/src/lib.rs: replace == with != in Lexer<'a>::attributes
-MISSED crates/xml/src/lib.rs: replace == with != in Lexer<'a>::declaration
-MISSED crates/xml/src/lib.rs: replace > with >= in Lexer<'a>::entity
-MISSED crates/xml/src/lib.rs: replace match guard brackets == 0 with true in Lexer<'a>::declaration
-MISSED crates/xml/src/lib.rs: replace match guard terminator == Terminator::Instruction && self.peek(self.at + 1) == Some(b'>') with false in Lexer<'a>::attributes
-MISSED crates/xml/src/lib.rs: replace || with && in Lexer<'a>::is_name_start
 MISSED crates/yaml/src/lib.rs: replace + with * in Lexer<'a>::token_end
 MISSED crates/yaml/src/lib.rs: replace + with - in Lexer<'a>::token_end
 MISSED crates/yaml/src/lib.rs: replace < with <= in Lexer<'a>::boundary
@@ -1301,36 +1285,3 @@ TIMEOUT crates/toml/src/lib.rs: replace += with -= in Lexer<'a>::quoted_end
 TIMEOUT crates/toml/src/lib.rs: replace < with <= in Lexer<'a>::run
 TIMEOUT crates/toml/src/lib.rs: replace Lexer<'a>::boundary -> usize with 0
 TIMEOUT crates/toml/src/lib.rs: replace Lexer<'a>::word_end -> usize with 0
-TIMEOUT crates/xml/src/lib.rs: replace != with == in Lexer<'a>::text
-TIMEOUT crates/xml/src/lib.rs: replace && with || in Lexer<'a>::word_end
-TIMEOUT crates/xml/src/lib.rs: replace + with * in Lexer<'a>::instruction
-TIMEOUT crates/xml/src/lib.rs: replace + with * in Lexer<'a>::start_tag
-TIMEOUT crates/xml/src/lib.rs: replace + with * in Lexer<'a>::word_end
-TIMEOUT crates/xml/src/lib.rs: replace + with - in Lexer<'a>::word_end
-TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::attributes
-TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
-TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
-TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
-TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::declaration
-TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::entity
-TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::text
-TIMEOUT crates/xml/src/lib.rs: replace += with *= in Lexer<'a>::value
-TIMEOUT crates/xml/src/lib.rs: replace += with -= in Lexer<'a>::declaration
-TIMEOUT crates/xml/src/lib.rs: replace += with -= in Lexer<'a>::declaration
-TIMEOUT crates/xml/src/lib.rs: replace < with == in Lexer<'a>::attributes
-TIMEOUT crates/xml/src/lib.rs: replace < with == in Lexer<'a>::text
-TIMEOUT crates/xml/src/lib.rs: replace < with > in Lexer<'a>::attributes
-TIMEOUT crates/xml/src/lib.rs: replace < with > in Lexer<'a>::text
-TIMEOUT crates/xml/src/lib.rs: replace == with != in Lexer<'a>::run
-TIMEOUT crates/xml/src/lib.rs: replace > with >= in Lexer<'a>::word_end
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::cdata with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::comment with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::declaration with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::end_tag with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::instruction with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::markup with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::start_tag with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::text with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::value with ()
-TIMEOUT crates/xml/src/lib.rs: replace Lexer<'a>::word_end -> usize with 1
-TIMEOUT crates/xml/src/lib.rs: replace match guard byte.is_ascii_whitespace() with true in Lexer<'a>::attributes
