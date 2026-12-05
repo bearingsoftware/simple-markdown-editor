@@ -553,3 +553,152 @@ proptest! {
         prop_assert_eq!(doc.to_string(), after);
     }
 }
+
+/// One group per call, so the 512-group bound is hit exactly. The caret move between calls is what
+/// splits them, as in `history_is_bounded`.
+fn make_groups(doc: &mut Document, count: usize) {
+    for index in 0..count {
+        doc.set_selection(Selection::caret(ByteOffset::ZERO));
+        doc.insert(ByteOffset::ZERO, &format!("{}", index % 10))
+            .unwrap();
+    }
+}
+
+#[test]
+fn history_keeps_exactly_the_bound() {
+    let mut doc = Document::new();
+    make_groups(&mut doc, 600);
+    assert_eq!(count_undos(&mut doc), 512);
+}
+
+#[test]
+fn a_run_of_transactions_is_bounded_at_exactly_the_same_count() {
+    let mut doc = Document::new();
+    for index in 0..600 {
+        doc.transact(|doc| {
+            doc.insert(ByteOffset::ZERO, &format!("{}", index % 10))
+                .unwrap();
+        });
+    }
+    assert_eq!(count_undos(&mut doc), 512);
+}
+
+#[test]
+fn a_replacement_is_not_a_continuation_of_an_insertion() {
+    let mut doc = Document::from("abcd");
+    doc.replace(ByteSpan::new(ByteOffset::new(1), ByteOffset::new(2)), "XY")
+        .unwrap();
+    doc.insert(ByteOffset::new(3), "Z").unwrap();
+    assert_eq!(doc.to_string(), "aXYZcd");
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "aXYcd");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "abcd");
+}
+
+#[test]
+fn a_replacement_is_not_a_continuation_of_a_deletion() {
+    let mut doc = Document::from("abcd");
+    doc.delete(ByteSpan::new(ByteOffset::new(2), ByteOffset::new(3)))
+        .unwrap();
+    doc.replace(ByteSpan::new(ByteOffset::new(1), ByteOffset::new(2)), "X")
+        .unwrap();
+    assert_eq!(doc.to_string(), "aXd");
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "abd");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "abcd");
+}
+
+#[test]
+fn a_deletion_is_not_a_continuation_of_an_insertion() {
+    let mut doc = Document::from("ab");
+    doc.insert(ByteOffset::new(1), "X").unwrap();
+    doc.delete(ByteSpan::new(ByteOffset::ZERO, ByteOffset::new(1)))
+        .unwrap();
+    assert_eq!(doc.to_string(), "Xb");
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "aXb");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "ab");
+}
+
+#[test]
+fn an_insertion_where_bytes_were_just_deleted_is_a_new_step() {
+    let mut doc = Document::from("abc");
+    doc.delete(ByteSpan::new(ByteOffset::new(1), ByteOffset::new(2)))
+        .unwrap();
+    doc.insert(ByteOffset::new(1), "X").unwrap();
+    assert_eq!(doc.to_string(), "aXc");
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "ac");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "abc");
+}
+
+/// Backspacing over a line break is its own step, so the characters either side of it are not
+/// swallowed into the same undo.
+#[test]
+fn deleting_a_newline_ends_the_deletion_run() {
+    let mut doc = Document::from("xy\nz");
+    doc.delete(ByteSpan::new(ByteOffset::new(2), ByteOffset::new(3)))
+        .unwrap();
+    doc.delete(ByteSpan::new(ByteOffset::new(1), ByteOffset::new(2)))
+        .unwrap();
+    assert_eq!(doc.to_string(), "xz");
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "xyz");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "xy\nz");
+}
+
+/// A move that ends where the caret already is moves nothing, so it ends nothing.
+#[test]
+fn selecting_where_the_caret_already_is_does_not_end_the_run() {
+    let mut doc = Document::new();
+    type_out(&mut doc, "ab");
+    doc.set_selection(doc.selection());
+    type_out(&mut doc, "c");
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "");
+}
+
+/// The next keystroke continues exactly where the last ended, so only the caret move can split it.
+#[test]
+fn moving_the_caret_and_back_still_ends_the_run() {
+    let mut doc = Document::new();
+    type_out(&mut doc, "ab");
+    doc.set_selection(Selection::caret(ByteOffset::ZERO));
+    doc.set_selection(Selection::caret(ByteOffset::new(2)));
+    type_out(&mut doc, "c");
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "ab");
+}
+
+/// What follows the inner transaction is still inside the outer one.
+#[test]
+fn an_edit_after_a_nested_transaction_joins_the_outer_one() {
+    let mut doc = Document::from("aa bb aa\n");
+
+    doc.transact(|doc| {
+        doc.transact(|doc| {
+            doc.replace(ByteSpan::new(ByteOffset::new(0), ByteOffset::new(2)), "XX")
+                .unwrap();
+        });
+        doc.set_selection(Selection::caret(ByteOffset::new(6)));
+        doc.replace(ByteSpan::new(ByteOffset::new(6), ByteOffset::new(8)), "YY")
+            .unwrap();
+    });
+    assert_eq!(doc.to_string(), "XX bb YY\n");
+
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), "aa bb aa\n");
+    assert!(!doc.undo(), "both edits were one step");
+}
