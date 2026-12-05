@@ -25,3 +25,20 @@ status-level = "fail"
 # intermittent failure in this codebase has twice been a real defect — the clipboard corruption above
 # and the recovery store's default path — and a runner that quietly passes on the second attempt is a
 # runner that hides exactly those. If a test is flaky, that is the finding.
+
+# What cargo-mutants runs under, via NEXTEST_PROFILE in mutants.yml (MDEDIT-220). The default profile
+# stops scheduling at the first failure but lets running tests finish, so a hang mutant that one
+# guarded test fails in seconds still spins in every unguarded test beside it until cargo-mutants'
+# 60 s limit, and is scored TIMEOUT rather than caught. Terminating at the first failure makes a
+# `finishes_within` guard count, and makes every killed mutant cheaper.
+[profile.mutants]
+fail-fast = { max-fail = 1, terminate = "immediate" }
+
+# Terminating at the first failure is not enough on its own: nextest runs one test per core, and a
+# hang mutant that every unguarded test reaches fills every slot before a guarded test is scheduled
+# (run 47384130695: four `lex` tests spun for 60 s and the guarded ones never started). So guarded
+# tests run first, found by name: **a test that guards a hang ends in `_finishes`**. A filter on the
+# binary would be tidier, but nextest rejects a binary filter that matches nothing in the workspace.
+[[profile.mutants.overrides]]
+filter = 'test(/_finishes$/)'
+priority = 100
