@@ -664,7 +664,6 @@ MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::tooltip_anchor
 MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::tooltip_anchor
 MISSED crates/app/src/editor.rs: replace == with != in Editor<T>::track_window
 MISSED crates/app/src/editor.rs: replace == with != in list_pieces
-MISSED crates/app/src/editor.rs: replace == with != in list_pieces
 MISSED crates/app/src/editor.rs: replace > with < in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace > with < in Editor<T>::replace_all
 MISSED crates/app/src/editor.rs: replace > with < in Editor<T>::row_selection
