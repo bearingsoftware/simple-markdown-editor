@@ -438,3 +438,22 @@ fn a_table_in_a_quote_is_spanned_after_its_prefix() {
         [" a | b ", " longer | x "]
     );
 }
+
+#[test]
+fn an_escaped_backslash_before_the_trailing_pipe_leaves_it_a_pipe() {
+    assert_eq!(
+        row_texts("| a | b |\n| - | - |\n| c | d \\\\|\n", "c |"),
+        [" a | b ", " c | d \\\\"]
+    );
+}
+
+#[test]
+fn a_table_in_a_nested_quote_is_spanned_after_both_prefixes() {
+    assert_eq!(
+        row_texts(
+            "> > | a | b |\n> > | - | - |\n> > | longer | x |\n",
+            "longer"
+        ),
+        [" a | b ", " longer | x "]
+    );
+}

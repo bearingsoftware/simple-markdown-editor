@@ -404,11 +404,13 @@ fn source_row_spans(base: usize, text: &str) -> Vec<ByteSpan> {
     let mut spans = Vec::new();
     let mut at = 0;
     // A quote's prefix is on every line but the first, which the table's own span starts after. The
-    // delimiter row cannot begin with `>` any other way, so it says whether the rest carry one.
-    let quoted = text
-        .lines()
-        .nth(1)
-        .is_some_and(|line| line.trim_start().starts_with('>'));
+    // delimiter row cannot begin with `>` any other way, so its markers give the depth to strip.
+    let depth = text.lines().nth(1).map_or(0, |line| {
+        line.bytes()
+            .take_while(|b| b.is_ascii_whitespace() || *b == b'>')
+            .filter(|b| *b == b'>')
+            .count()
+    });
     for (index, raw) in text.split_inclusive('\n').enumerate() {
         let line_at = at;
         at += raw.len();
@@ -416,12 +418,25 @@ fn source_row_spans(base: usize, text: &str) -> Vec<ByteSpan> {
             continue;
         }
         let bytes = raw.trim_end_matches(['\n', '\r']).as_bytes();
-        let skip: &dyn Fn(&u8) -> bool = if quoted && index > 0 {
-            &|b| b.is_ascii_whitespace() || *b == b'>'
-        } else {
-            &|b| b.is_ascii_whitespace()
-        };
-        let first = bytes.iter().position(|b| !skip(b));
+        let mut from = 0;
+        if index > 0 {
+            for _ in 0..depth {
+                let blanks = bytes
+                    .iter()
+                    .skip(from)
+                    .take_while(|b| b.is_ascii_whitespace())
+                    .count();
+                if bytes.get(from + blanks) != Some(&b'>') {
+                    break;
+                }
+                from += blanks + 1;
+            }
+        }
+        let first = bytes
+            .iter()
+            .skip(from)
+            .position(|b| !b.is_ascii_whitespace())
+            .map(|at| at + from);
         let last = bytes.iter().rposition(|b| !b.is_ascii_whitespace());
         let (start, end) = match (first, last) {
             (Some(first), Some(last)) => {
@@ -433,8 +448,7 @@ fn source_row_spans(base: usize, text: &str) -> Vec<ByteSpan> {
                     .rev()
                     .take_while(|&&b| b == b'\\')
                     .count();
-                let trailing =
-                    last > first && bytes.get(last) == Some(&b'|') && backslashes % 2 == 0;
+                let trailing = bytes.get(last) == Some(&b'|') && backslashes % 2 == 0;
                 (
                     if leading { first + 1 } else { first },
                     if trailing { last } else { last + 1 },
@@ -485,4 +499,21 @@ fn split_row(line: &str) -> Vec<String> {
         cells.pop();
     }
     cells
+}
+
+#[cfg(test)]
+mod tests {
+    use super::source_row_spans;
+
+    /// A markdown parser would end the table at a row such as `> > x | y`, so this is asked of the
+    /// scanner directly: only as many markers as the delimiter row has are prefix.
+    #[test]
+    fn only_the_delimiter_rows_depth_of_markers_is_stripped() {
+        let text = "a | b\n> - | -\n> > x | y\n";
+        let slices: Vec<&str> = source_row_spans(0, text)
+            .iter()
+            .map(|span| span.slice(text))
+            .collect();
+        assert_eq!(slices, ["a | b", "> x | y"]);
+    }
 }
