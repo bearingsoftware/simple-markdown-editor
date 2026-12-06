@@ -793,3 +793,30 @@ fn a_paragraph_after_a_list_and_an_unquoted_blank_is_not_hung_with_bare_cr() {
 fn a_paragraph_after_a_nested_list_in_a_quote_is_not_hung_with_bare_cr() {
     assert_paragraph_after_list_is_not_hung("> > - a\r>\r> x\ny\n");
 }
+
+fn assert_last_row_is_not_hung(source: &str) {
+    let starts = document_row_starts(source);
+    let paragraph = margin() + STEP;
+
+    assert!(starts.len() >= 3, "{source:?}: {starts:?}");
+    assert_eq!(
+        starts[starts.len() - 1],
+        paragraph,
+        "{source:?}: the paragraph after the list is hung as an item: {starts:?}"
+    );
+}
+
+#[test]
+fn a_lazy_line_after_a_mid_line_list_end_is_not_hung_with_lf() {
+    assert_last_row_is_not_hung("> x\n> - a\n> y");
+}
+
+#[test]
+fn a_lazy_line_after_a_mid_line_list_end_is_not_hung_with_crlf() {
+    assert_last_row_is_not_hung("> x\r\n> - a\r\n> y");
+}
+
+#[test]
+fn a_lazy_line_after_a_mid_line_list_end_is_not_hung_with_bare_cr() {
+    assert_last_row_is_not_hung("> x\r> - a\r> y");
+}
