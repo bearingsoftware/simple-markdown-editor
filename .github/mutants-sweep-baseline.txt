@@ -414,6 +414,7 @@ MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::tooltip_anchor
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::tooltip_anchor
 MISSED crates/app/src/editor.rs: replace + with * in Renderer::draw
 MISSED crates/app/src/editor.rs: replace + with * in list_pieces
+MISSED crates/app/src/editor.rs: replace + with * in list_pieces
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::build_frame
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::build_frame
 MISSED crates/app/src/editor.rs: replace + with - in Editor<T>::draw_caret_line
