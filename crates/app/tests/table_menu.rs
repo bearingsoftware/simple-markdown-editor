@@ -134,6 +134,28 @@ fn select_row_takes_the_cells_and_not_the_pipes() {
     assert_eq!(span.slice(&text), " Ctrl+B | Bold ");
 }
 
+/// An unaligned table: its source rows are shorter than the aligned rendering, so a span counted
+/// from the rendering runs past the table (MDEDIT-212).
+#[test]
+fn select_row_of_an_unaligned_table_takes_that_rows_bytes() {
+    const SOURCE: &str = "| a | b |
+| --- | --- |
+| longer | x |
+";
+    let mut editor = Editor::new(SOURCE, Grid::new());
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+    let at = SOURCE.find("longer").expect("in the source");
+    editor
+        .document_mut()
+        .set_selection(Selection::caret(ByteOffset::new(at)));
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+    assert!(editor.perform(Action::SelectRow));
+
+    let text = editor.document().to_string();
+    let span = editor.document().selection().span();
+    assert_eq!(span.slice(&text), " longer | x ");
+}
+
 #[test]
 fn select_table_takes_the_whole_table_and_not_the_prose() {
     let mut editor = editor();

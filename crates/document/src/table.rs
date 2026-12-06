@@ -95,6 +95,8 @@ pub struct Table {
     pub rows: Vec<Vec<String>>,
     /// One per column, from the delimiter row.
     pub alignments: Vec<Alignment>,
+    /// Each row's span in the source as read, parallel to `rows`. Not updated by edits to `rows`.
+    row_spans: Vec<ByteSpan>,
 }
 
 impl Table {
@@ -107,32 +109,18 @@ impl Table {
         self.rows.iter().map(Vec::len).max().unwrap_or(0)
     }
 
-    /// Which bytes row `row` covers, from its first cell to its last.
+    /// Which bytes row `row` covers in the source, between its outer pipes.
     ///
-    /// The cells, not the source line: the pipes are syntax the grid draws, and a selection that
-    /// took them in would put the table's scaffolding on the clipboard.
+    /// Interior pipes are included and the leading and trailing pipe are not, so a selection does not
+    /// take the table's scaffolding onto the clipboard. A row written without an outer pipe starts or
+    /// ends at its first or last non-blank byte instead. `row` counts as [`Table::rows`] does, so the
+    /// delimiter row is skipped.
+    ///
+    /// Taken from the source lines when the table was read, never from [`render`](Self::render): the
+    /// two are the same length only for a table that is already aligned.
     #[must_use]
     pub fn row_span(&self, row: usize) -> Option<ByteSpan> {
-        // Rendered rows are one source line each, in order, with the delimiter row after the first.
-        let mut at = self.span.start().get();
-        let widths = self.widths();
-        for (index, cells) in self.rows.iter().enumerate() {
-            let line = Self::write_row(cells, &widths);
-            if index == row {
-                let text = line.trim_end_matches('\n');
-                let first = text.find('|')? + 1;
-                let last = text.rfind('|')?;
-                return Some(ByteSpan::new(
-                    ByteOffset::new(at + first),
-                    ByteOffset::new(at + last),
-                ));
-            }
-            at += line.len();
-            if index == 0 {
-                at += self.write_delimiter(&widths).len();
-            }
-        }
-        None
+        self.row_spans.get(row).copied()
     }
 
     /// Writes the table back out with its pipes aligned.
@@ -230,10 +218,13 @@ impl Document {
         let mut rows = vec![header];
         rows.extend(lines.map(split_row));
 
+        let row_spans = source_row_spans(table.start().get(), &text);
+
         Some(Table {
             span,
             rows,
             alignments,
+            row_spans,
         })
     }
 
@@ -405,6 +396,74 @@ impl Document {
     }
 }
 
+/// The span of each row's cells in `text`, which starts at byte `base` of the buffer.
+///
+/// One source line per row, header first, the delimiter line skipped. Pipes are found by scanning
+/// the bytes, so `\|` is not taken for an outer pipe; a blank line yields an empty span at its start.
+fn source_row_spans(base: usize, text: &str) -> Vec<ByteSpan> {
+    let mut spans = Vec::new();
+    let mut at = 0;
+    // A quote's prefix is on every line but the first, which the table's own span starts after. The
+    // delimiter row cannot begin with `>` any other way, so its markers give the depth to strip.
+    let depth = text.lines().nth(1).map_or(0, |line| {
+        line.bytes()
+            .take_while(|b| b.is_ascii_whitespace() || *b == b'>')
+            .filter(|b| *b == b'>')
+            .count()
+    });
+    for (index, raw) in text.split_inclusive('\n').enumerate() {
+        let line_at = at;
+        at += raw.len();
+        if index == 1 {
+            continue;
+        }
+        let bytes = raw.trim_end_matches(['\n', '\r']).as_bytes();
+        let mut from = 0;
+        if index > 0 {
+            for _ in 0..depth {
+                let blanks = bytes
+                    .iter()
+                    .skip(from)
+                    .take_while(|b| b.is_ascii_whitespace())
+                    .count();
+                if bytes.get(from + blanks) != Some(&b'>') {
+                    break;
+                }
+                from += blanks + 1;
+            }
+        }
+        let first = bytes
+            .iter()
+            .skip(from)
+            .position(|b| !b.is_ascii_whitespace())
+            .map(|at| at + from);
+        let last = bytes.iter().rposition(|b| !b.is_ascii_whitespace());
+        let (start, end) = match (first, last) {
+            (Some(first), Some(last)) => {
+                let leading = bytes.get(first) == Some(&b'|');
+                let backslashes = bytes
+                    .get(..last)
+                    .unwrap_or_default()
+                    .iter()
+                    .rev()
+                    .take_while(|&&b| b == b'\\')
+                    .count();
+                let trailing = bytes.get(last) == Some(&b'|') && backslashes % 2 == 0;
+                (
+                    if leading { first + 1 } else { first },
+                    if trailing { last } else { last + 1 },
+                )
+            }
+            _ => (0, 0),
+        };
+        spans.push(ByteSpan::new(
+            ByteOffset::new(base + line_at + start),
+            ByteOffset::new(base + line_at + end.max(start)),
+        ));
+    }
+    spans
+}
+
 /// Splits one source row into its cells, without the pipes.
 ///
 /// The leading and trailing pipes are optional in GFM, so an empty first or last piece from the
@@ -440,4 +499,21 @@ fn split_row(line: &str) -> Vec<String> {
         cells.pop();
     }
     cells
+}
+
+#[cfg(test)]
+mod tests {
+    use super::source_row_spans;
+
+    /// A markdown parser would end the table at a row such as `> > x | y`, so this is asked of the
+    /// scanner directly: only as many markers as the delimiter row has are prefix.
+    #[test]
+    fn only_the_delimiter_rows_depth_of_markers_is_stripped() {
+        let text = "a | b\n> - | -\n> > x | y\n";
+        let slices: Vec<&str> = source_row_spans(0, text)
+            .iter()
+            .map(|span| span.slice(text))
+            .collect();
+        assert_eq!(slices, ["a | b", "> x | y"]);
+    }
 }
