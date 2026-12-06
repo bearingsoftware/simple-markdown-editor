@@ -174,6 +174,73 @@ fn a_block_scalar_holds_text_not_syntax() {
     assert!(tiles(source));
 }
 
+/// MDEDIT-219: `- b: |` opens a mapping at `b`, so a sibling key at `b`'s column ends the block
+/// scalar even though it is indented past the line's own indent.
+#[test]
+fn a_block_scalar_under_a_sequence_item_ends_at_its_key_column() {
+    // Each scalar line sits one column past its key: the least indent that still belongs to it.
+    for source in [
+        "a:\n  - b: |\n     t: 1\n    c: 1\n",
+        "-  b: |\n    t: 1\n   c: 1\n",
+        "-   b: >\n     t: 1\n    c: 1\n",
+    ] {
+        let lexed = tokens(source);
+        assert!(
+            lexed.contains(&(Token::Key, "c".to_owned())),
+            "{source:?}: {lexed:?}"
+        );
+        assert!(
+            !lexed.contains(&(Token::Key, "t".to_owned())),
+            "{source:?}: the scalar's line is text: {lexed:?}"
+        );
+        assert!(tiles(source));
+    }
+}
+
+#[test]
+fn a_block_scalar_still_holds_lines_indented_past_its_key() {
+    let source = "a:\n  - b: |\n      t\n      c: 1\nd: 2\n";
+    let lexed = tokens(source);
+    assert!(
+        !lexed
+            .iter()
+            .any(|(token, text)| *token == Token::Key && text == "c"),
+        "{lexed:?}"
+    );
+    assert!(lexed.contains(&(Token::Key, "d".to_owned())), "{lexed:?}");
+    assert!(tiles(source));
+}
+
+/// The innermost dash owns the scalar: in `- - |` that is the second one, past the line's indent.
+/// The first source is a single dash, where the dash and the indent agree, kept as a guard.
+#[test]
+fn a_block_scalar_as_a_sequence_item_ends_at_its_dash_column() {
+    for source in [
+        "a:\n  - |\n   t: 1\n  - x: 1\n",
+        "a:\n  - - |\n     t: 1\n    - x: 1\n",
+    ] {
+        let lexed = tokens(source);
+        assert!(
+            lexed.contains(&(Token::Key, "x".to_owned())),
+            "{source:?}: {lexed:?}"
+        );
+        assert!(
+            !lexed.contains(&(Token::Key, "t".to_owned())),
+            "{source:?}: {lexed:?}"
+        );
+        assert!(tiles(source));
+    }
+}
+
+/// A guard rather than the bug: `--- |` is at column zero, where the old rule agreed.
+#[test]
+fn a_block_scalar_after_a_document_marker_still_belongs_to_column_zero() {
+    let source = "a: 1\n--- |\n x: 1\n";
+    let lexed = tokens(source);
+    assert!(!lexed.contains(&(Token::Key, "x".to_owned())), "{lexed:?}");
+    assert!(tiles(source));
+}
+
 #[test]
 fn a_folded_block_with_chomping_is_also_a_block() {
     for indicator in ["|", "|-", "|+", ">", ">-", ">2"] {
