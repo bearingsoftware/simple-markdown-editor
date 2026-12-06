@@ -180,9 +180,9 @@ fn a_block_scalar_holds_text_not_syntax() {
 fn a_block_scalar_under_a_sequence_item_ends_at_its_key_column() {
     // Each scalar line sits one column past its key: the least indent that still belongs to it.
     for source in [
-        "a:\n  - b: |\n     t\n    c: 1\n",
-        "-  b: |\n    t\n   c: 1\n",
-        "-   b: >\n     t\n    c: 1\n",
+        "a:\n  - b: |\n     t: 1\n    c: 1\n",
+        "-  b: |\n    t: 1\n   c: 1\n",
+        "-   b: >\n     t: 1\n    c: 1\n",
     ] {
         let lexed = tokens(source);
         assert!(
@@ -190,7 +190,7 @@ fn a_block_scalar_under_a_sequence_item_ends_at_its_key_column() {
             "{source:?}: {lexed:?}"
         );
         assert!(
-            !lexed.iter().any(|(_, text)| text == "t"),
+            !lexed.contains(&(Token::Key, "t".to_owned())),
             "{source:?}: the scalar's line is text: {lexed:?}"
         );
         assert!(tiles(source));
@@ -213,18 +213,18 @@ fn a_block_scalar_still_holds_lines_indented_past_its_key() {
 
 #[test]
 fn a_block_scalar_as_a_sequence_item_ends_at_the_next_dash() {
-    let source = "a:\n  - |\n   t\n  - x: 1\n";
+    let source = "a:\n  - |\n   t: 1\n  - x: 1\n";
     let lexed = tokens(source);
     assert!(lexed.contains(&(Token::Key, "x".to_owned())), "{lexed:?}");
-    assert!(!lexed.iter().any(|(_, text)| text == "t"), "{lexed:?}");
+    assert!(!lexed.contains(&(Token::Key, "t".to_owned())), "{lexed:?}");
     assert!(tiles(source));
 }
 
 #[test]
 fn a_block_scalar_after_a_document_marker_belongs_to_column_zero() {
-    let source = "a: 1\n--- |\n x\n";
+    let source = "a: 1\n--- |\n x: 1\n";
     let lexed = tokens(source);
-    assert!(!lexed.iter().any(|(_, text)| text == "x"), "{lexed:?}");
+    assert!(!lexed.contains(&(Token::Key, "x".to_owned())), "{lexed:?}");
     assert!(tiles(source));
 }
 
