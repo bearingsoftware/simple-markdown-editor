@@ -161,7 +161,7 @@ fn documents_lex_to_exact_segments_and_blocks_finishes() {
         ),
         (
             "a:b: c\nu: v:w\n",
-            "K0..3 P3..4 C4..7 K7..8 P8..9 C9..10 K10..11 P11..12 C12..14 | 0..7 7..14",
+            "K0..3 P3..4 C4..7 K7..8 P8..9 C9..14 | 0..7 7..14",
         ),
         (
             "a: x # c\nb: 'x' # c\n",

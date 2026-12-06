@@ -445,9 +445,21 @@ impl<'a> Lexer<'a> {
                 // A plain scalar *may* contain spaces — `key: hello world` is one scalar — so it
                 // ends at a flow indicator or at ` #`, which is where a trailing comment starts.
                 // Stopping at every space instead would break the common case.
-                let flow = bytes
-                    .iter()
-                    .position(|byte| matches!(byte, b',' | b'[' | b']' | b'{' | b'}' | b':'))
+                //
+                // A colon ends it only where it would end a key, the rule `key_end` uses: followed
+                // by whitespace, a flow indicator or the line's end (MDEDIT-213). So `http://x` is
+                // one scalar, not a key `http`. A block value comes through here too, and in YAML a
+                // flow indicator does not end a block-context scalar; splitting there anyway is
+                // older and deliberate, since it only colours a comma.
+                let indicator = |byte: &u8| matches!(byte, b',' | b'[' | b']' | b'{' | b'}');
+                let flow = (0..bytes.len())
+                    .position(|offset| {
+                        indicator(&bytes[offset])
+                            || (bytes[offset] == b':'
+                                && bytes.get(offset + 1).is_none_or(|next| {
+                                    next.is_ascii_whitespace() || indicator(next)
+                                }))
+                    })
                     .map_or(end, |offset| at + offset);
                 // Only as far as the flow indicator. The token stops at whichever comes first, so a
                 // ` #` beyond `flow` could never be used — and scanning for one to the end of the
