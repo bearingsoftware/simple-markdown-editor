@@ -1089,19 +1089,9 @@ MISSED crates/document/src/table.rs: replace match guard !escaped with true in s
 MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
 MISSED crates/highlight/src/lib.rs: delete ! in syntaxes_that_error_in
 MISSED crates/highlight/src/lib.rs: replace && with || in syntaxes_that_error_in
-MISSED crates/highlight/src/lib.rs: replace * with +
-MISSED crates/highlight/src/lib.rs: replace * with +
-MISSED crates/highlight/src/lib.rs: replace * with +
-MISSED crates/highlight/src/lib.rs: replace * with /
-MISSED crates/highlight/src/lib.rs: replace * with /
-MISSED crates/highlight/src/lib.rs: replace += with *= in highlight_within
 MISSED crates/highlight/src/lib.rs: replace > with == in highlight_within
-MISSED crates/highlight/src/lib.rs: replace > with == in highlight_within
-MISSED crates/highlight/src/lib.rs: replace > with >= in highlight_within
 MISSED crates/highlight/src/lib.rs: replace > with >= in highlight_within
 MISSED crates/highlight/src/lib.rs: replace >= with < in highlight_within
-MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> with vec!["xyzzy".into()]
-MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> with vec![String::new()]
 MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> with vec![]
 MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error_in -> Vec<String> with vec![]
 MISSED crates/highlight/src/lib.rs: replace || with && in highlight_within
@@ -1124,21 +1114,8 @@ MISSED crates/json/src/lib.rs: replace < with > in Lexer<'a>::advance_one
 MISSED crates/json/src/lib.rs: replace > with >= in floor_boundary
 MISSED crates/json/src/validate.rs: replace += with *= in Checker<'a>::number
 MISSED crates/json/src/validate.rs: replace < with <= in Checker<'a>::advance_one
-MISSED crates/language/src/lib.rs: replace <impl Language for Plain>::conceals -> bool with true
-MISSED crates/language/src/lib.rs: replace <impl Language for Plain>::name -> &'static str with ""
-MISSED crates/language/src/lib.rs: replace <impl Language for Plain>::name -> &'static str with "xyzzy"
-MISSED crates/language/src/lib.rs: replace Block::depth -> u16 with 0
-MISSED crates/language/src/lib.rs: replace Block::depth -> u16 with 1
-MISSED crates/language/src/lib.rs: replace Block::span -> ByteSpan with Default::default()
 MISSED crates/language/src/lib.rs: replace Language::format -> Option<Result<String, Diagnostic>> with None
-MISSED crates/language/src/lib.rs: replace Language::format -> Option<Result<String, Diagnostic>> with Some(Ok("xyzzy".into()))
-MISSED crates/language/src/lib.rs: replace Language::format -> Option<Result<String, Diagnostic>> with Some(Ok(String::new()))
 MISSED crates/language/src/lib.rs: replace Language::validate -> Vec<Diagnostic> with vec![]
-MISSED crates/language/src/lib.rs: replace Marker::is_block -> bool with false
-MISSED crates/language/src/lib.rs: replace Marker::is_block -> bool with true
-MISSED crates/language/src/lib.rs: replace Segment::is_marker -> bool with false
-MISSED crates/language/src/lib.rs: replace Segment::is_marker -> bool with true
-MISSED crates/language/src/lib.rs: replace Segment::span -> ByteSpan with Default::default()
 MISSED crates/markers/src/classify.rs: replace && with || in normalise_line_syntax
 MISSED crates/markers/src/classify.rs: replace + with * in normalise_line_syntax
 MISSED crates/markers/src/classify.rs: replace + with * in walk
@@ -1156,6 +1133,7 @@ MISSED crates/markers/src/lib.rs: replace + with - in shift
 MISSED crates/markers/src/lib.rs: replace == with != in analyze_region
 MISSED crates/markers/src/lib.rs: replace > with >= in floor_boundary
 MISSED crates/markers/src/lib.rs: replace analyze_region -> Analysis with Default::default()
+MISSED crates/markers/src/lib.rs: replace bench::analyze_with -> Analysis with Default::default()
 MISSED crates/markers/src/lib.rs: replace bench::options -> Options with Default::default()
 MISSED crates/markers/src/lib.rs: replace shift -> ByteSpan with Default::default()
 MISSED crates/offsets/src/lib.rs: replace < with <= in ByteSpan::overlaps

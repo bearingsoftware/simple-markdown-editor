@@ -10,7 +10,7 @@
 
 use std::time::Instant;
 
-use mdedit_highlight::{MAX_LINE_BYTES, highlight, highlight_within};
+use mdedit_highlight::{MAX_BODY_BYTES, MAX_LINE_BYTES, highlight, highlight_within};
 use mdedit_language::Token;
 use mdedit_offsets::ByteSpan;
 use proptest::prelude::*;
@@ -543,4 +543,65 @@ fn sample_timings() {
             );
         }
     }
+}
+
+/// A comment line of exactly `len` bytes, newline included.
+fn comment_line(len: usize) -> String {
+    format!(
+        "# {}
+",
+        "a".repeat(len - 3)
+    )
+}
+
+#[test]
+fn the_body_cap_is_exact() {
+    assert_eq!(MAX_BODY_BYTES, 128 * 1024);
+    // One short coloured line, then filler a single over-long line ends. The budget stops the parse
+    // after the first line; only the length of the body decides whether it is parsed at all.
+    let first = "# x
+";
+    let first_cost = u64::try_from(first.len() + 32).unwrap().pow(2);
+    let at_cap = format!("{first}{}", "a".repeat(MAX_BODY_BYTES - first.len()));
+    assert_eq!(at_cap.len(), MAX_BODY_BYTES);
+    let spans = highlight_within("toml", &at_cap, first_cost).unwrap();
+    assert!(!spans.is_empty());
+
+    let over_cap = format!("{at_cap}x");
+    assert_eq!(
+        highlight_within("toml", &over_cap, first_cost),
+        Some(Vec::new())
+    );
+}
+
+#[test]
+fn the_default_work_budget_is_eight_mebibytes() {
+    // Each line costs (1024 + 32)^2, so 7 fit in 8 MiB and an 8th does not.
+    let body = comment_line(MAX_LINE_BYTES).repeat(8);
+    let spans = highlight("toml", &body).unwrap();
+    assert_invariants(&body, &spans);
+    let end = spans.last().unwrap().0.end().get();
+    assert!(
+        end > 6 * MAX_LINE_BYTES && end <= 7 * MAX_LINE_BYTES,
+        "coloured to {end}"
+    );
+}
+
+#[test]
+fn the_work_budget_is_spent_across_lines() {
+    let body = "# one
+# two
+# six
+";
+    let cost = 38 * 38;
+    let both = highlight_within("toml", body, 2 * cost).unwrap();
+    assert!(both.last().unwrap().0.end().get() > 6);
+    let one_short = highlight_within("toml", body, 2 * cost - 1).unwrap();
+    assert!(one_short.last().unwrap().0.end().get() <= 6);
+}
+
+#[test]
+fn a_syntax_check_with_no_samples_reports_nothing() {
+    assert!(mdedit_highlight::syntaxes_that_error(&[]).is_empty());
+    assert!(mdedit_highlight::syntaxes_that_error_in(&["Rust"], &[]).is_empty());
 }
