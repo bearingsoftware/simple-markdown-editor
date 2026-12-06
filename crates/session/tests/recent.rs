@@ -230,3 +230,18 @@ fn a_list_file_is_refused_only_above_its_size_cap() {
     std::fs::write(&over, padded(CAP + 1)).unwrap();
     assert!(Recent::at(over).paths().is_empty());
 }
+
+/// The list that is opened without a path lives beside the session file, which is where the next
+/// run will look for it. Only observed, never written: the real one is the user's.
+#[test]
+fn the_default_list_is_stored_beside_the_session_file() {
+    let expected = mdedit_session::default_session_path()
+        .and_then(|session| session.parent().map(|dir| dir.join("recent.json")));
+
+    let described = format!("{:?}", Recent::beside_session());
+
+    assert!(
+        described.contains(&format!("file: {expected:?}")),
+        "{described} does not name {expected:?}"
+    );
+}
