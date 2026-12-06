@@ -840,7 +840,11 @@ fn quote_depths_are_the_same_whatever_ends_a_line() {
     for lf in ["> a\n> > b\n", "> > a\n>\n> x\n", "> a\n> > b\n> c"] {
         let expected = depths_of(lf);
         assert!(expected.len() >= 2, "{lf:?}: {expected:?}");
-        assert_eq!(depths_of(&lf.replace('\n', "\r\n")), expected, "{lf:?} CRLF");
+        assert_eq!(
+            depths_of(&lf.replace('\n', "\r\n")),
+            expected,
+            "{lf:?} CRLF"
+        );
         assert_eq!(depths_of(&lf.replace('\n', "\r")), expected, "{lf:?} CR");
     }
 }
