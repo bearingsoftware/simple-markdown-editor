@@ -556,6 +556,7 @@ fn comment_line(len: usize) -> String {
 
 #[test]
 fn the_body_cap_is_exact() {
+    assert_eq!(MAX_BODY_BYTES, 128 * 1024);
     // One short coloured line, then filler a single over-long line ends. The budget stops the parse
     // after the first line; only the length of the body decides whether it is parsed at all.
     let first = "# x
