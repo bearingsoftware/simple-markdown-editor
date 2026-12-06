@@ -1133,6 +1133,7 @@ MISSED crates/markers/src/lib.rs: replace + with - in shift
 MISSED crates/markers/src/lib.rs: replace == with != in analyze_region
 MISSED crates/markers/src/lib.rs: replace > with >= in floor_boundary
 MISSED crates/markers/src/lib.rs: replace analyze_region -> Analysis with Default::default()
+MISSED crates/markers/src/lib.rs: replace bench::analyze_with -> Analysis with Default::default()
 MISSED crates/markers/src/lib.rs: replace bench::options -> Options with Default::default()
 MISSED crates/markers/src/lib.rs: replace shift -> ByteSpan with Default::default()
 MISSED crates/offsets/src/lib.rs: replace < with <= in ByteSpan::overlaps
