@@ -348,3 +348,93 @@ fn the_alignment_goes_with_the_column() {
     let table = doc.table_at(ByteOffset::ZERO).expect("still a table");
     assert_eq!(table.alignments, vec![Alignment::Right]);
 }
+
+// ---- row spans come from the source (MDEDIT-212) ----
+
+/// Every row's span, as text, from a caret in the table's last row, plus a check that each span is
+/// inside the table.
+fn row_texts(source: &str, needle: &str) -> Vec<String> {
+    let doc = at(source, needle);
+    let table = doc.table_at(doc.selection().head()).expect("in a table");
+    let text = doc.to_string();
+    (0..table.rows.len())
+        .map(|row| {
+            let span = table.row_span(row).expect("every row has a span");
+            assert!(
+                table.span.start() <= span.start() && span.end() <= table.span.end(),
+                "row {row} lies outside the table"
+            );
+            span.slice(&text).to_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn an_unaligned_table_gives_each_row_its_own_bytes() {
+    assert_eq!(
+        row_texts("| a | b |\n| --- | --- |\n| longer | x |\n", "longer"),
+        [" a | b ", " longer | x "]
+    );
+}
+
+#[test]
+fn non_ascii_cells_are_spanned_in_bytes() {
+    assert_eq!(
+        row_texts("intro\n\n| é | 漢字 |\n| - | - |\n| ü | b |\n", "ü"),
+        [" é | 漢字 ", " ü | b "]
+    );
+}
+
+#[test]
+fn a_table_at_the_end_without_a_newline_is_spanned() {
+    assert_eq!(
+        row_texts("| a | b |\n| --- | --- |\n| longer | x |", "longer"),
+        [" a | b ", " longer | x "]
+    );
+}
+
+#[test]
+fn rows_without_outer_pipes_are_spanned() {
+    assert_eq!(
+        row_texts("a | b\n--- | ---\nlonger | x\n", "longer"),
+        ["a | b", "longer | x"]
+    );
+}
+
+#[test]
+fn an_escaped_pipe_is_not_an_outer_pipe() {
+    assert_eq!(
+        row_texts("| a | b |\n| --- | --- |\n| c \\| z | d \\|\n", "c \\|"),
+        [" a | b ", " c \\| z | d \\|"]
+    );
+}
+
+#[test]
+fn a_ragged_row_is_spanned_by_its_own_line() {
+    assert_eq!(
+        row_texts("| a | b | c |\n| - | - | - |\n| x |\n", "x |"),
+        [" a | b | c ", " x "]
+    );
+}
+
+#[test]
+fn crlf_line_endings_stay_out_of_the_span() {
+    assert_eq!(
+        row_texts("| a | b |\r\n| - | - |\r\n| longer | x |\r\n", "longer"),
+        [" a | b ", " longer | x "]
+    );
+}
+
+#[test]
+fn a_table_in_a_quote_is_spanned_after_its_prefix() {
+    assert_eq!(
+        row_texts(
+            "> | a | b |
+> | - | - |
+> | longer | x |
+",
+            "longer"
+        ),
+        [" a | b ", " longer | x "]
+    );
+}
