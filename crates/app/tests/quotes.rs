@@ -820,3 +820,51 @@ fn a_lazy_line_after_a_mid_line_list_end_is_not_hung_with_crlf() {
 fn a_lazy_line_after_a_mid_line_list_end_is_not_hung_with_bare_cr() {
     assert_last_row_is_not_hung("> x\r> - a\r> y");
 }
+
+// MDEDIT-221: quote depths are cut at a bare CR as at `\n` and `\r\n`.
+
+fn depths_of(source: &str) -> Vec<usize> {
+    let document = mdedit_document::Document::from(source);
+    let whole = mdedit_offsets::ByteSpan::new(
+        mdedit_offsets::ByteOffset::new(0),
+        mdedit_offsets::ByteOffset::new(source.len()),
+    );
+    mdedit_app::quote::units(&document, whole, source)
+        .iter()
+        .map(|unit| unit.depth)
+        .collect()
+}
+
+#[test]
+fn quote_depths_are_the_same_whatever_ends_a_line() {
+    for lf in ["> a\n> > b\n", "> > a\n>\n> x\n", "> a\n> > b\n> c"] {
+        let expected = depths_of(lf);
+        assert!(expected.len() >= 2, "{lf:?}: {expected:?}");
+        assert_eq!(depths_of(&lf.replace('\n', "\r\n")), expected, "{lf:?} CRLF");
+        assert_eq!(depths_of(&lf.replace('\n', "\r")), expected, "{lf:?} CR");
+    }
+}
+
+#[test]
+fn a_bare_cr_nested_quote_is_cut_from_its_outer_quote() {
+    let source = "> a\r> > b\r";
+    let document = mdedit_document::Document::from(source);
+    let whole = mdedit_offsets::ByteSpan::new(
+        mdedit_offsets::ByteOffset::new(0),
+        mdedit_offsets::ByteOffset::new(source.len()),
+    );
+    let spans: Vec<(usize, usize, usize)> = mdedit_app::quote::units(&document, whole, source)
+        .iter()
+        .map(|unit| (unit.span.start().get(), unit.span.end().get(), unit.depth))
+        .collect();
+    assert_eq!(spans, vec![(0, 4, 1), (4, 10, 2)]);
+}
+
+#[test]
+fn a_nested_quote_with_a_list_places_its_rows_alike_whatever_ends_a_line() {
+    let lf = "> > - a\n>\n> x\n";
+    let expected = document_row_starts(lf);
+    assert_eq!(expected, vec![56.0, 40.0]);
+    assert_eq!(document_row_starts(&lf.replace('\n', "\r\n")), expected);
+    assert_eq!(document_row_starts(&lf.replace('\n', "\r")), expected);
+}
