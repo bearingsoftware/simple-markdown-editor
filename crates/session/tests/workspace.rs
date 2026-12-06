@@ -866,3 +866,280 @@ fn the_resolver_decides_what_language_a_file_is_read_as() {
         mdedit_language::PLAIN.name()
     );
 }
+
+// ---- exact answers for the tab constructors and accessors (MDEDIT-218) ----
+
+fn a_loaded_file(dir: &TempDir, name: &str, text: &str) -> (PathBuf, mdedit_file::LoadedFile) {
+    let path = dir.path().join(name);
+    std::fs::write(&path, text).unwrap();
+    let loaded = mdedit_file::load(&path).unwrap();
+    (path, loaded)
+}
+
+/// The three kinds of tab are told apart, and each constructor returns the index it pushed at.
+#[test]
+fn each_constructor_returns_the_index_of_the_tab_it_made() {
+    let dir = TempDir::new().unwrap();
+    let paths = files(&dir, 1);
+    let mut workspace = Workspace::new();
+
+    assert_eq!(workspace.add(paths[0].clone()), 0);
+    assert_eq!(workspace.add_untitled(), 1);
+    assert_eq!(workspace.add_generated("Keys", "# Keys\n"), 2);
+    assert_eq!(workspace.add_untitled(), 3);
+    assert_eq!(workspace.add_generated("More", "# More\n"), 4);
+
+    let names: Vec<String> = workspace
+        .tabs()
+        .iter()
+        .map(mdedit_session::Tab::display_name)
+        .collect();
+    assert_eq!(
+        names,
+        ["note-0.md", "Untitled 1", "Keys", "Untitled 2", "More"]
+    );
+}
+
+#[test]
+fn only_a_never_saved_buffer_is_untitled() {
+    let dir = TempDir::new().unwrap();
+    let paths = files(&dir, 1);
+    let mut workspace = Workspace::new();
+    workspace.add(paths[0].clone());
+    workspace.add_untitled();
+    workspace.add_generated("Keys", "# Keys\n");
+
+    let untitled: Vec<bool> = workspace
+        .tabs()
+        .iter()
+        .map(mdedit_session::Tab::is_untitled)
+        .collect();
+    assert_eq!(untitled, [false, true, false]);
+}
+
+/// There is nothing on disk to compare an untitled buffer with, so having anything in it is what
+/// makes it unsaved work.
+#[test]
+fn an_untitled_buffer_is_modified_once_it_has_text_and_not_before() {
+    let mut workspace = Workspace::new();
+    let index = workspace.add_untitled();
+    assert!(!workspace.tabs()[index].is_modified());
+    assert!(!workspace.has_unsaved_changes());
+
+    workspace.activate(index).unwrap();
+    workspace
+        .active_open_mut()
+        .unwrap()
+        .document
+        .insert(mdedit_offsets::ByteOffset::ZERO, "draft")
+        .unwrap();
+    assert!(workspace.tabs()[index].is_modified());
+}
+
+/// A generated buffer carries its own text as its record of the disk, so it starts unmodified.
+#[test]
+fn a_generated_buffer_starts_unmodified() {
+    let mut workspace = Workspace::new();
+    let index = workspace.add_generated("Keys", "# Keys\n");
+    assert!(!workspace.tabs()[index].is_modified());
+}
+
+#[test]
+fn the_active_path_is_the_visible_files_and_only_a_files() {
+    let dir = TempDir::new().unwrap();
+    let paths = files(&dir, 1);
+    let mut workspace = Workspace::new();
+    assert_eq!(workspace.active_path(), None);
+
+    let file = workspace.add(paths[0].clone());
+    let untitled = workspace.add_untitled();
+
+    workspace.activate(file).unwrap();
+    assert_eq!(workspace.active_path(), Some(paths[0].as_path()));
+    workspace.activate(untitled).unwrap();
+    assert_eq!(workspace.active_path(), None);
+}
+
+/// Save As is what turns an untitled buffer into a file, and everything downstream follows.
+#[test]
+fn binding_a_tab_to_a_path_makes_it_that_file() {
+    let dir = TempDir::new().unwrap();
+    let (path, loaded) = a_loaded_file(&dir, "saved.md", "");
+    let mut workspace = Workspace::new();
+    let index = workspace.add_untitled();
+
+    workspace.bind_to_path(index, path.clone(), loaded).unwrap();
+
+    let tab = &workspace.tabs()[index];
+    assert_eq!(tab.path(), Some(path.as_path()));
+    assert!(!tab.is_untitled());
+    assert_eq!(tab.display_name(), "saved.md");
+    assert!(
+        !tab.is_modified(),
+        "the buffer is compared with the bytes just written, not with nothing"
+    );
+}
+
+#[test]
+fn binding_a_tab_that_does_not_exist_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let (path, loaded) = a_loaded_file(&dir, "saved.md", "");
+    let mut workspace = Workspace::new();
+    assert!(workspace.bind_to_path(0, path, loaded).is_err());
+}
+
+#[test]
+fn the_active_tabs_record_of_the_disk_can_be_replaced_and_forgotten() {
+    let dir = TempDir::new().unwrap();
+    let paths = files(&dir, 1);
+    let mut workspace = Workspace::new();
+    let index = workspace.add(paths[0].clone());
+    workspace.activate(index).unwrap();
+    assert!(!workspace.tabs()[index].is_modified());
+
+    workspace.set_active_file(mdedit_file::in_memory("something else\n"));
+    let recorded = workspace.active_open().unwrap().file.as_ref().unwrap();
+    assert_eq!(recorded.text(), "something else\n");
+    assert!(workspace.tabs()[index].is_modified());
+
+    workspace.forget_file(index);
+    assert!(workspace.active_open().unwrap().file.is_none());
+    assert!(
+        workspace.tabs()[index].is_modified(),
+        "with nothing on disk, whatever is in the buffer is unsaved work"
+    );
+}
+
+#[test]
+fn forgetting_the_file_of_a_deferred_or_missing_tab_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let paths = files(&dir, 1);
+    let mut workspace = Workspace::new();
+    let index = workspace.add(paths[0].clone());
+
+    workspace.forget_file(index);
+    workspace.forget_file(99);
+
+    assert!(!workspace.tabs()[index].is_materialised());
+    assert_eq!(workspace.tabs().len(), 1);
+}
+
+/// A windows-1252 file is not valid UTF-8, so the tab never opens, and reopening it as what it is
+/// has to materialise it.
+#[test]
+fn reopening_a_tab_that_never_opened_materialises_it() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("latin.md");
+    std::fs::write(&path, b"caf\xe9\n").unwrap();
+    let windows_1252 = mdedit_file::choices()
+        .into_iter()
+        .find(|choice| choice.label == "windows-1252")
+        .unwrap();
+
+    let mut workspace = Workspace::new();
+    let index = workspace.add(path);
+    assert!(workspace.activate(index).is_err());
+    assert!(!workspace.tabs()[index].is_materialised());
+
+    workspace.reopen_tab_as(index, windows_1252).unwrap();
+
+    assert!(workspace.tabs()[index].is_materialised());
+    let open = workspace.tabs()[index].open().unwrap();
+    assert_eq!(open.document.to_string(), "caf\u{e9}\n");
+    assert_eq!(open.file.as_ref().unwrap().text(), "caf\u{e9}\n");
+}
+
+/// For a tab that is open, the buffer is replaced by the file read as the chosen encoding.
+#[test]
+fn reopening_an_open_tab_replaces_its_buffer() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("note.md");
+    std::fs::write(&path, "plain\n").unwrap();
+    let windows_1252 = mdedit_file::choices()
+        .into_iter()
+        .find(|choice| choice.label == "windows-1252")
+        .unwrap();
+
+    let mut workspace = Workspace::new();
+    let index = workspace.add(path.clone());
+    workspace.activate(index).unwrap();
+    std::fs::write(&path, b"na\xefve\n").unwrap();
+
+    workspace.reopen_tab_as(index, windows_1252).unwrap();
+
+    let open = workspace.tabs()[index].open().unwrap();
+    assert_eq!(open.document.to_string(), "na\u{ef}ve\n");
+    assert!(!workspace.tabs()[index].is_modified());
+}
+
+#[test]
+fn reopening_a_tab_that_is_not_a_file_is_refused() {
+    let windows_1252 = mdedit_file::choices()[4];
+    let mut workspace = Workspace::new();
+    let untitled = workspace.add_untitled();
+    assert!(workspace.reopen_tab_as(untitled, windows_1252).is_err());
+    assert!(workspace.reopen_tab_as(99, windows_1252).is_err());
+}
+
+/// The answer is under the per-user state directory and ends in the same two names, and it is `None`
+/// only when the environment names no directory at all.
+#[test]
+fn the_default_session_path_is_per_user_and_named() {
+    let path = mdedit_session::default_session_path();
+
+    #[cfg(windows)]
+    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    #[cfg(not(windows))]
+    let base = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")));
+
+    assert_eq!(
+        path,
+        base.map(|base| base.join("SimpleMarkdownEditor").join("session.json"))
+    );
+}
+
+// ---- the session file's size cap is a bound on hostile input (MDEDIT-218) ----
+
+const SESSION_CAP: usize = 4 * 1024 * 1024;
+
+fn empty_session_padded_to(dir: &TempDir, size: usize) -> PathBuf {
+    let body = r#"{"version":1,"active":null,"tabs":[]}"#;
+    let path = dir.path().join("session.json");
+    std::fs::write(&path, format!("{body}{}", " ".repeat(size - body.len()))).unwrap();
+    path
+}
+
+#[test]
+fn a_session_file_at_the_cap_is_read() {
+    let dir = TempDir::new().unwrap();
+    let path = empty_session_padded_to(&dir, SESSION_CAP);
+    let (workspace, skipped) = Workspace::restore_session(&path).unwrap();
+    assert!(workspace.tabs().is_empty());
+    assert!(skipped.is_empty());
+}
+
+#[test]
+fn a_session_file_over_the_cap_is_refused_without_being_parsed() {
+    let dir = TempDir::new().unwrap();
+    for size in [SESSION_CAP + 1, 3 * SESSION_CAP] {
+        let path = dir.path().join(format!("{size}.json"));
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(size as u64).unwrap();
+        match Workspace::restore_session(&path) {
+            Err(mdedit_session::SessionError::TooLarge { size: reported, .. }) => {
+                assert_eq!(reported, size as u64);
+            }
+            other => panic!("{size} bytes should be too large, got {other:?}"),
+        }
+    }
+}
+
+/// A command-line argument naming a directory is not a file, however it resolves.
+#[test]
+fn a_command_line_argument_naming_a_directory_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let error = path::from_command_line(dir.path()).unwrap_err();
+    assert!(matches!(error, PathRejected::NotAFile(_)));
+}

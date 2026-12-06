@@ -284,3 +284,73 @@ fn a_scratch_buffer_has_no_stamp() {
     let (recovered, _) = store(&dir).read_all();
     assert!(recovered[0].stamp.is_none());
 }
+
+// ---- the size caps are bounds on hostile input (MDEDIT-218) ----
+
+const MANIFEST_CAP: usize = 1024 * 1024;
+
+fn manifest_padded_to(store_dir: &std::path::Path, size: usize) {
+    std::fs::create_dir_all(store_dir).unwrap();
+    let body = r#"{"entries":[]}"#;
+    std::fs::write(
+        store_dir.join("manifest.json"),
+        format!("{body}{}", " ".repeat(size - body.len())),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_manifest_at_the_cap_is_read() {
+    let dir = TempDir::new().unwrap();
+    manifest_padded_to(&dir.path().join("recovery"), MANIFEST_CAP);
+    let (recovered, skipped) = store(&dir).read_all();
+    assert!(recovered.is_empty());
+    assert!(skipped.is_empty(), "{skipped:?}");
+}
+
+#[test]
+fn a_manifest_over_the_cap_is_refused_and_named() {
+    for size in [MANIFEST_CAP + 1, 3 * MANIFEST_CAP] {
+        let dir = TempDir::new().unwrap();
+        manifest_padded_to(&dir.path().join("recovery"), size);
+        let (recovered, skipped) = store(&dir).read_all();
+        assert!(recovered.is_empty());
+        assert_eq!(skipped.len(), 1, "{size}: {skipped:?}");
+        assert!(skipped[0].contains("byte limit"), "{}", skipped[0]);
+    }
+}
+
+/// Unsaved work is the one thing here that can be large: a snapshot well past a megabyte comes back
+/// whole, so the cap is a bound and not a trap for an ordinary big document.
+#[test]
+fn a_snapshot_of_a_couple_of_megabytes_comes_back_whole() {
+    let dir = TempDir::new().unwrap();
+    let text = "a".repeat(2 * 1024 * 1024);
+
+    let mut writer = store(&dir);
+    writer.write(1, None, None, &text).unwrap();
+
+    let (recovered, skipped) = store(&dir).read_all();
+    assert!(skipped.is_empty(), "{skipped:?}");
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].text.len(), text.len());
+}
+
+/// The store opened without a path sits in `recovery`, beside the session file. Only observed: the
+/// real directory is the user's.
+#[test]
+fn the_default_store_sits_beside_the_session_file() {
+    let expected = mdedit_session::default_session_path()
+        .and_then(|session| session.parent().map(|dir| dir.join("recovery")));
+
+    let described = Store::beside_session().map(|store| format!("{store:?}"));
+
+    match (expected, described) {
+        (Some(directory), Some(described)) => assert!(
+            described.contains(&format!("directory: {directory:?}")),
+            "{described} does not name {directory:?}"
+        ),
+        (None, None) => {}
+        (expected, described) => panic!("{expected:?} but {described:?}"),
+    }
+}
