@@ -174,6 +174,60 @@ fn a_block_scalar_holds_text_not_syntax() {
     assert!(tiles(source));
 }
 
+/// MDEDIT-219: `- b: |` opens a mapping at `b`, so a sibling key at `b`'s column ends the block
+/// scalar even though it is indented past the line's own indent.
+#[test]
+fn a_block_scalar_under_a_sequence_item_ends_at_its_key_column() {
+    // Each scalar line sits one column past its key: the least indent that still belongs to it.
+    for source in [
+        "a:\n  - b: |\n     t\n    c: 1\n",
+        "-  b: |\n    t\n   c: 1\n",
+        "-   b: >\n     t\n    c: 1\n",
+    ] {
+        let lexed = tokens(source);
+        assert!(
+            lexed.contains(&(Token::Key, "c".to_owned())),
+            "{source:?}: {lexed:?}"
+        );
+        assert!(
+            !lexed.iter().any(|(_, text)| text == "t"),
+            "{source:?}: the scalar's line is text: {lexed:?}"
+        );
+        assert!(tiles(source));
+    }
+}
+
+#[test]
+fn a_block_scalar_still_holds_lines_indented_past_its_key() {
+    let source = "a:\n  - b: |\n      t\n      c: 1\nd: 2\n";
+    let lexed = tokens(source);
+    assert!(
+        !lexed
+            .iter()
+            .any(|(token, text)| *token == Token::Key && text == "c"),
+        "{lexed:?}"
+    );
+    assert!(lexed.contains(&(Token::Key, "d".to_owned())), "{lexed:?}");
+    assert!(tiles(source));
+}
+
+#[test]
+fn a_block_scalar_as_a_sequence_item_ends_at_the_next_dash() {
+    let source = "a:\n  - |\n   t\n  - x: 1\n";
+    let lexed = tokens(source);
+    assert!(lexed.contains(&(Token::Key, "x".to_owned())), "{lexed:?}");
+    assert!(!lexed.iter().any(|(_, text)| text == "t"), "{lexed:?}");
+    assert!(tiles(source));
+}
+
+#[test]
+fn a_block_scalar_after_a_document_marker_belongs_to_column_zero() {
+    let source = "a: 1\n--- |\n x\n";
+    let lexed = tokens(source);
+    assert!(!lexed.iter().any(|(_, text)| text == "x"), "{lexed:?}");
+    assert!(tiles(source));
+}
+
 #[test]
 fn a_folded_block_with_chomping_is_also_a_block() {
     for indicator in ["|", "|-", "|+", ">", ">-", ">2"] {

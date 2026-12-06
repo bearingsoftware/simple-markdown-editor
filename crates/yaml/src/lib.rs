@@ -180,6 +180,9 @@ struct Lexer<'a> {
     /// While inside a `|` or `>` block, the indent its content must exceed. Content of a block
     /// scalar is literal text: a `#` in it is not a comment and a `:` in it is not a key.
     block_scalar: Option<usize>,
+    /// The column of the node a value on this line belongs to: its key, else its innermost `-`, else
+    /// the line's indent. A block scalar's content has to be indented past it.
+    node_column: usize,
     /// Where the current top-level block started, and the byte after its last line.
     open_block: Option<(usize, usize)>,
 }
@@ -192,6 +195,7 @@ impl<'a> Lexer<'a> {
             segments: Vec::with_capacity(estimate),
             blocks: Vec::new(),
             block_scalar: None,
+            node_column: 0,
             open_block: None,
         }
     }
@@ -248,6 +252,10 @@ impl<'a> Lexer<'a> {
     /// The part of a line that is not its indent or its line ending.
     fn body(&mut self, start: usize, end: usize) {
         let text = &self.source[start..end];
+        let line_start = self.source[..start]
+            .rfind('\n')
+            .map_or(0, |offset| offset + 1);
+        self.node_column = start - line_start;
 
         // `---` and `...` separate documents. Only at column zero, which the caller has not checked,
         // but a `---` anywhere else is a plain scalar and colouring it as a marker is harmless.
@@ -268,6 +276,7 @@ impl<'a> Lexer<'a> {
         // Block sequence entries nest: `- - x` is a sequence in a sequence.
         while self.source[at..end].starts_with("- ") || &self.source[at..end] == "-" {
             let dash = at + 1;
+            self.node_column = at - line_start;
             self.push(at, dash, SegmentKind::Token(Token::Punctuation));
             at = (dash + 1).min(end);
             self.push(dash, at, SegmentKind::Content);
@@ -279,6 +288,8 @@ impl<'a> Lexer<'a> {
 
         match self.key_end(at, end) {
             Some(colon) => {
+                // `- b: |` opens a mapping at `b`, not at the dash, so that is what content beats.
+                self.node_column = at + self.leading_blank(at, colon) - line_start;
                 self.scalar(at, colon, Token::Key);
                 self.push(colon, colon + 1, SegmentKind::Token(Token::Punctuation));
                 self.value(colon + 1, end);
@@ -348,9 +359,7 @@ impl<'a> Lexer<'a> {
                 .find(|c: char| !matches!(c, '|' | '>' | '+' | '-' | '0'..='9'))
                 .map_or(end, |offset| at + offset);
             self.push(at, indicator, SegmentKind::Token(Token::Punctuation));
-            // The indent of the line this indicator is on. Content has to beat it.
-            let line_start = self.source[..at].rfind('\n').map_or(0, |offset| offset + 1);
-            self.block_scalar = Some(at - line_start - self.leading(line_start, at));
+            self.block_scalar = Some(self.node_column);
             self.value(indicator, end);
             return;
         }
@@ -358,10 +367,10 @@ impl<'a> Lexer<'a> {
         self.flow(at, end);
     }
 
-    /// How much of `start..at` is not indent.
-    fn leading(&self, start: usize, at: usize) -> usize {
-        let line = &self.source[start..at];
-        line.trim_start_matches([' ', '\t']).len()
+    /// How much of `start..at` is spaces or tabs before anything else.
+    fn leading_blank(&self, start: usize, at: usize) -> usize {
+        let text = &self.source[start..at];
+        text.len() - text.trim_start_matches([' ', '\t']).len()
     }
 
     /// A run that may contain flow collections, and the scalars inside them.
