@@ -11939,16 +11939,26 @@ fn nested_breaks(
 /// paragraph into the list, which is the defect this function exists to avoid. The one end rounded
 /// forward is a list's last line with no newline, at the end of the file.
 fn list_pieces(doc: &Document, span: ByteSpan, text: &str) -> Vec<(ByteSpan, bool)> {
-    let line_start = |at: usize| text[..at].rfind('\n').map_or(0, |newline| newline + 1);
+    let bytes = text.as_bytes();
+    // `\n`, a bare `\r` and `\r\n` each end a line; the `\r` of a pair is not an end of its own.
+    let ends_line = |index: usize| {
+        bytes[index] == b'\n' || (bytes[index] == b'\r' && bytes.get(index + 1) != Some(&b'\n'))
+    };
+    let line_start = |at: usize| {
+        (0..at)
+            .rev()
+            .find(|&index| ends_line(index))
+            .map_or(0, |index| index + 1)
+    };
     let line_end = |at: usize, start: usize| {
-        if at == 0 || text.as_bytes()[at - 1] == b'\n' {
+        if at == 0 || ends_line(at - 1) {
             at
         } else if line_start(at) > start {
             line_start(at)
         } else {
-            text[at..]
-                .find('\n')
-                .map_or(text.len(), |newline| at + newline + 1)
+            (at..bytes.len())
+                .find(|&index| ends_line(index))
+                .map_or(text.len(), |index| index + 1)
         }
     };
 

@@ -753,3 +753,70 @@ fn a_list_at_the_start_of_a_quote_draws_no_blank_row_before_it() {
         "the two items are not on adjacent rows",
     );
 }
+
+// A list in a quote whose lines end in a bare CR (MDEDIT-215). The list ends where the block tree
+// says, and the piece taken for it must not run on to the next `\n` and swallow what follows.
+
+fn assert_paragraph_after_list_is_not_hung(source: &str) {
+    let starts = document_row_starts(source);
+    let paragraph = margin() + STEP;
+
+    assert!(starts.len() >= 3, "{source:?}: {starts:?}");
+    assert_eq!(
+        starts[starts.len() - 2..],
+        [paragraph, paragraph],
+        "{source:?}: the paragraph after the list is hung as an item: {starts:?}"
+    );
+}
+
+#[test]
+fn a_paragraph_after_a_list_in_a_quote_is_not_hung_with_lf() {
+    assert_paragraph_after_list_is_not_hung("> - a\n>\n> x\ny\n");
+}
+
+#[test]
+fn a_paragraph_after_a_list_in_a_quote_is_not_hung_with_crlf() {
+    assert_paragraph_after_list_is_not_hung("> - a\r\n>\r\n> x\r\ny\r\n");
+}
+
+#[test]
+fn a_paragraph_after_a_list_in_a_quote_is_not_hung_with_bare_cr() {
+    assert_paragraph_after_list_is_not_hung("> - a\r>\r> x\ny\n");
+}
+
+#[test]
+fn a_paragraph_after_a_list_and_an_unquoted_blank_is_not_hung_with_bare_cr() {
+    assert_paragraph_after_list_is_not_hung("> - a\r\r> x\ny\n");
+}
+
+#[test]
+fn a_paragraph_after_a_nested_list_in_a_quote_is_not_hung_with_bare_cr() {
+    assert_paragraph_after_list_is_not_hung("> > - a\r>\r> x\ny\n");
+}
+
+fn assert_last_row_is_not_hung(source: &str) {
+    let starts = document_row_starts(source);
+    let paragraph = margin() + STEP;
+
+    assert!(starts.len() >= 3, "{source:?}: {starts:?}");
+    assert_eq!(
+        starts[starts.len() - 1],
+        paragraph,
+        "{source:?}: the paragraph after the list is hung as an item: {starts:?}"
+    );
+}
+
+#[test]
+fn a_lazy_line_after_a_mid_line_list_end_is_not_hung_with_lf() {
+    assert_last_row_is_not_hung("> x\n> - a\n> y");
+}
+
+#[test]
+fn a_lazy_line_after_a_mid_line_list_end_is_not_hung_with_crlf() {
+    assert_last_row_is_not_hung("> x\r\n> - a\r\n> y");
+}
+
+#[test]
+fn a_lazy_line_after_a_mid_line_list_end_is_not_hung_with_bare_cr() {
+    assert_last_row_is_not_hung("> x\r> - a\r> y");
+}
