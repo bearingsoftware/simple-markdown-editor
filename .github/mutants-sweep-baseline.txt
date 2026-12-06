@@ -1105,6 +1105,7 @@ MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> w
 MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> with vec![]
 MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error_in -> Vec<String> with vec![]
 MISSED crates/highlight/src/lib.rs: replace || with && in highlight_within
+MISSED crates/image/src/decode.rs: replace match guard skipped == payload with true in count_app_segments
 MISSED crates/ini/src/lib.rs: replace > with >= in floor_boundary
 MISSED crates/json/src/format.rs: replace += with *= in meaningful_bytes
 MISSED crates/json/src/format.rs: replace += with -= in meaningful_bytes
@@ -1155,38 +1156,7 @@ MISSED crates/markers/src/lib.rs: replace analyze_region -> Analysis with Defaul
 MISSED crates/markers/src/lib.rs: replace bench::options -> Options with Default::default()
 MISSED crates/markers/src/lib.rs: replace shift -> ByteSpan with Default::default()
 MISSED crates/offsets/src/lib.rs: replace < with <= in ByteSpan::overlaps
-MISSED crates/session/src/lib.rs: delete ! in Tab::is_modified
-MISSED crates/session/src/lib.rs: replace * with +
-MISSED crates/session/src/lib.rs: replace - with + in Workspace::add_generated
-MISSED crates/session/src/lib.rs: replace - with + in Workspace::add_untitled
-MISSED crates/session/src/lib.rs: replace - with / in Workspace::add_generated
-MISSED crates/session/src/lib.rs: replace - with / in Workspace::add_untitled
-MISSED crates/session/src/lib.rs: replace > with == in Workspace::restore_session
-MISSED crates/session/src/lib.rs: replace > with >= in Workspace::restore_session
-MISSED crates/session/src/lib.rs: replace Tab::is_untitled -> bool with false
-MISSED crates/session/src/lib.rs: replace Tab::is_untitled -> bool with true
-MISSED crates/session/src/lib.rs: replace Workspace::active_path -> Option<&Path> with None
-MISSED crates/session/src/lib.rs: replace Workspace::add_generated -> usize with 0
-MISSED crates/session/src/lib.rs: replace Workspace::add_generated -> usize with 1
-MISSED crates/session/src/lib.rs: replace Workspace::add_untitled -> usize with 0
-MISSED crates/session/src/lib.rs: replace Workspace::add_untitled -> usize with 1
-MISSED crates/session/src/lib.rs: replace Workspace::bind_to_path -> Result<(), SessionError> with Ok(())
-MISSED crates/session/src/lib.rs: replace Workspace::forget_file with ()
-MISSED crates/session/src/lib.rs: replace Workspace::reopen_tab_as -> Result<(), SessionError> with Ok(())
-MISSED crates/session/src/lib.rs: replace Workspace::set_active_file with ()
-MISSED crates/session/src/lib.rs: replace default_session_path -> Option<PathBuf> with None
-MISSED crates/session/src/lib.rs: replace default_session_path -> Option<PathBuf> with Some(Default::default())
 MISSED crates/session/src/lib.rs: replace match guard active == index with true in Workspace::close
-MISSED crates/session/src/path.rs: replace match guard metadata.is_file() with true in from_command_line
-MISSED crates/session/src/recent.rs: replace > with >= in read
-MISSED crates/session/src/recent.rs: replace Recent::beside_session -> Self with Default::default()
-MISSED crates/session/src/snapshot.rs: replace * with +
-MISSED crates/session/src/snapshot.rs: replace * with +
-MISSED crates/session/src/snapshot.rs: replace * with +
-MISSED crates/session/src/snapshot.rs: replace * with /
-MISSED crates/session/src/snapshot.rs: replace > with == in Store::read_all
-MISSED crates/session/src/snapshot.rs: replace > with >= in Store::read_all
-MISSED crates/session/src/snapshot.rs: replace Store::beside_session -> Option<Self> with None
 MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::word_end
 MISSED crates/toml/src/lib.rs: replace + with * in Lexer<'a>::word_end
 MISSED crates/toml/src/lib.rs: replace += with *= in Lexer<'a>::boundary
