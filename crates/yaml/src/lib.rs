@@ -122,7 +122,7 @@ pub fn analyze(source: &str) -> Analysis {
 ///
 /// The state a YAML lexer cannot recover from a slice is whether it is inside a block scalar, and a
 /// column-zero line is the one place it provably is not: a block scalar's content must be indented
-/// further than the line that opened it, and that line is itself at column zero. So a region
+/// past the column of the key or dash that opened it, which is never less than zero. So a region
 /// starting at column zero starts outside every block scalar, with no indentation context to carry.
 ///
 /// MDEDIT-31 declined this, reasoning that significant indentation means a region "cannot see that

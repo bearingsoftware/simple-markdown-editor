@@ -211,17 +211,30 @@ fn a_block_scalar_still_holds_lines_indented_past_its_key() {
     assert!(tiles(source));
 }
 
+/// The innermost dash owns the scalar: in `- - |` that is the second one, past the line's indent.
+/// The first source is a single dash, where the dash and the indent agree, kept as a guard.
 #[test]
-fn a_block_scalar_as_a_sequence_item_ends_at_the_next_dash() {
-    let source = "a:\n  - |\n   t: 1\n  - x: 1\n";
-    let lexed = tokens(source);
-    assert!(lexed.contains(&(Token::Key, "x".to_owned())), "{lexed:?}");
-    assert!(!lexed.contains(&(Token::Key, "t".to_owned())), "{lexed:?}");
-    assert!(tiles(source));
+fn a_block_scalar_as_a_sequence_item_ends_at_its_dash_column() {
+    for source in [
+        "a:\n  - |\n   t: 1\n  - x: 1\n",
+        "a:\n  - - |\n     t: 1\n    - x: 1\n",
+    ] {
+        let lexed = tokens(source);
+        assert!(
+            lexed.contains(&(Token::Key, "x".to_owned())),
+            "{source:?}: {lexed:?}"
+        );
+        assert!(
+            !lexed.contains(&(Token::Key, "t".to_owned())),
+            "{source:?}: {lexed:?}"
+        );
+        assert!(tiles(source));
+    }
 }
 
+/// A guard rather than the bug: `--- |` is at column zero, where the old rule agreed.
 #[test]
-fn a_block_scalar_after_a_document_marker_belongs_to_column_zero() {
+fn a_block_scalar_after_a_document_marker_still_belongs_to_column_zero() {
     let source = "a: 1\n--- |\n x: 1\n";
     let lexed = tokens(source);
     assert!(!lexed.contains(&(Token::Key, "x".to_owned())), "{lexed:?}");
