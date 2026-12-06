@@ -376,3 +376,14 @@ fn the_pixel_cap_multiplies_rather_than_adds() {
         Undecodable::TooManyPixels(5000, 5000)
     );
 }
+
+/// Without its own `Debug`, one failed `assert_eq!` on two pictures prints every pixel of both.
+#[test]
+fn a_picture_debug_prints_its_size_and_not_its_pixels() {
+    let picture = decode(&encoded(2, 1, png::ColorType::Rgba, &[0xab; 8])).unwrap();
+
+    assert_eq!(
+        format!("{picture:?}"),
+        "Picture { width: 2, height: 1, rgba: 8 bytes }"
+    );
+}

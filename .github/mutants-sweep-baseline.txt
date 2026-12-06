@@ -1105,10 +1105,6 @@ MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> w
 MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error -> Vec<String> with vec![]
 MISSED crates/highlight/src/lib.rs: replace syntaxes_that_error_in -> Vec<String> with vec![]
 MISSED crates/highlight/src/lib.rs: replace || with && in highlight_within
-MISSED crates/image/src/decode.rs: replace <impl std::fmt::Debug for Picture>::fmt -> std::fmt::Result with Ok(Default::default())
-MISSED crates/image/src/decode.rs: replace match guard skipped == payload with true in count_app_segments
-MISSED crates/image/src/resolve.rs: replace && with || in url_scheme
-MISSED crates/image/src/resolve.rs: replace < with <= in url_scheme
 MISSED crates/ini/src/lib.rs: replace > with >= in floor_boundary
 MISSED crates/json/src/format.rs: replace += with *= in meaningful_bytes
 MISSED crates/json/src/format.rs: replace += with -= in meaningful_bytes
@@ -1240,4 +1236,3 @@ TIMEOUT crates/app/src/view.rs: replace < with <= in Builder<'_, 't>::push_line
 TIMEOUT crates/app/src/view.rs: replace < with <= in Builder<'_, 't>::push_split
 TIMEOUT crates/file/src/lib.rs: replace + with * in normalise_newlines
 TIMEOUT crates/file/src/lib.rs: replace + with - in normalise_newlines
-TIMEOUT crates/image/src/resolve.rs: replace += with *= in percent_decode
