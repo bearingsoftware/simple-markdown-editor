@@ -448,7 +448,9 @@ impl<'a> Lexer<'a> {
                 //
                 // A colon ends it only where it would end a key, the rule `key_end` uses: followed
                 // by whitespace, a flow indicator or the line's end (MDEDIT-213). So `http://x` is
-                // one scalar, not a key `http`.
+                // one scalar, not a key `http`. A block value comes through here too, and in YAML a
+                // flow indicator does not end a block-context scalar; splitting there anyway is
+                // older and deliberate, since it only colours a comma.
                 let indicator = |byte: &u8| matches!(byte, b',' | b'[' | b']' | b'{' | b'}');
                 let flow = (0..bytes.len())
                     .position(|offset| {

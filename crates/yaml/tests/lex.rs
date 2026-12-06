@@ -279,13 +279,13 @@ fn flow_collections_lex_inside() {
 /// colon ends a key when whitespace, a flow indicator or the line's end follows it.
 #[test]
 fn a_colon_inside_a_word_never_makes_a_key() {
-    for source in [
-        "http://example.com\n",
-        "url: http://example.com\n",
-        "- http://example.com\n",
-        "map: {u: http://example.com}\n",
-        "list: [a:b, c]\n",
-        "{u: x:y}",
+    for (source, scalar) in [
+        ("http://example.com\n", "http://example.com"),
+        ("url: http://example.com\n", "http://example.com"),
+        ("- http://example.com\n", "http://example.com"),
+        ("map: {u: http://example.com}\n", "http://example.com"),
+        ("list: [a:b, c]\n", "a:b"),
+        ("{u: x:y}", "x:y"),
     ] {
         let lexed = tokens(source);
         assert!(
@@ -294,6 +294,15 @@ fn a_colon_inside_a_word_never_makes_a_key() {
                 .any(|(token, text)| *token == Token::Key
                     && ["http", "a", "x"].contains(&text.as_str())),
             "{source:?}: {lexed:?}"
+        );
+        // Plain scalars are content, and the scalar is one run of it rather than pieces.
+        assert!(
+            analyze(source)
+                .segments
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Content
+                    && segment.span().slice(source).contains(scalar)),
+            "{source:?}: {scalar:?} is not one run"
         );
         assert!(tiles(source), "{source:?}");
     }
@@ -306,6 +315,7 @@ fn a_colon_before_a_space_an_indicator_or_the_end_still_makes_a_key() {
         ("map: {a:, b: 1}\n", "a"),
         ("map: {b: 1, a:}\n", "a"),
         ("map: {a:}", "a"),
+        ("list: [a:", "a"),
         ("map: {\"a\":1}\n", "\"a\""),
         ("map: {x: [a: 1]}\n", "a"),
     ] {
