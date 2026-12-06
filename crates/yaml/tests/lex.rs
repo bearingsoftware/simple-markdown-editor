@@ -275,6 +275,49 @@ fn flow_collections_lex_inside() {
     assert!(tiles(source));
 }
 
+/// MDEDIT-213: one rule for a key, at the start of a line and inside a flow collection alike. A
+/// colon ends a key when whitespace, a flow indicator or the line's end follows it.
+#[test]
+fn a_colon_inside_a_word_never_makes_a_key() {
+    for source in [
+        "http://example.com\n",
+        "url: http://example.com\n",
+        "- http://example.com\n",
+        "map: {u: http://example.com}\n",
+        "list: [a:b, c]\n",
+        "{u: x:y}",
+    ] {
+        let lexed = tokens(source);
+        assert!(
+            !lexed
+                .iter()
+                .any(|(token, text)| *token == Token::Key
+                    && ["http", "a", "x"].contains(&text.as_str())),
+            "{source:?}: {lexed:?}"
+        );
+        assert!(tiles(source), "{source:?}");
+    }
+}
+
+#[test]
+fn a_colon_before_a_space_an_indicator_or_the_end_still_makes_a_key() {
+    for (source, key) in [
+        ("map: {u: http://example.com}\n", "u"),
+        ("map: {a:, b: 1}\n", "a"),
+        ("map: {b: 1, a:}\n", "a"),
+        ("map: {a:}", "a"),
+        ("map: {\"a\":1}\n", "\"a\""),
+        ("map: {x: [a: 1]}\n", "a"),
+    ] {
+        assert!(
+            has(source, Token::Key, key),
+            "{source:?}: {:?}",
+            tokens(source)
+        );
+        assert!(tiles(source), "{source:?}");
+    }
+}
+
 /// The three documents `saphyr-parser` refused, which is why it is not being used.
 #[test]
 fn what_a_real_parser_rejects_still_lexes() {
