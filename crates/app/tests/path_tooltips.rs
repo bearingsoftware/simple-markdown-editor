@@ -755,8 +755,10 @@ fn the_redraw_is_wanted_if_either_deadline_wants_it() {
     assert!(editor.fire_due(std::time::Instant::now() + far));
     assert_eq!(editor.tooltip(), None);
 
-    // The idle beat has nothing to change and the dwell shows a panel.
+    // The idle beat has nothing to change and the dwell shows a panel. One beat first, because the
+    // first one after start-up can see the system appearance differ (a registry read on Windows).
     let (_dir, mut editor) = editor_with(&[SHORT]);
+    editor.on_idle();
     let (x, y) = on_tab(&editor, 0);
     editor.hover(x, y);
     editor.schedule_reconcile();
@@ -773,8 +775,9 @@ fn the_redraw_is_wanted_if_either_deadline_wants_it() {
     assert!(editor.fire_due(std::time::Instant::now() + far));
     assert!(editor.tooltip().is_some());
 
-    // Neither does.
+    // Neither does, once the first beat has settled the appearance.
     let (_dir, mut editor) = editor_with(&[SHORT]);
+    editor.on_idle();
     editor.schedule_reconcile();
     assert!(!editor.fire_due(std::time::Instant::now() + far));
 }
