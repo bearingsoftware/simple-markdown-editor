@@ -11294,9 +11294,7 @@ impl<T: TextLayout> Editor<T> {
         // Sampled before the GPU is touched. Under `Fifo`, `present` waits for the next vblank, so
         // once a frame is fast the number below is a refresh interval however little work was done —
         // it says nothing about whether the work got cheaper. This one does.
-        if let Some(started) = self.pending_keystroke {
-            self.build.record(started.elapsed());
-        }
+        self.record_build();
 
         // Gathered before the renderer is borrowed, because it lives in `self` and reading the
         // picture cache through `&self` while holding `&mut self.renderer` is two borrows. Both are
@@ -11319,9 +11317,48 @@ impl<T: TextLayout> Editor<T> {
 
         // Sampled after `present` returns, which is the last moment this process controls. See
         // `latency.rs` for exactly what that does and does not include.
+        self.record_presented();
+    }
+
+    /// Stamps the keystroke the next frame is to be measured from.
+    ///
+    /// Public because the stamp is taken in a winit `KeyboardInput` handler, which a test cannot
+    /// reach.
+    #[doc(hidden)] // for the integration tests only
+    pub fn stamp_keystroke(&mut self, started: Instant) {
+        self.pending_keystroke = Some(started);
+    }
+
+    /// Records keystroke to quads ready, before the GPU is touched. Keeps the stamp for
+    /// [`record_presented`](Self::record_presented).
+    #[doc(hidden)] // for the integration tests only
+    pub fn record_build(&mut self) {
+        if let Some(started) = self.pending_keystroke {
+            self.build.record(started.elapsed());
+        }
+    }
+
+    /// Records keystroke to presented, and clears the stamp.
+    #[doc(hidden)] // for the integration tests only
+    pub fn record_presented(&mut self) {
         if let Some(started) = self.pending_keystroke.take() {
             self.latency.record(started.elapsed());
         }
+    }
+
+    /// Runs whichever deadlines are due at `now`, and only those. Whether a redraw is wanted.
+    #[doc(hidden)] // for the integration tests only
+    pub fn fire_due(&mut self, now: Instant) -> bool {
+        let mut redraw = false;
+        if self.reconcile_at.is_some_and(|at| at <= now) {
+            self.reconcile_at = None;
+            redraw |= self.on_idle();
+        }
+        if self.dwell_at.is_some_and(|at| at <= now) {
+            self.dwell_at = None;
+            redraw |= self.on_dwell();
+        }
+        redraw
     }
 }
 
@@ -11405,16 +11442,7 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
         // `set_control_flow(Wait)` followed by `on_idle`, which was right while the reconcile timer
         // was the only thing on the clock — and would have cancelled a pending dwell the first time
         // it was not. See `next_wake`.
-        let now = Instant::now();
-        let mut redraw = false;
-        if self.reconcile_at.is_some_and(|at| at <= now) {
-            self.reconcile_at = None;
-            redraw |= self.on_idle();
-        }
-        if self.dwell_at.is_some_and(|at| at <= now) {
-            self.dwell_at = None;
-            redraw |= self.on_dwell();
-        }
+        let redraw = self.fire_due(Instant::now());
         self.reschedule(event_loop);
 
         if redraw && let Some(window) = self.window.as_ref() {
@@ -11592,7 +11620,7 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
                 // than starting after it.
                 let started = Instant::now();
                 if self.handle_key(&event) {
-                    self.pending_keystroke = Some(started);
+                    self.stamp_keystroke(started);
                     if let Some(window) = self.window.as_ref() {
                         window.request_redraw();
                     }

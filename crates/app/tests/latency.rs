@@ -94,3 +94,30 @@ fn the_report_names_the_budget_and_whether_it_was_met() {
         "a 50 ms run must report FAIL rather than a number the reader has to check"
     );
 }
+
+// ---- what the editor records, and when (MDEDIT-214) ----
+
+use crate::stub::Grid;
+use mdedit_app::editor::Editor;
+use std::time::Instant;
+
+/// A keystroke is measured twice: once when the quads are ready, before the GPU, and once after the
+/// frame is presented. The second also spends the stamp, so a frame nobody typed for adds nothing.
+#[test]
+fn a_keystroke_is_recorded_before_the_gpu_and_after_it() {
+    let mut editor = Editor::new("text\n", Grid::new());
+    editor.stamp_keystroke(Instant::now());
+
+    editor.record_build();
+    assert_eq!(editor.build_latency().len(), 1);
+    assert_eq!(editor.latency().len(), 0, "not presented yet");
+
+    editor.record_presented();
+    assert_eq!(editor.latency().len(), 1);
+    assert_eq!(editor.build_latency().len(), 1);
+
+    editor.record_build();
+    editor.record_presented();
+    assert_eq!(editor.build_latency().len(), 1, "the stamp was spent");
+    assert_eq!(editor.latency().len(), 1);
+}

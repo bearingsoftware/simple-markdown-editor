@@ -688,3 +688,90 @@ fn a_deep_path_keeps_as_much_as_fits() {
     );
     assert!(drawn <= WIDTH, "and it still has to fit: {drawn}");
 }
+
+// ---- the deadlines the event loop fires (MDEDIT-214) ----
+
+const BEAT: std::time::Duration = std::time::Duration::from_millis(1);
+
+/// The dwell is a deadline on the clock, and `fire_due` is what the loop does when it passes: at
+/// the deadline exactly, and after it, the panel appears and the deadline is spent.
+#[test]
+fn a_dwell_due_now_or_earlier_fires() {
+    for late in [std::time::Duration::ZERO, BEAT * 1000] {
+        let (_dir, mut editor) = editor_with(&[SHORT]);
+        let (x, y) = on_tab(&editor, 0);
+        editor.hover(x, y);
+        let deadline = editor.next_wake().expect("a hover with a file arms it");
+
+        assert!(editor.fire_due(deadline + late), "late by {late:?}");
+
+        assert!(editor.tooltip().is_some());
+        assert_eq!(editor.next_wake(), None, "a spent deadline is cleared");
+    }
+}
+
+/// And before the deadline nothing happens and the deadline is still there to be waited for.
+#[test]
+fn a_dwell_not_yet_due_does_not_fire() {
+    let (_dir, mut editor) = editor_with(&[SHORT]);
+    let (x, y) = on_tab(&editor, 0);
+    editor.hover(x, y);
+    let deadline = editor.next_wake().expect("armed");
+
+    assert!(!editor.fire_due(deadline - BEAT));
+
+    assert_eq!(editor.tooltip(), None);
+    assert_eq!(editor.next_wake(), Some(deadline));
+}
+
+/// The idle beat fires from the same place, and a redraw is wanted when it changed something.
+#[test]
+fn an_idle_beat_due_fires_and_asks_for_a_redraw() {
+    let (_dir, mut editor) = editor_with(&[SHORT]);
+    editor.insert_text("some words");
+    editor.schedule_reconcile();
+    let deadline = editor.next_wake().expect("a keystroke owes the beat");
+
+    assert!(!editor.fire_due(deadline - BEAT), "not yet");
+    assert_eq!(editor.next_wake(), Some(deadline));
+
+    assert!(editor.fire_due(deadline), "the word count changed");
+    assert_eq!(editor.next_wake(), None);
+}
+
+/// Both due at once: both run, and either one wanting a redraw is enough. Each order of
+/// "wants one" and "does not" is here, so the answer cannot be an AND.
+#[test]
+fn the_redraw_is_wanted_if_either_deadline_wants_it() {
+    let far = std::time::Duration::from_secs(3600);
+
+    // The idle beat changes something and the dwell has nothing new to say.
+    let (_dir, mut editor) = editor_with(&[SHORT]);
+    editor.insert_text("some words");
+    editor.schedule_reconcile();
+    assert!(editor.fire_due(std::time::Instant::now() + far));
+    assert_eq!(editor.tooltip(), None);
+
+    // The idle beat has nothing to change and the dwell shows a panel.
+    let (_dir, mut editor) = editor_with(&[SHORT]);
+    let (x, y) = on_tab(&editor, 0);
+    editor.hover(x, y);
+    editor.schedule_reconcile();
+    assert!(editor.fire_due(std::time::Instant::now() + far));
+    assert!(editor.tooltip().is_some());
+    assert_eq!(editor.next_wake(), None, "both are spent");
+
+    // Both want one.
+    let (_dir, mut editor) = editor_with(&[SHORT]);
+    editor.insert_text("some words");
+    let (x, y) = on_tab(&editor, 0);
+    editor.hover(x, y);
+    editor.schedule_reconcile();
+    assert!(editor.fire_due(std::time::Instant::now() + far));
+    assert!(editor.tooltip().is_some());
+
+    // Neither does.
+    let (_dir, mut editor) = editor_with(&[SHORT]);
+    editor.schedule_reconcile();
+    assert!(!editor.fire_due(std::time::Instant::now() + far));
+}
