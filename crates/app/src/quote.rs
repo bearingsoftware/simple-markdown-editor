@@ -94,19 +94,11 @@ pub fn units(doc: &Document, span: ByteSpan, text: &str) -> Vec<Unit> {
         let line_end = (at..end)
             .find(|&index| blocks::ends_line(bytes, index))
             .map_or(end, |index| index + 1);
-        let content_end = if !blocks::ends_line(bytes, line_end - 1) {
-            line_end
-        } else if bytes[line_end - 1] == b'\n' && line_end - 2 >= at && bytes[line_end - 2] == b'\r'
-        {
-            line_end - 2
-        } else {
-            line_end - 1
-        };
-        let probe = if content_end > at {
-            content_end - 1
-        } else {
-            at
-        };
+        let probe = at
+            + text[at..line_end]
+                .trim_end_matches(['\r', '\n'])
+                .len()
+                .saturating_sub(1);
         let depth = doc.quote_depth(ByteOffset::new(probe));
 
         match units.last_mut() {
