@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.5.1](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.0...v0.5.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** adapt to muda 0.22 and drop the yanked pin-project-lite ([ea3135e](https://github.com/bearingsoftware/simple-markdown-editor/commit/ea3135e01b0dfe89bd96929a38da003b89cab816))
+* **deps:** update rust crate muda to 0.22 ([a25f920](https://github.com/bearingsoftware/simple-markdown-editor/commit/a25f9201bcd64670ec04c93d2f51006b4fcbd8ef))
+* **deps:** update rust crate parley to 0.14 ([f881fdc](https://github.com/bearingsoftware/simple-markdown-editor/commit/f881fdcf121edee73ff69b19970ca032a3655844))
+* **deps:** update rust crate parley to 0.14 ([e975055](https://github.com/bearingsoftware/simple-markdown-editor/commit/e9750557a37378eeace46854f462af69556fea3c))
+* **deps:** update rust crate windows-sys to &gt;=0.60, &lt;=0.101 ([2fa2a8c](https://github.com/bearingsoftware/simple-markdown-editor/commit/2fa2a8c873834aaed869cd7bd6eeac3baac5ae45))
+* **deps:** update rust crate windows-sys to &gt;=0.60, &lt;=0.101 ([2153a80](https://github.com/bearingsoftware/simple-markdown-editor/commit/2153a809af6537144110dbdd1faa7c985fd6047f))
+* **MDEDIT-207:** a scoped edit parses and splices only its region ([cf34ed1](https://github.com/bearingsoftware/simple-markdown-editor/commit/cf34ed13d6b95188a2e998e39af6c8cc28c1b9e8))
+* **MDEDIT-209:** kill a runaway mutant's test before it wedges the runner ([0ed3712](https://github.com/bearingsoftware/simple-markdown-editor/commit/0ed3712fbb4dae5b866bb0959804100927bfe643))
+* **MDEDIT-209:** kill only a test binary that holds over 3 GB ([9e41435](https://github.com/bearingsoftware/simple-markdown-editor/commit/9e41435679a97c35306a1412912233f1c360a4b8))
+* **MDEDIT-209:** raise the watchdog floor to 4 GB, trim the diagnostics ([a26b24e](https://github.com/bearingsoftware/simple-markdown-editor/commit/a26b24e0993070426c726856feb9eadaaeb1ed29))
+* **MDEDIT-209:** restore indentation of the nextest comment ([dc9a526](https://github.com/bearingsoftware/simple-markdown-editor/commit/dc9a52664a32e8e1f4f1be72d41ab902867ec66b))
+* **MDEDIT-209:** sample resources from inside the Mutate step ([e79e9c0](https://github.com/bearingsoftware/simple-markdown-editor/commit/e79e9c04fadfd9fc6a58c0b0f86bd5febe1fd3d5))
+* **MDEDIT-209:** sum the test processes, find them by exe path, rate-limit the log ([a3fa57a](https://github.com/bearingsoftware/simple-markdown-editor/commit/a3fa57af8b34ff5567229045fbb049c9d08a38d3))
+* **MDEDIT-212:** strip only the quote depth from row lines, and test escaped backslashes ([a35732b](https://github.com/bearingsoftware/simple-markdown-editor/commit/a35732b3d307fa8d97fb4d3966058ad2483e2dff))
+* **MDEDIT-212:** take table row spans from the source, not the aligned rendering ([0adc1cd](https://github.com/bearingsoftware/simple-markdown-editor/commit/0adc1cd1cbdab5f221a9768970faaad9ea3c57f6))
+* **MDEDIT-213:** a colon ends a YAML plain scalar only where it would end a key ([494e20b](https://github.com/bearingsoftware/simple-markdown-editor/commit/494e20bc23560325aab79cc7304710e4051fa656))
+* **MDEDIT-215:** end a list piece at a bare CR or CRLF as well as LF ([cad9ccd](https://github.com/bearingsoftware/simple-markdown-editor/commit/cad9ccd92897504d55e40664fbcb5525c6127ffa))
+* **MDEDIT-216:** list syntax is only a marker on the line its item starts ([7cf7c2d](https://github.com/bearingsoftware/simple-markdown-editor/commit/7cf7c2d8220e00caf430f903fc8ef9b284b0d281))
+* **MDEDIT-216:** only count . and ) as list marker syntax after a digit ([30cf053](https://github.com/bearingsoftware/simple-markdown-editor/commit/30cf053d0e64ab1f471454f70e0bdc73e703b791))
+* **MDEDIT-217:** drop the duplicated sweep test that broke the plan step ([234c05f](https://github.com/bearingsoftware/simple-markdown-editor/commit/234c05f8b680db50400b7824caefd6801ad9f967))
+* **MDEDIT-217:** kill a runaway lexer test at 8 GB available, poll every 0.25 s, and sample finer when memory is low ([485dfc4](https://github.com/bearingsoftware/simple-markdown-editor/commit/485dfc4ebff42f96ca4efbc97c8312573e3d017d))
+* **MDEDIT-217:** size each sweep slice's shard count from its mutants ([453bba0](https://github.com/bearingsoftware/simple-markdown-editor/commit/453bba02fddd405cdf3b00e1a0a1f86ead95e516))
+* **MDEDIT-217:** slice the mutants sweep by source file so a slice stays put between commits ([713148a](https://github.com/bearingsoftware/simple-markdown-editor/commit/713148a6f41cdc07849fcd058f874954028dc328))
+* **MDEDIT-219:** end a block scalar at its key's column, not its line's indent ([3db51b7](https://github.com/bearingsoftware/simple-markdown-editor/commit/3db51b7b492411337323d55ffbadbb5895eb2abb))
+* **MDEDIT-220:** end a mutant at its first failing test, running tests included ([db663f6](https://github.com/bearingsoftware/simple-markdown-editor/commit/db663f6d85a1a3acdcc6126606ad43b8d4c2d8b8))
+* **MDEDIT-220:** run hang-guarded tests first in mutation runs ([cbffcab](https://github.com/bearingsoftware/simple-markdown-editor/commit/cbffcab6af11a8588d42d81e4ad569870090e271))
+* **MDEDIT-221:** end a line at a bare CR in block chunking, line counts and quote units ([039f256](https://github.com/bearingsoftware/simple-markdown-editor/commit/039f256032c0c0ad988a0e1f9192814473455f92))
+* **MDEDIT-221:** probe a quote line's last content byte without underflow ([ac41ac1](https://github.com/bearingsoftware/simple-markdown-editor/commit/ac41ac1d26baf59b1634c055ca820b78675a14fa))
+* **MDEDIT-222:** update serde_json to 1.0.157 for RUSTSEC-2026-0649 and -0650 ([c393756](https://github.com/bearingsoftware/simple-markdown-editor/commit/c3937566d310f393a20c7919b0c4c3dc09e538b4))
+
+
+### Refactors
+
+* **MDEDIT-214:** seams for the deadline, latency and keystroke steps the event loop owned ([7f10472](https://github.com/bearingsoftware/simple-markdown-editor/commit/7f10472b868a70f824ecbc750da9eb59e66a5004))
+
+
+### Documentation
+
+* **FINCH-506:** trim AGENTS.md under 20 KB ([069e9c0](https://github.com/bearingsoftware/simple-markdown-editor/commit/069e9c06fe15a927781b4189a9b9858e05dff597))
+* **FINCH-506:** trim AGENTS.md under 20 KB by moving history to docs/decisions ([f5f2d38](https://github.com/bearingsoftware/simple-markdown-editor/commit/f5f2d38b9c71e52f22f5c1c7f87939f496af025d))
+
 ## [0.5.0](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.4.0...v0.5.0) (2026-11-22)
 
 
