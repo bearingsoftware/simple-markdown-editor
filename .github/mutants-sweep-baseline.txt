@@ -41,7 +41,6 @@ MISSED crates/app/src/dialog.rs: replace Kind::text -> usize with 1
 MISSED crates/app/src/dialog.rs: replace Kind::title -> &'static str with ""
 MISSED crates/app/src/dialog.rs: replace Kind::title -> &'static str with "xyzzy"
 MISSED crates/app/src/editor.rs: delete ! in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
-MISSED crates/app/src/editor.rs: delete ! in Editor<T>::dialog_key
 MISSED crates/app/src/editor.rs: delete ! in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: delete ! in Editor<T>::draw_squiggles
 MISSED crates/app/src/editor.rs: delete ! in Editor<T>::find_key
@@ -50,7 +49,6 @@ MISSED crates/app/src/editor.rs: delete ! in Editor<T>::handle_key
 MISSED crates/app/src/editor.rs: delete ! in Editor<T>::list_width
 MISSED crates/app/src/editor.rs: delete ! in Editor<T>::note_picture_refused
 MISSED crates/app/src/editor.rs: delete ! in Editor<T>::popup_context_menu
-MISSED crates/app/src/editor.rs: delete ! in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete ! in Editor<T>::wheel
 MISSED crates/app/src/editor.rs: delete ! in Renderer::draw
 MISSED crates/app/src/editor.rs: delete - in Editor<T>::apply_chord
@@ -68,31 +66,21 @@ MISSED crates/app/src/editor.rs: delete match arm "v" | "V" in Editor<T>::find_k
 MISSED crates/app/src/editor.rs: delete match arm (Some(_), Some(previous)) in Editor<T>::fence_of_chunk
 MISSED crates/app/src/editor.rs: delete match arm (_, find::Focus::Secondary) in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: delete match arm (find::Mode::GoTo, _) in Editor<T>::draw_find_term
-MISSED crates/app/src/editor.rs: delete match arm Key::Character(character) in Editor<T>::dialog_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Character(character) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Character(text) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Character(text) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowDown) in Editor<T>::dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowDown) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowDown) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowLeft) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowLeft) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowLeft) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowRight) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowRight) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowRight) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowUp) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::ArrowUp) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Backspace) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Backspace) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Backspace) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Delete) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Delete) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Delete) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::End) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::End) in Editor<T>::handle_chord
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::End) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::End) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Enter) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Enter) in Editor<T>::handle_chord
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Enter) in Editor<T>::handle_key
@@ -100,16 +88,12 @@ MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Escape) i
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Home) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Home) in Editor<T>::handle_chord
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Home) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Home) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::PageDown) in Editor<T>::handle_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::PageUp) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Space) in Editor<T>::dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Space) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Space) in Editor<T>::handle_key
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Space) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Tab) in Editor<T>::find_key
 MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Tab) in Editor<T>::handle_chord
-MISSED crates/app/src/editor.rs: delete match arm Key::Named(NamedKey::Tab) in Editor<T>::press_dialog_key
 MISSED crates/app/src/editor.rs: delete match arm MouseButton::Left in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm MouseButton::Middle in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm MouseButton::Right in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
@@ -636,8 +620,6 @@ MISSED crates/app/src/editor.rs: replace < with == in nested_breaks
 MISSED crates/app/src/editor.rs: replace < with > in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace < with > in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace < with > in Editor<T>::draw_find_term
-MISSED crates/app/src/editor.rs: replace <= with > in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
-MISSED crates/app/src/editor.rs: replace <= with > in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
 MISSED crates/app/src/editor.rs: replace <= with > in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: replace <= with > in Editor<T>::draw_size_picker
 MISSED crates/app/src/editor.rs: replace <= with > in Renderer::ensure_capacity
@@ -692,7 +674,6 @@ MISSED crates/app/src/editor.rs: replace > with >= in list_pieces
 MISSED crates/app/src/editor.rs: replace > with >= in list_pieces
 MISSED crates/app/src/editor.rs: replace Editor<T>::atlas -> &Atlas with Box::leak(Box::new(Default::default()))
 MISSED crates/app/src/editor.rs: replace Editor<T>::attach_menu with ()
-MISSED crates/app/src/editor.rs: replace Editor<T>::build_latency -> &Latency with Box::leak(Box::new(Default::default()))
 MISSED crates/app/src/editor.rs: replace Editor<T>::copy_find with ()
 MISSED crates/app/src/editor.rs: replace Editor<T>::dialog_key -> bool with false
 MISSED crates/app/src/editor.rs: replace Editor<T>::dialog_key -> bool with true
@@ -717,7 +698,6 @@ MISSED crates/app/src/editor.rs: replace Editor<T>::handle_ime -> bool with true
 MISSED crates/app/src/editor.rs: replace Editor<T>::handle_key -> bool with false
 MISSED crates/app/src/editor.rs: replace Editor<T>::handle_key -> bool with true
 MISSED crates/app/src/editor.rs: replace Editor<T>::hold_highlighting with ()
-MISSED crates/app/src/editor.rs: replace Editor<T>::latency -> &Latency with Box::leak(Box::new(Default::default()))
 MISSED crates/app/src/editor.rs: replace Editor<T>::list_width -> f32 with 1.0
 MISSED crates/app/src/editor.rs: replace Editor<T>::measure_label -> f32 with -1.0
 MISSED crates/app/src/editor.rs: replace Editor<T>::measure_label -> f32 with 0.0
@@ -775,8 +755,6 @@ MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::on_focus
 MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::ensure_capacity
 MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::ensure_image_capacity
 MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::upload_pictures
-MISSED crates/app/src/editor.rs: replace |= with &= in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
-MISSED crates/app/src/editor.rs: replace |= with &= in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::dismiss_panels
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::draw_chunks
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::draw_dialog_buttons
@@ -885,8 +863,6 @@ MISSED crates/app/src/ime.rs: replace > with >= in Composition::cursor
 MISSED crates/app/src/latency.rs: replace * with + in Latency::report
 MISSED crates/app/src/latency.rs: replace * with / in Latency::report
 MISSED crates/app/src/latency.rs: replace Latency::is_empty -> bool with true
-MISSED crates/app/src/latency.rs: replace Latency::len -> usize with 0
-MISSED crates/app/src/latency.rs: replace Latency::len -> usize with 1
 MISSED crates/app/src/list.rs: delete field top from struct Band expression in assemble
 MISSED crates/app/src/list.rs: replace && with || in units
 MISSED crates/app/src/list.rs: replace + with * in assemble

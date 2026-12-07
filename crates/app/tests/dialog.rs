@@ -647,3 +647,54 @@ fn another_chord_is_swallowed_while_the_panel_is_up() {
     assert!(editor.dialog().is_some());
     assert_eq!(editor.dialog().unwrap().fields()[0].text(), "");
 }
+
+// ---- every key the panel's field answers to (MDEDIT-214) ----
+
+/// Each key, from a field holding `abc` with the caret in the middle, leaves the text and caret the
+/// key means. One row per arm of `press_dialog_key`, so none can be dropped into the swallow-all.
+#[test]
+fn each_editing_key_does_what_it_names() {
+    let cases: [(Key, &str, usize); 9] = [
+        (Key::Named(NamedKey::ArrowLeft), "abc", 0),
+        (Key::Named(NamedKey::ArrowRight), "abc", 2),
+        (Key::Named(NamedKey::Backspace), "bc", 0),
+        (Key::Named(NamedKey::Delete), "ac", 1),
+        (Key::Named(NamedKey::Home), "abc", 0),
+        (Key::Named(NamedKey::End), "abc", 3),
+        (Key::Named(NamedKey::Space), "a bc", 2),
+        (character("z"), "azbc", 2),
+        (Key::Named(NamedKey::F1), "abc", 1),
+    ];
+    for (key, text, caret) in cases {
+        let mut editor = editor("prose\n");
+        editor.link();
+        type_into(&mut editor, "abc");
+        editor.press_dialog(&Press::Left, false);
+        editor.press_dialog(&Press::Left, false);
+
+        assert!(editor.press_dialog_key(&key), "{key:?}");
+
+        let field = &editor.dialog().unwrap().fields()[0];
+        assert_eq!((field.text(), field.caret()), (text, caret), "{key:?}");
+    }
+}
+
+/// Tab goes forwards and Up and Down move between fields as well. The image panel has three, so
+/// forwards and backwards from the first land on different fields.
+#[test]
+fn tab_up_and_down_move_between_fields() {
+    let cases = [
+        (NamedKey::Tab, 1),
+        (NamedKey::ArrowDown, 1),
+        (NamedKey::ArrowUp, 2),
+    ];
+    for (key, focused) in cases {
+        let mut editor = editor("prose\n");
+        editor.image();
+        assert_eq!(editor.dialog().unwrap().focused(), 0);
+
+        assert!(editor.press_dialog_key(&Key::Named(key)));
+
+        assert_eq!(editor.dialog().unwrap().focused(), focused, "{key:?}");
+    }
+}
