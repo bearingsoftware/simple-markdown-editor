@@ -718,7 +718,7 @@ fn a_dwell_not_yet_due_does_not_fire() {
     editor.hover(x, y);
     let deadline = editor.next_wake().expect("armed");
 
-    assert!(!editor.fire_due(deadline - BEAT));
+    assert!(!editor.fire_due(deadline.checked_sub(BEAT).unwrap()));
 
     assert_eq!(editor.tooltip(), None);
     assert_eq!(editor.next_wake(), Some(deadline));
@@ -732,7 +732,10 @@ fn an_idle_beat_due_fires_and_asks_for_a_redraw() {
     editor.schedule_reconcile();
     let deadline = editor.next_wake().expect("a keystroke owes the beat");
 
-    assert!(!editor.fire_due(deadline - BEAT), "not yet");
+    assert!(
+        !editor.fire_due(deadline.checked_sub(BEAT).unwrap()),
+        "not yet"
+    );
     assert_eq!(editor.next_wake(), Some(deadline));
 
     assert!(editor.fire_due(deadline), "the word count changed");
