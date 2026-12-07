@@ -121,7 +121,6 @@ MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::on_idle
 MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::on_idle
 MISSED crates/app/src/editor.rs: replace != with == in Editor<T>::on_idle
 MISSED crates/app/src/editor.rs: replace % with / in Editor<T>::draw_line_number
-MISSED crates/app/src/editor.rs: replace && with || in <impl ApplicationHandler<Wake> for Editor<T>>::new_events
 MISSED crates/app/src/editor.rs: replace && with || in <impl ApplicationHandler<Wake> for Editor<T>>::user_event
 MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::draw_dialog_text
 MISSED crates/app/src/editor.rs: replace && with || in Editor<T>::draw_dialog_text
@@ -675,7 +674,6 @@ MISSED crates/app/src/editor.rs: replace > with >= in list_pieces
 MISSED crates/app/src/editor.rs: replace > with >= in list_pieces
 MISSED crates/app/src/editor.rs: replace Editor<T>::atlas -> &Atlas with Box::leak(Box::new(Default::default()))
 MISSED crates/app/src/editor.rs: replace Editor<T>::attach_menu with ()
-MISSED crates/app/src/editor.rs: replace Editor<T>::build_latency -> &Latency with Box::leak(Box::new(Default::default()))
 MISSED crates/app/src/editor.rs: replace Editor<T>::copy_find with ()
 MISSED crates/app/src/editor.rs: replace Editor<T>::dialog_key -> bool with false
 MISSED crates/app/src/editor.rs: replace Editor<T>::dialog_key -> bool with true
@@ -700,7 +698,6 @@ MISSED crates/app/src/editor.rs: replace Editor<T>::handle_ime -> bool with true
 MISSED crates/app/src/editor.rs: replace Editor<T>::handle_key -> bool with false
 MISSED crates/app/src/editor.rs: replace Editor<T>::handle_key -> bool with true
 MISSED crates/app/src/editor.rs: replace Editor<T>::hold_highlighting with ()
-MISSED crates/app/src/editor.rs: replace Editor<T>::latency -> &Latency with Box::leak(Box::new(Default::default()))
 MISSED crates/app/src/editor.rs: replace Editor<T>::list_width -> f32 with 1.0
 MISSED crates/app/src/editor.rs: replace Editor<T>::measure_label -> f32 with -1.0
 MISSED crates/app/src/editor.rs: replace Editor<T>::measure_label -> f32 with 0.0
@@ -866,8 +863,6 @@ MISSED crates/app/src/ime.rs: replace > with >= in Composition::cursor
 MISSED crates/app/src/latency.rs: replace * with + in Latency::report
 MISSED crates/app/src/latency.rs: replace * with / in Latency::report
 MISSED crates/app/src/latency.rs: replace Latency::is_empty -> bool with true
-MISSED crates/app/src/latency.rs: replace Latency::len -> usize with 0
-MISSED crates/app/src/latency.rs: replace Latency::len -> usize with 1
 MISSED crates/app/src/list.rs: delete field top from struct Band expression in assemble
 MISSED crates/app/src/list.rs: replace && with || in units
 MISSED crates/app/src/list.rs: replace + with * in assemble
