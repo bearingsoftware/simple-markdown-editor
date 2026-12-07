@@ -872,3 +872,17 @@ fn a_nested_quote_with_a_list_places_its_rows_alike_whatever_ends_a_line() {
     assert_eq!(document_row_starts(&lf.replace('\n', "\r\n")), expected);
     assert_eq!(document_row_starts(&lf.replace('\n', "\r")), expected);
 }
+
+#[test]
+fn units_of_a_span_starting_with_a_line_ending_at_zero_do_not_panic() {
+    for lf in ["\n> a\n", "\n> a\n> > b\n"] {
+        let expected = depths_of(lf);
+        assert!(expected.len() >= 2, "{lf:?}: {expected:?}");
+        assert_eq!(
+            depths_of(&lf.replace('\n', "\r\n")),
+            expected,
+            "{lf:?} CRLF"
+        );
+        assert_eq!(depths_of(&lf.replace('\n', "\r")), expected, "{lf:?} CR");
+    }
+}
