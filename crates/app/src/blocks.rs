@@ -67,9 +67,19 @@ pub fn split(doc: &Document, text: &str) -> Vec<Chunk> {
     chunks
 }
 
+/// Whether the byte at `index` ends a line: `\n`, a bare `\r`, or the `\n` of `\r\n`. The `\r` of a
+/// pair is not an end of its own.
+pub(crate) fn ends_line(bytes: &[u8], index: usize) -> bool {
+    bytes[index] == b'\n' || (bytes[index] == b'\r' && bytes.get(index + 1) != Some(&b'\n'))
+}
+
 /// The start of the line `at` is on.
 fn line_start(text: &str, at: usize) -> usize {
-    text[..at].rfind('\n').map_or(0, |index| index + 1)
+    let bytes = text.as_bytes();
+    (0..at)
+        .rev()
+        .find(|&index| ends_line(bytes, index))
+        .map_or(0, |index| index + 1)
 }
 
 /// How many lines a chunk contributes to the stacked document.
@@ -80,18 +90,22 @@ fn line_start(text: &str, at: usize) -> usize {
 /// its last line, except the final one, where the empty line is real and the caret can sit on it.
 #[must_use]
 pub fn line_count(text: &str, is_last: bool) -> usize {
-    let newlines = text.bytes().filter(|byte| *byte == b'\n').count();
+    let bytes = text.as_bytes();
+    let ends = (0..bytes.len())
+        .filter(|&index| ends_line(bytes, index))
+        .count();
     if drops_last_line(text, is_last) {
-        newlines
+        ends
     } else {
-        newlines + 1
+        ends + 1
     }
 }
 
 /// Whether a laid-out chunk's last line belongs to the next chunk rather than to it.
 #[must_use]
 pub fn drops_last_line(text: &str, is_last: bool) -> bool {
-    !is_last && text.ends_with('\n')
+    let bytes = text.as_bytes();
+    !is_last && !bytes.is_empty() && ends_line(bytes, bytes.len() - 1)
 }
 
 /// Running totals: `tops[i]` is where chunk `i` starts, measured from the top of the document.

@@ -207,3 +207,52 @@ fn two_blocks_on_one_line_are_one_chunk() {
         "an empty chunk in {chunks:?}"
     );
 }
+
+// MDEDIT-221: a bare CR ends a line as `\n` and `\r\n` do.
+
+fn endings(source_lf: &str) -> [String; 3] {
+    [
+        source_lf.to_owned(),
+        source_lf.replace('\n', "\r\n"),
+        source_lf.replace('\n', "\r"),
+    ]
+}
+
+#[test]
+fn a_document_is_cut_into_the_same_chunks_whatever_ends_its_lines() {
+    let [lf, crlf, cr] = endings("# a\n\nb\n\n> q\n\n- i\n");
+    let cuts = |source: &str| {
+        let chunks = blocks::split(&Document::from(source), source);
+        assert_tiles(source, &chunks);
+        chunks.iter().map(|chunk| chunk.kind).collect::<Vec<_>>()
+    };
+
+    let expected = cuts(&lf);
+    assert!(expected.len() >= 4, "{expected:?}");
+    assert_eq!(cuts(&crlf), expected, "CRLF");
+    assert_eq!(cuts(&cr), expected, "bare CR");
+}
+
+#[test]
+fn a_bare_cr_heading_is_a_chunk_of_its_own() {
+    let source = "# a\r\rb\r";
+    let chunks = blocks::split(&Document::from(source), source);
+    assert_tiles(source, &chunks);
+
+    let spans: Vec<(usize, usize)> = chunks
+        .iter()
+        .map(|chunk| (chunk.span.start().get(), chunk.span.end().get()))
+        .collect();
+    assert_eq!(spans, vec![(0, 5), (5, 7)]);
+}
+
+#[test]
+fn a_bare_cr_ends_a_line_when_counting_a_chunks_lines() {
+    assert_eq!(blocks::line_count("a\rb", false), 2);
+    assert_eq!(blocks::line_count("a\r", false), 1);
+    assert_eq!(blocks::line_count("a\r", true), 2);
+    assert_eq!(blocks::line_count("a\r\nb\r\n", false), 2);
+    assert!(blocks::drops_last_line("para\r", false));
+    assert!(!blocks::drops_last_line("para\r", true));
+    assert!(blocks::drops_last_line("para\r\n", false));
+}

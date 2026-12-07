@@ -11941,9 +11941,7 @@ fn nested_breaks(
 fn list_pieces(doc: &Document, span: ByteSpan, text: &str) -> Vec<(ByteSpan, bool)> {
     let bytes = text.as_bytes();
     // `\n`, a bare `\r` and `\r\n` each end a line; the `\r` of a pair is not an end of its own.
-    let ends_line = |index: usize| {
-        bytes[index] == b'\n' || (bytes[index] == b'\r' && bytes.get(index + 1) != Some(&b'\n'))
-    };
+    let ends_line = |index: usize| blocks::ends_line(bytes, index);
     let line_start = |at: usize| {
         (0..at)
             .rev()

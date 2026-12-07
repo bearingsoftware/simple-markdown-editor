@@ -28,7 +28,7 @@ use mdedit_document::Document;
 use mdedit_offsets::{ByteOffset, ByteSpan};
 use mdedit_text::{Layout, LayoutLine};
 
-use crate::place;
+use crate::{blocks, place};
 
 /// How wide one bar is, in device-independent pixels.
 ///
@@ -85,24 +85,20 @@ pub fn bar_x(level: usize) -> f32 {
 /// quote, and a blank line after the quote has nothing but its newline, which is inside nothing.
 #[must_use]
 pub fn units(doc: &Document, span: ByteSpan, text: &str) -> Vec<Unit> {
+    let bytes = text.as_bytes();
     let end = span.end().get();
     let mut at = span.start().get();
     let mut units: Vec<Unit> = Vec::new();
 
     while at < end {
-        let line_end = text[at..end]
-            .find('\n')
-            .map_or(end, |newline| at + newline + 1);
-        let content_end = if text[at..line_end].ends_with('\n') {
-            line_end - 1
-        } else {
-            line_end
-        };
-        let probe = if content_end > at {
-            content_end - 1
-        } else {
-            at
-        };
+        let line_end = (at..end)
+            .find(|&index| blocks::ends_line(bytes, index))
+            .map_or(end, |index| index + 1);
+        let probe = at
+            + text[at..line_end]
+                .trim_end_matches(['\r', '\n'])
+                .len()
+                .saturating_sub(1);
         let depth = doc.quote_depth(ByteOffset::new(probe));
 
         match units.last_mut() {

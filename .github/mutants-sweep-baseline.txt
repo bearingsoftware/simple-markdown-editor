@@ -974,7 +974,6 @@ MISSED crates/app/src/popup.rs: replace - with + in grid::caption_middle
 MISSED crates/app/src/popup.rs: replace < with <= in hit_test
 MISSED crates/app/src/popup.rs: replace < with <= in hit_test
 MISSED crates/app/src/quote.rs: replace && with || in assemble
-MISSED crates/app/src/quote.rs: replace - with / in units
 MISSED crates/app/src/quote.rs: replace > with >= in assemble
 MISSED crates/app/src/quote.rs: replace > with >= in assemble
 MISSED crates/app/src/scroll.rs: replace + with * in Scroll::reveal
