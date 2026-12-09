@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.1...v0.5.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **MDEDIT-223:** move serde off the yanked 1.0.229 ([08ca287](https://github.com/bearingsoftware/simple-markdown-editor/commit/08ca287ce0e10ef234dbbe0901cd0f555078f3db))
+
 ## [0.5.1](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.0...v0.5.1) (2026-12-07)
 
 
