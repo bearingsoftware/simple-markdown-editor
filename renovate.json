@@ -8,6 +8,11 @@
       "allowedVersions": "~0.62"
     },
     {
+      "description": "`windows` stays on 0.62 until wgpu moves. wgpu-hal 30 and gpu-allocator 0.28 depend on windows 0.62, and the shell passes windows types across the wgpu boundary, so 0.101 puts two windows_result/windows_core versions in the graph and mdedit-shell-win fails with 88 type-mismatch errors (#291). Raise this together with windows-core (rule above) in the PR that moves wgpu to a release built on the newer windows.",
+      "matchPackageNames": ["windows"],
+      "allowedVersions": "~0.62"
+    },
+    {
       "description": "@types/vscode must equal the engines.vscode minimum (extensions/vscode/package.json): types newer than the oldest VS Code the extension claims to support let it call APIs that VS Code lacks, and package.test.ts asserts the two match. Renovate bumps the types alone, so every such PR fails that test (#262). Move both by hand when raising the minimum.",
       "matchPackageNames": ["@types/vscode"],
       "enabled": false
