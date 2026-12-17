@@ -700,3 +700,167 @@ fn a_click_past_a_line_ending_in_a_cluster_lands_after_the_cluster() {
     let (at, _) = hit::offset_at(&chunk, 3, y, grid.text_left(1) + 500.0);
     assert_eq!(at.get(), first + 3);
 }
+
+// ---- a cell wrapped onto three visual lines, in a chunk that does not start at zero (MDEDIT-224) ----
+
+const LEAD: &str = "intro\n\n";
+const WRAPPED: &str = "ab cd ef";
+const LINE_STARTS: [usize; 3] = [0, 3, 6];
+const PITCH: f32 = 16.0;
+
+struct Wrapped {
+    source: String,
+    layout: Layout,
+    grid: table::Grid,
+    /// Where the table starts, which is also where the chunk and its layout are based.
+    start: usize,
+    /// Where `WRAPPED` starts in the document.
+    text: usize,
+    cell_end: usize,
+}
+
+impl Wrapped {
+    /// `real_spans` gives each glyph the byte it covers, as the stub does; without it every source is
+    /// an empty span at the character's start, as DirectWrite's are.
+    fn new(real_spans: bool) -> Self {
+        let source = format!("{LEAD}| a | b |\n| --- | --- |\n| c | {WRAPPED} |\n");
+        let start = LEAD.len();
+        let doc = Document::from(source.as_str());
+        let cells = table::cells(&doc, span(start, source.len()));
+        let text = source.find(WRAPPED).unwrap();
+        let glyph = |at: usize, line: usize, column: usize| PositionedGlyph {
+            key: GlyphKey {
+                font: FontId::new(0),
+                glyph: GlyphId::new(1),
+                size: FontSize::new(16.0),
+            },
+            pos: LayoutPos {
+                x: f32::from(u16::try_from(column).unwrap()) * 8.0,
+                y: 12.0 + PITCH * f32::from(u16::try_from(line).unwrap()),
+            },
+            advance: 8.0,
+            source: span(at, if real_spans { at + 1 } else { at }),
+        };
+        let mut wrapped = Layout::default();
+        for (line, from) in LINE_STARTS.iter().enumerate() {
+            let to = LINE_STARTS.get(line + 1).copied().unwrap_or(WRAPPED.len());
+            wrapped.lines.push(LayoutLine {
+                baseline: 12.0 + PITCH * f32::from(u16::try_from(line).unwrap()),
+                height: PITCH,
+                glyphs: (*from..to)
+                    .map(|i| glyph(text + i, line, i - from))
+                    .collect(),
+                rules: Vec::new(),
+            });
+        }
+        let rows = vec![
+            vec![cell_from(cells[0][0], 8.0), cell_from(cells[0][1], 8.0)],
+            vec![cell_from(cells[1][0], 8.0), wrapped],
+        ];
+        let (layout, grid) = table::assemble_fitted(&rows, &cells, true, &[8.0, 24.0]);
+        Self {
+            cell_end: cells[1][1].end().get(),
+            source,
+            layout,
+            grid,
+            start,
+            text,
+        }
+    }
+
+    fn chunk(&self) -> hit::Chunk<'_> {
+        hit::Chunk {
+            layout: &self.layout,
+            text: &self.source[self.start..],
+            start: ByteOffset::new(self.start),
+            base: ByteOffset::new(self.start),
+            grid: Some(&self.grid),
+        }
+    }
+
+    /// The baseline of each visual line of the wrapped cell, read from the layout.
+    fn baselines(&self) -> Vec<f32> {
+        let mut ys: Vec<f32> = self.layout.lines[1]
+            .glyphs
+            .iter()
+            .filter(|g| g.source.start().get() >= self.text)
+            .map(|g| g.pos.y)
+            .collect();
+        ys.dedup();
+        ys
+    }
+
+    fn click(&self, y: f32, x: f32) -> usize {
+        hit::offset_at(&self.chunk(), 3, y, x).0.get()
+    }
+}
+
+/// A click picks the line whose box it is in: line `k` owns everything from four fifths of a pitch
+/// above its baseline, and not a hair less.
+#[test]
+fn the_boundary_between_two_wrapped_lines_is_where_the_lower_box_begins() {
+    for real in [true, false] {
+        let w = Wrapped::new(real);
+        let ys = w.baselines();
+        assert_eq!(ys.len(), 3);
+        let x = w.grid.text_left(1) + 1.0;
+        assert_eq!(w.click(ys[0] - 10.0, x), w.text, "above the first line");
+        for k in 1..3 {
+            let top = ys[k] - 0.8 * (ys[k] - ys[k - 1]);
+            assert_eq!(
+                w.click(top + 0.01, x),
+                w.text + LINE_STARTS[k],
+                "just in {k}"
+            );
+            assert_eq!(
+                w.click(top - 0.01, x),
+                w.text + LINE_STARTS[k - 1],
+                "just above {k}"
+            );
+        }
+        assert_eq!(
+            w.click(ys[2] + 4.0, x),
+            w.text + LINE_STARTS[2],
+            "below the last"
+        );
+    }
+}
+
+/// Past the end of a line that is not the cell's last, the caret goes after its last word — before
+/// the space the wrap fell on — and past the end of the last line it goes to the end of the cell.
+#[test]
+fn a_click_past_a_wrapped_line_lands_after_its_last_word() {
+    for real in [true, false] {
+        let w = Wrapped::new(real);
+        let ys = w.baselines();
+        let x = w.grid.text_left(1) + 500.0;
+        assert_eq!(w.click(ys[0], x), w.text + 2, "after `ab`, real={real}");
+        assert_eq!(w.click(ys[1], x), w.text + 5, "after `cd`, real={real}");
+        assert_eq!(
+            w.click(ys[2], x),
+            w.cell_end,
+            "end of the cell, real={real}"
+        );
+    }
+}
+
+/// The caret is as tall as one line and its padding, and sits as far below the row's top as its
+/// line does.
+#[test]
+fn the_caret_band_is_the_line_the_offset_is_on() {
+    let w = Wrapped::new(true);
+    let ys = w.baselines();
+    let row_baseline = w.layout.lines[1].baseline;
+    let pitch = (ys[1] - ys[0]).min(ys[2] - ys[1]);
+    for (k, from) in LINE_STARTS.iter().enumerate() {
+        let band = hit::caret_band(&w.chunk(), 1, ByteOffset::new(w.text + from)).unwrap();
+        assert_eq!(band.0, ys[k] - row_baseline, "line {k}");
+        assert_eq!(band.1, pitch + table::PADDING_Y * 2.0, "line {k}");
+    }
+    assert!((pitch - PITCH).abs() < 0.01);
+    assert_eq!(
+        hit::caret_band(&w.chunk(), 0, ByteOffset::new(w.start + 2)),
+        None,
+        "a row that did not wrap has no band"
+    );
+}

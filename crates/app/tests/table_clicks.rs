@@ -356,3 +356,36 @@ fn a_click_just_below_the_top_of_a_wrapped_line_lands_on_that_line() {
         "the top and the middle of the second line are the same line"
     );
 }
+
+/// **A lone column takes exactly the room there is, and its cell wraps at the column's width plus a
+/// pixel.** The window is chosen so the column's text is a whole number of glyphs wide: 32 of them,
+/// so the 64-character cell is two lines — and three if the slack were taken off instead of added.
+#[test]
+fn a_lone_column_fills_the_window_and_wraps_at_its_width() {
+    const WINDOW: f32 = 324.0;
+    let text = format!("{}aaaaaaaa", "aaaaaaa ".repeat(7));
+    assert_eq!(text.len(), 64);
+    let doc = format!("| N |\n| --- |\n| {text} |\n");
+    let mut editor = Editor::new(&doc, Grid::new());
+    editor.build_frame(WINDOW, HEIGHT, 1.0);
+    let quads = editor.build_frame(WINDOW, HEIGHT, 1.0);
+    let line = Theme::default().line;
+    let rects: Vec<[f32; 4]> = quads
+        .iter()
+        .filter(|quad| quad.colour == [line.r, line.g, line.b, line.a])
+        .map(|quad| quad.rect)
+        .collect();
+    let width = rects.iter().map(|rect| rect[2]).fold(0.0_f32, f32::max);
+    assert!(
+        (width - (WINDOW - MARGIN * 2.0)).abs() < 0.01,
+        "the column fills the content width: {width}"
+    );
+    let mut ys: Vec<f32> = rects
+        .iter()
+        .filter(|rect| rect[2] == width && rect[3] < 2.0)
+        .map(|rect| rect[1])
+        .collect();
+    ys.sort_by(f32::total_cmp);
+    let body = ys[2] - ys[1];
+    assert_eq!(body, LINE_HEIGHT * 2.0 + mdedit_app::table::PADDING_Y * 2.0);
+}
