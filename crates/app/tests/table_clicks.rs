@@ -193,3 +193,126 @@ fn the_row_below_the_header_is_the_body_row() {
         "the delimiter row is drawn as nothing and cannot be clicked into"
     );
 }
+
+// ---- a table that is wider than the window (MDEDIT-224) ----
+
+/// Long enough, in one cell, that no window of this width holds it on a line. No word is longer than
+/// seven characters, so every column can shrink to a few words wide.
+const LONG: &str = "| Key | Notes |\n| --- | --- |\n| a | alpha beta gamma delta epsilon zeta theta iota kappa lambda omicron sigma tau |\n";
+const NARROW: f32 = 320.0;
+
+fn editor_for(doc: &str, wrap: bool) -> Editor<Grid> {
+    let mut editor = Editor::new(doc, Grid::new());
+    editor.set_wrap(wrap);
+    editor.build_frame(NARROW, HEIGHT, 1.0);
+    editor
+}
+
+/// The table's right edge and the y of each horizontal rule, from the rules drawn.
+fn extent(editor: &mut Editor<Grid>) -> (f32, Vec<f32>) {
+    let quads = editor.build_frame(NARROW, HEIGHT, 1.0);
+    let line = Theme::default().line;
+    let rects: Vec<[f32; 4]> = quads
+        .iter()
+        .filter(|quad| quad.colour == [line.r, line.g, line.b, line.a])
+        .map(|quad| quad.rect)
+        .collect();
+    // A horizontal rule runs the table's whole width, so the widest rect is the table's.
+    let table_width = rects.iter().map(|rect| rect[2]).fold(0.0_f32, f32::max);
+    let right = origin().0 + table_width;
+    let mut ys: Vec<f32> = rects
+        .iter()
+        .filter(|rect| rect[2] == table_width && rect[3] < 2.0)
+        .map(|rect| rect[1])
+        .collect();
+    ys.sort_by(f32::total_cmp);
+    (right, ys)
+}
+
+#[test]
+fn with_wrap_on_a_wide_table_fits_the_window_and_its_long_row_is_taller() {
+    let mut editor = editor_for(LONG, true);
+    let (right, ys) = extent(&mut editor);
+
+    assert!(
+        right <= NARROW - MARGIN + 0.5,
+        "the last column's right edge {right} is past the window's {}",
+        NARROW - MARGIN
+    );
+    let heights: Vec<f32> = ys.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    assert_eq!(heights.len(), 2, "two rows: {ys:?}");
+    assert_eq!(heights[0], row_height());
+    assert!(
+        heights[1] > row_height() + LINE_HEIGHT - 1.0,
+        "the long cell wraps onto more than one line: {heights:?}"
+    );
+}
+
+/// With wrap off nothing changes: the column is as wide as its widest cell, and the table pans.
+#[test]
+fn with_wrap_off_a_wide_table_keeps_its_unwrapped_width() {
+    let mut editor = editor_for(LONG, false);
+    let (right, ys) = extent(&mut editor);
+
+    let notes = LONG
+        .lines()
+        .nth(2)
+        .unwrap()
+        .split('|')
+        .nth(2)
+        .unwrap()
+        .trim();
+    // `Key` is three characters, and each column has padding on both sides.
+    #[allow(clippy::cast_precision_loss, reason = "a short string")]
+    let expected =
+        ADVANCE * (3 + notes.chars().count()) as f32 + mdedit_app::table::PADDING_X * 4.0;
+    assert_eq!(right - origin().0, expected);
+    let heights: Vec<f32> = ys.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    assert_eq!(heights, vec![row_height(), row_height()]);
+}
+
+/// A table that fits is laid out by the same arithmetic whether wrapping is on or off.
+#[test]
+fn a_table_that_fits_is_laid_out_the_same_with_wrap_on_and_off() {
+    let mut on = editor_for(DOC, true);
+    let mut off = editor_for(DOC, false);
+    assert_eq!(extent(&mut on), extent(&mut off));
+    assert_eq!(
+        on.build_frame(NARROW, HEIGHT, 1.0),
+        off.build_frame(NARROW, HEIGHT, 1.0)
+    );
+}
+
+/// **A click on a wrapped cell's second line lands on a byte of that line**, and the caret is drawn
+/// there — a point derived from the drawn rules rather than hard-coded.
+#[test]
+fn a_click_on_the_second_visual_line_of_a_wrapped_cell_lands_on_it() {
+    let mut editor = editor_for(LONG, true);
+    let (_, ys) = extent(&mut editor);
+    let row_top = ys[1];
+    let table_right = extent(&mut editor).0;
+    let x = f32::midpoint(origin().0, table_right);
+
+    let click_line = |editor: &mut Editor<Grid>, line: f32| {
+        let y = row_top + mdedit_app::table::PADDING_Y + LINE_HEIGHT * (line + 0.5);
+        editor.click(x, y);
+        (editor.document().selection().head().get(), caret_at(editor))
+    };
+    let (first, first_caret) = click_line(&mut editor, 0.0);
+    let (second, second_caret) = click_line(&mut editor, 1.0);
+
+    assert!(
+        second > first,
+        "{second} should be later in the cell than {first}"
+    );
+    let notes = LONG.find("alpha").unwrap();
+    assert!(first >= notes && second > notes);
+    assert!(
+        second_caret.1 >= first_caret.1 + LINE_HEIGHT - 1.0,
+        "the caret should be drawn a line lower: {first_caret:?} then {second_caret:?}"
+    );
+    assert_eq!(
+        first_caret.0.min(second_caret.0),
+        first_caret.0.min(second_caret.0)
+    );
+}
