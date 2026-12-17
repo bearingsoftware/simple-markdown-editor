@@ -633,3 +633,12 @@ fn a_click_picks_the_visual_line_of_a_wrapped_cell_by_y() {
     assert_eq!(on_first, first.start());
     assert_eq!(on_second.get(), first.start().get() + 2);
 }
+
+/// The cap holds on any input: a minimum measured wider than the column's own preferred width is
+/// clamped to it, so no column is ever handed more than it asked for.
+#[test]
+fn a_minimum_above_preferred_is_clamped_to_it() {
+    let fitted = table::fit_columns(&[50.0, 200.0], &[80.0, 10.0], 100.0);
+    assert!(fitted[0] <= 50.0, "{fitted:?}");
+    assert!((sum(&fitted) - 100.0).abs() < 0.01, "{fitted:?}");
+}

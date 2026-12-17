@@ -306,7 +306,11 @@ fn a_click_on_the_second_visual_line_of_a_wrapped_cell_lands_on_it() {
         "{second} should be later in the cell than {first}"
     );
     let notes = LONG.find("alpha").unwrap();
-    assert!(first >= notes && second > notes);
+    let cell_end = LONG.find("tau").unwrap() + 3;
+    assert!(
+        first >= notes && second > notes && second <= cell_end,
+        "both clicks are inside the Notes cell: {first} and {second} of {notes}..{cell_end}"
+    );
     assert!(
         second_caret.1 >= first_caret.1 + LINE_HEIGHT - 1.0,
         "the caret should be drawn a line lower: {first_caret:?} then {second_caret:?}"
