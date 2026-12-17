@@ -723,6 +723,12 @@ impl Wrapped {
     /// `real_spans` gives each glyph the byte it covers, as the stub does; without it every source is
     /// an empty span at the character's start, as DirectWrite's are.
     fn new(real_spans: bool) -> Self {
+        Self::beside(real_spans, None)
+    }
+
+    /// With `neighbour` set, the first column's cell wraps too, its second line that far off the
+    /// wrapped cell's — as when one cell holds a run in a different font.
+    fn beside(real_spans: bool, neighbour: Option<f32>) -> Self {
         let source = format!("{LEAD}| a | b |\n| --- | --- |\n| c | {WRAPPED} |\n");
         let start = LEAD.len();
         let doc = Document::from(source.as_str());
@@ -753,9 +759,18 @@ impl Wrapped {
                 rules: Vec::new(),
             });
         }
+        let mut first = cell_from(cells[1][0], 8.0);
+        if let Some(skew) = neighbour {
+            let mut second = first.lines[0].clone();
+            second.baseline += PITCH + skew;
+            for glyph in &mut second.glyphs {
+                glyph.pos.y += PITCH + skew;
+            }
+            first.lines.push(second);
+        }
         let rows = vec![
             vec![cell_from(cells[0][0], 8.0), cell_from(cells[0][1], 8.0)],
-            vec![cell_from(cells[1][0], 8.0), wrapped],
+            vec![first, wrapped],
         ];
         let (layout, grid) = table::assemble_fitted(&rows, &cells, true, &[8.0, 24.0]);
         Self {
@@ -863,4 +878,17 @@ fn the_caret_band_is_the_line_the_offset_is_on() {
         None,
         "a row that did not wrap has no band"
     );
+}
+
+/// The caret's height is its own cell's line pitch, whatever the cell beside it does. Here the first
+/// column's second line sits 0.3 px from the wrapped cell's, and a pitch taken across the whole row
+/// would be that sliver.
+#[test]
+fn the_caret_band_ignores_the_lines_of_other_cells() {
+    let w = Wrapped::beside(true, Some(0.3));
+    let ys = w.baselines();
+    let pitch = (ys[1] - ys[0]).min(ys[2] - ys[1]);
+    let band = hit::caret_band(&w.chunk(), 1, ByteOffset::new(w.text + LINE_STARTS[1])).unwrap();
+    assert_eq!(band.1, pitch + table::PADDING_Y * 2.0);
+    assert!(band.1 > PITCH);
 }

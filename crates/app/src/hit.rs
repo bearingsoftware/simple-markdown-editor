@@ -484,9 +484,19 @@ pub fn place_of(
 /// plus the row's padding on each side, which for the first line is the row's own top.
 #[must_use]
 pub fn caret_band(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Option<(f32, f32)> {
-    chunk.grid?;
+    let grid = chunk.grid?;
     let line = chunk.layout.lines.get(row)?;
-    let mut baselines: Vec<f32> = line.glyphs.iter().map(|glyph| glyph.pos.y).collect();
+    // **The caret's own cell, not the row.** Another cell's lines can sit a fraction of a pixel off
+    // this one's when its font differs, and a pitch measured across both would be a sliver.
+    let (cell_row, column) = grid.cell_of(ByteOffset::new(
+        chunk.base.get() + offset.get().saturating_sub(chunk.start.get()),
+    ))?;
+    let cell = *grid.cells.get(cell_row)?.get(column)?;
+    let mut own = line.glyphs.iter().filter(|glyph| {
+        glyph.source.start().get() >= cell.start().get()
+            && glyph.source.start().get() < cell.end().get()
+    });
+    let mut baselines: Vec<f32> = own.clone().map(|glyph| glyph.pos.y).collect();
     baselines.sort_by(f32::total_cmp);
     // Glyphs on one visual line share one `y` exactly, so equal means the same line.
     baselines.dedup();
@@ -494,11 +504,10 @@ pub fn caret_band(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Option<(
         .windows(2)
         .map(|pair| pair[1] - pair[0])
         .min_by(f32::total_cmp)?;
-    let glyph = line
-        .glyphs
-        .iter()
+    let glyph = own
+        .clone()
         .find(|glyph| chunk.rebase(glyph.source.start()) >= offset)
-        .or_else(|| line.glyphs.last())?;
+        .or_else(|| own.next_back())?;
     Some((
         glyph.pos.y - line.baseline,
         pitch + crate::table::PADDING_Y * 2.0,
