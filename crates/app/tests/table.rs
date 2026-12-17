@@ -665,3 +665,38 @@ fn a_no_break_space_does_not_end_a_word() {
     };
     assert_eq!(table::min_width(&cell, text), 6.0 * 8.0);
 }
+
+/// A click past the end of a wrapped line that ends in a multi-character cluster lands after the
+/// whole cluster, not inside it. The glyph carries a real three-byte span, as the stub's and
+/// parley's do, so the character's own length alone would stop after the `e`.
+#[test]
+fn a_click_past_a_line_ending_in_a_cluster_lands_after_the_cluster() {
+    let source = "| a | b |\n| --- | --- |\n| c | e\u{301} f |\n";
+    let doc = Document::from(source);
+    let cells = table::cells(&doc, span(0, source.len()));
+    let first = cells[1][1].start().get() + source[cells[1][1].start().get()..].find('e').unwrap();
+    let mut wrapped = cell(16.0);
+    let mut second = wrapped.lines[0].clone();
+    second.baseline += 16.0;
+    for glyph in &mut second.glyphs {
+        glyph.pos.y += 16.0;
+        glyph.source = span(first + 4, first + 5);
+    }
+    wrapped.lines[0].glyphs[0].source = span(first, first + 3);
+    wrapped.lines.push(second);
+    let rows = vec![
+        vec![cell_from(cells[0][0], 8.0), cell_from(cells[0][1], 8.0)],
+        vec![cell_from(cells[1][0], 8.0), wrapped],
+    ];
+    let (layout, grid) = table::assemble_fitted(&rows, &cells, true, &[8.0, 16.0]);
+    let chunk = hit::Chunk {
+        layout: &layout,
+        text: source,
+        start: ByteOffset::ZERO,
+        base: ByteOffset::ZERO,
+        grid: Some(&grid),
+    };
+    let y = layout.lines[0].height + 8.0;
+    let (at, _) = hit::offset_at(&chunk, 3, y, grid.text_left(1) + 500.0);
+    assert_eq!(at.get(), first + 3);
+}
