@@ -298,7 +298,8 @@ fn offset_in_row_at(chunk: &Chunk<'_>, row: usize, x: f32, y: Option<f32>) -> By
             .map(|glyph| glyph.pos.y)
             .collect();
         baselines.sort_by(f32::total_cmp);
-        baselines.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+        // Glyphs on one visual line share one `y` exactly, so equal means the same line.
+        baselines.dedup();
         // **By line box, not nearest baseline.** A box reaches about four fifths of a pitch above
         // its baseline, so the top of line N+1 is nearer baseline N and must still be line N+1. The
         // pitch is read from the cell's own baselines, so a row with an empty cell or mixed sizes
@@ -314,7 +315,7 @@ fn offset_in_row_at(chunk: &Chunk<'_>, row: usize, x: f32, y: Option<f32>) -> By
             .find(|&index| owns(index))
             .map(|index| baselines[index]);
         let on_line = |glyph: &&mdedit_text::PositionedGlyph| {
-            baseline.is_some_and(|baseline| (glyph.pos.y - baseline).abs() < 0.5)
+            baseline.is_some_and(|baseline| glyph.pos.y.total_cmp(&baseline).is_eq())
         };
         let mut last_here = None;
         for glyph in line.glyphs.iter().filter(inside).filter(on_line) {
@@ -331,7 +332,7 @@ fn offset_in_row_at(chunk: &Chunk<'_>, row: usize, x: f32, y: Option<f32>) -> By
                 .glyphs
                 .iter()
                 .filter(inside)
-                .any(|later| later.pos.y > glyph.pos.y + 0.5)
+                .any(|later| later.pos.y > glyph.pos.y)
         {
             let word_end =
                 line.glyphs
@@ -487,7 +488,8 @@ pub fn caret_band(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Option<(
     let line = chunk.layout.lines.get(row)?;
     let mut baselines: Vec<f32> = line.glyphs.iter().map(|glyph| glyph.pos.y).collect();
     baselines.sort_by(f32::total_cmp);
-    baselines.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+    // Glyphs on one visual line share one `y` exactly, so equal means the same line.
+    baselines.dedup();
     let pitch = baselines
         .windows(2)
         .map(|pair| pair[1] - pair[0])
