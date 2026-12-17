@@ -24,8 +24,11 @@
 //! draws as nothing — so it hands `hit` the row spans instead ([`row_spans`]). That is a mapping,
 //! not a second hit test: the same `offset_in_row` and `place_of` answer for both.
 //!
-//! **What this does not buy** is a cell that wraps. A column is as wide as its widest cell, and a
-//! table wider than the window pans rather than reflows — see [`assemble`].
+//! **A cell wraps only when the window makes it** (MDEDIT-224). With word wrap off a column is as wide
+//! as its widest cell and a table wider than the window pans. With wrap on, the table is fitted to
+//! the wrapping width the way a browser's automatic table layout does: columns shrink towards their
+//! longest word in proportion to how much room they have, and a cell wider than its column wraps —
+//! see [`fit_columns`] and [`assemble_fitted`].
 
 use mdedit_document::Document;
 use mdedit_markers::BlockKind;
@@ -200,9 +203,11 @@ pub fn cell_width(cell: &Layout) -> f32 {
         .fold(0.0_f32, f32::max)
 }
 
-/// Assembles laid-out cells into one layout whose lines are the table's rows.
+/// Assembles laid-out cells into one layout whose lines are the table's rows, each column as wide as
+/// its widest cell.
 ///
-/// `rows` holds each cell's own layout, laid out at an unbounded width so nothing wrapped.
+/// `rows` holds each cell's own layout, laid out at an unbounded width so nothing wrapped. A table
+/// fitted to a narrower width goes through [`assemble_fitted`] with the widths it chose.
 ///
 /// # Three things this has to get right
 ///
@@ -226,10 +231,23 @@ pub fn assemble(
     cells: &[Vec<ByteSpan>],
     ends_with_newline: bool,
 ) -> (Layout, Grid) {
-    let columns: Vec<f32> = column_widths(rows)
-        .into_iter()
-        .map(|width| width + PADDING_X * 2.0)
-        .collect();
+    assemble_fitted(rows, cells, ends_with_newline, &column_widths(rows))
+}
+
+/// [`assemble`] with the width of each column's text chosen by the caller (MDEDIT-224).
+///
+/// A cell laid out wider than its column must already have been laid out again at that width: this
+/// places glyphs, it does not wrap them. **A row is as tall as its tallest cell**, which is what
+/// summing each cell's line heights gives for a cell that wrapped, and the shorter cells in it hang
+/// from the row's first baseline as they always did.
+#[must_use]
+pub fn assemble_fitted(
+    rows: &[Vec<Layout>],
+    cells: &[Vec<ByteSpan>],
+    ends_with_newline: bool,
+    widths: &[f32],
+) -> (Layout, Grid) {
+    let columns: Vec<f32> = widths.iter().map(|width| width + PADDING_X * 2.0).collect();
     let mut lines = Vec::with_capacity(rows.len() + usize::from(ends_with_newline));
     let mut top = 0.0_f32;
     let mut last_text = 0.0_f32;
@@ -325,8 +343,69 @@ fn first_baseline(cell: &Layout) -> f32 {
     cell.lines.first().map_or(0.0, |line| line.baseline)
 }
 
+/// The width of the longest unbreakable run in a cell: its widest word.
+///
+/// **Measured from the glyphs of the unbounded layout, not by asking the engine to wrap at a tiny
+/// width**, because DirectWrite's default word wrapping breaks *inside* a word that does not fit
+/// (`mdedit-text-dwrite` never sets a wrapping mode), so a layout at width 1 is one glyph per line
+/// and says nothing about where a word ends. A word here is a run of glyphs whose source is not
+/// whitespace; a glyph with no source of its own — a stand-in — belongs to the word it sits in.
+#[must_use]
+pub fn min_width(cell: &Layout, text: &str) -> f32 {
+    let mut widest = 0.0_f32;
+    for line in &cell.lines {
+        let mut from: Option<f32> = None;
+        for glyph in &line.glyphs {
+            let blank = text
+                .get(glyph.source.start().get()..)
+                .and_then(|rest| rest.chars().next())
+                .is_some_and(char::is_whitespace)
+                && !glyph.source.is_empty();
+            if blank {
+                from = None;
+                continue;
+            }
+            let left = *from.get_or_insert(glyph.pos.x);
+            widest = widest.max(glyph.pos.x + glyph.advance - left);
+        }
+    }
+    widest
+}
+
+/// How wide each column's text should be, to fit `available` (MDEDIT-224).
+///
+/// `preferred` is each column's widest cell and `minimum` its widest word. A table that already fits
+/// is returned as it is. Otherwise every column gets its minimum and the width left over is shared
+/// in proportion to `preferred - minimum`, which is what a browser's automatic layout does: a column
+/// of one long sentence takes most of the room and a column of short labels keeps what it needs.
+///
+/// A share is never more than the column's own spare, so no column ever exceeds `preferred` — that
+/// follows from the table not fitting rather than needing a cap. **Minimums that do not fit are
+/// returned as they are**: the table then overflows, which is accepted.
+#[must_use]
+pub fn fit_columns(preferred: &[f32], minimum: &[f32], available: f32) -> Vec<f32> {
+    if preferred.iter().sum::<f32>() <= available {
+        return preferred.to_vec();
+    }
+    let minimums: Vec<f32> = preferred
+        .iter()
+        .enumerate()
+        .map(|(index, wide)| minimum.get(index).copied().unwrap_or(0.0).min(*wide))
+        .collect();
+    let spare = available - minimums.iter().sum::<f32>();
+    if spare <= 0.0 {
+        return minimums;
+    }
+    let room: f32 = preferred.iter().zip(&minimums).map(|(p, m)| p - m).sum();
+    preferred
+        .iter()
+        .zip(&minimums)
+        .map(|(wide, least)| least + spare * (wide - least) / room)
+        .collect()
+}
+
 /// The width of each column: the widest cell in it, over every row.
-fn column_widths(rows: &[Vec<Layout>]) -> Vec<f32> {
+pub fn column_widths(rows: &[Vec<Layout>]) -> Vec<f32> {
     let count = rows.iter().map(Vec::len).max().unwrap_or(0);
     (0..count)
         .map(|column| {
