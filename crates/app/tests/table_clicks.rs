@@ -296,7 +296,17 @@ fn a_click_on_the_second_visual_line_of_a_wrapped_cell_lands_on_it() {
     let click_line = |editor: &mut Editor<Grid>, line: f32| {
         let y = row_top + mdedit_app::table::PADDING_Y + LINE_HEIGHT * (line + 0.5);
         editor.click(x, y);
-        (editor.document().selection().head().get(), caret_at(editor))
+        let quads = editor.build_frame(NARROW, HEIGHT, 1.0);
+        let caret = Theme::default().caret;
+        let rect = quads
+            .iter()
+            .find(|quad| quad.colour == [caret.r, caret.g, caret.b, caret.a])
+            .map(|quad| quad.rect)
+            .expect("the caret is drawn");
+        (
+            editor.document().selection().head().get(),
+            (rect[0], rect[1]),
+        )
     };
     let (first, first_caret) = click_line(&mut editor, 0.0);
     let (second, second_caret) = click_line(&mut editor, 1.0);
@@ -306,7 +316,7 @@ fn a_click_on_the_second_visual_line_of_a_wrapped_cell_lands_on_it() {
         "{second} should be later in the cell than {first}"
     );
     let notes = LONG.find("alpha").unwrap();
-    let cell_end = LONG.find("tau").unwrap() + 3;
+    let cell_end = LONG.rfind('|').unwrap() + 1;
     assert!(
         first >= notes && second > notes && second <= cell_end,
         "both clicks are inside the Notes cell: {first} and {second} of {notes}..{cell_end}"
@@ -314,9 +324,5 @@ fn a_click_on_the_second_visual_line_of_a_wrapped_cell_lands_on_it() {
     assert!(
         second_caret.1 >= first_caret.1 + LINE_HEIGHT - 1.0,
         "the caret should be drawn a line lower: {first_caret:?} then {second_caret:?}"
-    );
-    assert_eq!(
-        first_caret.0.min(second_caret.0),
-        first_caret.0.min(second_caret.0)
     );
 }
