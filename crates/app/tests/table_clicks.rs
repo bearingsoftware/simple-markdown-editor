@@ -326,3 +326,33 @@ fn a_click_on_the_second_visual_line_of_a_wrapped_cell_lands_on_it() {
         "the caret should be drawn a line lower: {first_caret:?} then {second_caret:?}"
     );
 }
+
+/// **The top of a wrapped line belongs to that line**, not to the baseline above it: a click a pixel
+/// or two below the top of line two is nearer line one's baseline, and must still land on line two.
+/// The point is derived from where the row's lines are drawn.
+#[test]
+fn a_click_just_below_the_top_of_a_wrapped_line_lands_on_that_line() {
+    let mut editor = editor_for(LONG, true);
+    let (_, ys) = extent(&mut editor);
+    let x = f32::midpoint(origin().0, extent(&mut editor).0);
+    let y_of =
+        |line: f32, below: f32| ys[1] + mdedit_app::table::PADDING_Y + LINE_HEIGHT * line + below;
+
+    editor.click(x, y_of(0.0, LINE_HEIGHT / 2.0));
+    let middle = editor.document().selection().head().get();
+    editor.build_frame(NARROW, HEIGHT, 1.0);
+    editor.click(x, y_of(1.0, 2.0));
+    let top_of_second = editor.document().selection().head().get();
+    editor.build_frame(NARROW, HEIGHT, 1.0);
+    editor.click(x, y_of(1.0, LINE_HEIGHT / 2.0));
+    let middle_of_second = editor.document().selection().head().get();
+
+    assert!(
+        top_of_second > middle,
+        "{top_of_second} should be past {middle}"
+    );
+    assert_eq!(
+        top_of_second, middle_of_second,
+        "the top and the middle of the second line are the same line"
+    );
+}

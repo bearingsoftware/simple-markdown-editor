@@ -349,18 +349,21 @@ fn first_baseline(cell: &Layout) -> f32 {
 /// width**, because DirectWrite's default word wrapping breaks *inside* a word that does not fit
 /// (`mdedit-text-dwrite` never sets a wrapping mode), so a layout at width 1 is one glyph per line
 /// and says nothing about where a word ends. A word here is a run of glyphs whose source is not
-/// whitespace; a glyph with no source of its own — a stand-in — belongs to the word it sits in.
+/// whitespace. **DirectWrite's glyph sources are empty spans at the character's start**, so only
+/// the start is read.
 #[must_use]
 pub fn min_width(cell: &Layout, text: &str) -> f32 {
     let mut widest = 0.0_f32;
     for line in &cell.lines {
         let mut from: Option<f32> = None;
         for glyph in &line.glyphs {
+            // A no-break space is whitespace to Unicode and not a break to DirectWrite.
             let blank = text
                 .get(glyph.source.start().get()..)
                 .and_then(|rest| rest.chars().next())
-                .is_some_and(char::is_whitespace)
-                && !glyph.source.is_empty();
+                .is_some_and(|c| {
+                    c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{2007}' | '\u{202f}')
+                });
             if blank {
                 from = None;
                 continue;
@@ -404,7 +407,10 @@ pub fn fit_columns(preferred: &[f32], minimum: &[f32], available: f32) -> Vec<f3
         .collect()
 }
 
-/// The width of each column: the widest cell in it, over every row.
+/// The width of each column's text: the widest cell in it, over every row.
+///
+/// What a column wants when nothing constrains it, and the `preferred` that [`fit_columns`] shrinks.
+#[must_use]
 pub fn column_widths(rows: &[Vec<Layout>]) -> Vec<f32> {
     let count = rows.iter().map(Vec::len).max().unwrap_or(0);
     (0..count)

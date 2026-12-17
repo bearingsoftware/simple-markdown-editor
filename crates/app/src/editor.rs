@@ -11000,6 +11000,9 @@ impl<T: TextLayout> Editor<T> {
                 if table::cell_width(laid) <= fitted {
                     continue;
                 }
+                // A pixel of slack: the width of a word is a sum of advances, and a layout width
+                // that is one ulp short of it breaks the word in two.
+                let fitted = fitted + 1.0;
                 let runs =
                     view::build_runs_in(self.document(), self.decoration(), *cell, &frame.text);
                 let styled = view::as_styled(&runs);

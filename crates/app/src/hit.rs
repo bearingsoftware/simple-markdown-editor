@@ -291,16 +291,26 @@ fn offset_in_row_at(chunk: &Chunk<'_>, row: usize, x: f32, y: Option<f32>) -> By
             glyph.source.start().get() >= cell.start().get()
                 && glyph.source.start().get() < cell.end().get()
         };
-        let mut inside_cell = line.glyphs.iter().filter(inside).peekable();
-        let first_baseline = inside_cell.peek().map(|glyph| glyph.pos.y);
-        let baseline = match (y, first_baseline) {
-            (Some(y), Some(_)) => line
-                .glyphs
+        let mut baselines: Vec<f32> = line
+            .glyphs
+            .iter()
+            .filter(inside)
+            .map(|glyph| glyph.pos.y)
+            .collect();
+        baselines.sort_by(f32::total_cmp);
+        // **By line box, not nearest baseline.** A box reaches about four fifths of a pitch above
+        // its baseline and one fifth below, so the top of line N+1 is nearer baseline N. The row's
+        // first baseline is `padding + ascent - lift` below its top, which gives the ascent.
+        let ascent = (line.baseline - row_top(chunk, row) - crate::table::PADDING_Y)
+            / (1.0 - crate::table::optical_lift(1.0));
+        let baseline = match y {
+            Some(y) => baselines
                 .iter()
-                .filter(inside)
-                .map(|glyph| glyph.pos.y)
-                .min_by(|a, b| (a - y).abs().total_cmp(&(b - y).abs())),
-            _ => first_baseline,
+                .rev()
+                .find(|baseline| **baseline - ascent <= y)
+                .or(baselines.first())
+                .copied(),
+            None => baselines.first().copied(),
         };
         let on_line = |glyph: &&mdedit_text::PositionedGlyph| {
             baseline.is_some_and(|baseline| (glyph.pos.y - baseline).abs() < 0.5)
@@ -335,7 +345,14 @@ fn offset_in_row_at(chunk: &Chunk<'_>, row: usize, x: f32, y: Option<f32>) -> By
                         })
                     })
                     .unwrap_or(glyph);
-            return chunk.rebase(word_end.source.end());
+            // DirectWrite's sources are empty spans, so the end is the start plus the character.
+            let from = chunk.rebase(word_end.source.start()).get() - chunk.start.get();
+            let width = chunk
+                .text
+                .get(from..)
+                .and_then(|rest| rest.chars().next())
+                .map_or(0, char::len_utf8);
+            return ByteOffset::new(chunk.rebase(word_end.source.start()).get() + width);
         }
         // Past this cell's last glyph, or a cell with none at all — a freshly inserted one. The
         // caret goes to the end of the cell's own text, which is where typing appends.

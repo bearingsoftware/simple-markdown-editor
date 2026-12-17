@@ -642,3 +642,26 @@ fn a_minimum_above_preferred_is_clamped_to_it() {
     assert!(fitted[0] <= 50.0, "{fitted:?}");
     assert!((sum(&fitted) - 100.0).abs() < 0.01, "{fitted:?}");
 }
+
+/// A no-break space is not a break for the engine, so it is not one for the minimum.
+#[test]
+fn a_no_break_space_does_not_end_a_word() {
+    let text = "ab\u{a0}cd e";
+    let cell = Layout {
+        lines: vec![LayoutLine {
+            baseline: 12.0,
+            height: 16.0,
+            glyphs: text
+                .char_indices()
+                .map(|(i, c)| {
+                    let mut g = word_cell("x").lines[0].glyphs[0];
+                    g.pos.x = f32::from(u16::try_from(i).unwrap()) * 8.0;
+                    g.source = span(i, i + c.len_utf8());
+                    g
+                })
+                .collect(),
+            rules: Vec::new(),
+        }],
+    };
+    assert_eq!(table::min_width(&cell, text), 6.0 * 8.0);
+}
