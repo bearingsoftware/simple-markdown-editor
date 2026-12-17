@@ -123,8 +123,9 @@ fn the_ink_still_fits_inside_the_row() {
 /// inside a word one ulp too wide. The window is narrower than each word, so the column is exactly
 /// that word wide; the body row must be two lines (the short words, then the word) and not three.
 ///
-/// Tried over words of different letters and lengths, because whether a sum of advances rounds up
-/// depends on them.
+/// Tried over ten words of different letters and lengths, because whether a sum of advances rounds
+/// up depends on them. **This is a behaviour guard and does not pin the 1 px slack**: with the slack
+/// removed every one of these still passes, so no word here is one ulp short on this font.
 #[test]
 fn a_word_at_its_columns_minimum_width_is_not_broken() {
     use mdedit_app::editor::Editor;
