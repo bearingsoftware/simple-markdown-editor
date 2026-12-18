@@ -477,3 +477,418 @@ fn a_row_with_no_glyphs_at_all_still_owns_its_bytes() {
         "this is the case only `grid.rows` can answer",
     );
 }
+
+// ---- fitting a table to the wrapping width (MDEDIT-224) ----
+
+fn sum(widths: &[f32]) -> f32 {
+    widths.iter().sum()
+}
+
+#[test]
+fn a_table_that_fits_is_left_as_it_is() {
+    let preferred = [100.0, 50.0];
+    assert_eq!(
+        table::fit_columns(&preferred, &[40.0, 10.0], 150.0),
+        preferred
+    );
+    assert_eq!(
+        table::fit_columns(&preferred, &[40.0, 10.0], 400.0),
+        preferred
+    );
+}
+
+/// The spare room goes in proportion to how much each column has to give up, which is not the same
+/// as an equal share and not the same as in proportion to its width.
+#[test]
+fn spare_width_is_shared_in_proportion_to_preferred_less_minimum() {
+    // Rooms 300 and 100; 40 of spare is shared 30 and 10.
+    let fitted = table::fit_columns(&[320.0, 120.0], &[20.0, 20.0], 80.0);
+    assert_eq!(fitted, vec![50.0, 30.0]);
+}
+
+#[test]
+fn no_column_is_given_more_than_it_asked_for() {
+    let preferred = [400.0, 12.0, 90.0];
+    let minimum = [30.0, 12.0, 25.0];
+    for available in [100.0, 200.0, 350.0, 450.0, 501.0] {
+        let fitted = table::fit_columns(&preferred, &minimum, available);
+        for ((got, wanted), least) in fitted.iter().zip(preferred).zip(minimum) {
+            assert!(
+                *got <= wanted + 0.001 && *got >= least - 0.001,
+                "{got} outside {least}..={wanted} at {available}: {fitted:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn minimums_that_do_not_fit_are_what_comes_back() {
+    let fitted = table::fit_columns(&[200.0, 200.0], &[90.0, 70.0], 100.0);
+    assert_eq!(fitted, vec![90.0, 70.0]);
+}
+
+#[test]
+fn the_fitted_columns_fill_the_room_when_the_minimums_fit() {
+    let fitted = table::fit_columns(&[500.0, 40.0, 220.0], &[60.0, 40.0, 30.0], 300.0);
+    assert!(
+        (sum(&fitted) - 300.0).abs() < 0.01,
+        "{fitted:?} should sum to 300"
+    );
+}
+
+/// A cell of glyphs `advance` wide each, one per character of `text`, with spaces as glyphs — which
+/// is what both engines hand back for them.
+fn word_cell(text: &str) -> Layout {
+    let glyphs = text
+        .char_indices()
+        .map(|(index, _)| PositionedGlyph {
+            key: GlyphKey {
+                font: FontId::new(0),
+                glyph: GlyphId::new(1),
+                size: FontSize::new(16.0),
+            },
+            pos: LayoutPos {
+                x: f32::from(u16::try_from(index).unwrap()) * 8.0,
+                y: 12.0,
+            },
+            advance: 8.0,
+            source: span(index, index + 1),
+        })
+        .collect();
+    Layout {
+        lines: vec![LayoutLine {
+            baseline: 12.0,
+            height: 16.0,
+            glyphs,
+            rules: Vec::new(),
+        }],
+    }
+}
+
+/// The minimum is the longest word measured from the unwrapped layout, so it does not depend on how
+/// an engine breaks a word that does not fit — DirectWrite breaks inside it.
+#[test]
+fn the_narrowest_a_cell_goes_is_its_longest_word() {
+    let text = "ab longest c";
+    assert_eq!(table::min_width(&word_cell(text), text), 7.0 * 8.0);
+    assert_eq!(table::min_width(&word_cell("x"), "x"), 8.0);
+    assert_eq!(table::min_width(&Layout::default(), ""), 0.0);
+}
+
+/// A cell that wrapped makes its row as tall as its tallest cell, and a shorter neighbour hangs from
+/// the row's first baseline.
+#[test]
+fn a_row_is_as_tall_as_its_tallest_wrapped_cell() {
+    let mut tall = cell(30.0);
+    let mut second = tall.lines[0].clone();
+    second.baseline += 16.0;
+    for glyph in &mut second.glyphs {
+        glyph.pos.y += 16.0;
+    }
+    tall.lines.push(second);
+    let rows = vec![vec![cell(20.0), cell(30.0)], vec![cell(20.0), tall]];
+    let (layout, grid) = table::assemble_fitted(&rows, &[], false, &[20.0, 30.0]);
+
+    assert_eq!(layout.lines[1].height, 16.0 * 2.0 + table::PADDING_Y * 2.0);
+    assert_eq!(layout.lines[0].height, 16.0 + table::PADDING_Y * 2.0);
+    assert_eq!(grid.columns, vec![20.0 + 20.0, 30.0 + 20.0]);
+    let ys: Vec<f32> = layout.lines[1].glyphs.iter().map(|g| g.pos.y).collect();
+    assert_eq!(ys[0], ys[1], "the short cell shares the first baseline");
+    assert_eq!(ys[2] - ys[1], 16.0, "the second line sits a line below");
+}
+
+/// A click on a wrapped cell's second visual line lands on a glyph of that line, by `y` and then `x`.
+#[test]
+fn a_click_picks_the_visual_line_of_a_wrapped_cell_by_y() {
+    let source = "| a | b |\n| --- | --- |\n| c | d e |\n";
+    let doc = Document::from(source);
+    let cells = table::cells(&doc, span(0, source.len()));
+    let first = cells[1][1];
+    let mut wrapped = cell(16.0);
+    let mut second = wrapped.lines[0].clone();
+    second.baseline += 16.0;
+    for glyph in &mut second.glyphs {
+        glyph.pos.y += 16.0;
+        glyph.source = span(first.start().get() + 2, first.start().get() + 3);
+    }
+    wrapped.lines[0].glyphs[0].source = span(first.start().get(), first.start().get() + 1);
+    wrapped.lines.push(second);
+    let rows = vec![
+        vec![cell_from(cells[0][0], 8.0), cell_from(cells[0][1], 8.0)],
+        vec![cell_from(cells[1][0], 8.0), wrapped],
+    ];
+    let (layout, grid) = table::assemble_fitted(&rows, &cells, true, &[8.0, 16.0]);
+    let chunk = hit::Chunk {
+        layout: &layout,
+        text: source,
+        start: ByteOffset::ZERO,
+        base: ByteOffset::ZERO,
+        grid: Some(&grid),
+    };
+    let x = grid.text_left(1) + 2.0;
+    let lines = &layout.lines[1];
+    let top = layout.lines[0].height;
+    let (on_first, _) = hit::offset_at(&chunk, 3, top + 8.0, x);
+    let (on_second, _) = hit::offset_at(&chunk, 3, lines.height + top - 4.0, x);
+    assert_eq!(on_first, first.start());
+    assert_eq!(on_second.get(), first.start().get() + 2);
+}
+
+/// The cap holds on any input: a minimum measured wider than the column's own preferred width is
+/// clamped to it, so no column is ever handed more than it asked for.
+#[test]
+fn a_minimum_above_preferred_is_clamped_to_it() {
+    let fitted = table::fit_columns(&[50.0, 200.0], &[80.0, 10.0], 100.0);
+    assert!(fitted[0] <= 50.0, "{fitted:?}");
+    assert!((sum(&fitted) - 100.0).abs() < 0.01, "{fitted:?}");
+}
+
+/// A no-break space is not a break for the engine, so it is not one for the minimum.
+#[test]
+fn a_no_break_space_does_not_end_a_word() {
+    let text = "ab\u{a0}cd e";
+    let cell = Layout {
+        lines: vec![LayoutLine {
+            baseline: 12.0,
+            height: 16.0,
+            glyphs: text
+                .char_indices()
+                .map(|(i, c)| {
+                    let mut g = word_cell("x").lines[0].glyphs[0];
+                    g.pos.x = f32::from(u16::try_from(i).unwrap()) * 8.0;
+                    g.source = span(i, i + c.len_utf8());
+                    g
+                })
+                .collect(),
+            rules: Vec::new(),
+        }],
+    };
+    assert_eq!(table::min_width(&cell, text), 6.0 * 8.0);
+}
+
+/// A click past the end of a wrapped line that ends in a multi-character cluster lands after the
+/// whole cluster, not inside it. The glyph carries a real three-byte span, as the stub's and
+/// parley's do, so the character's own length alone would stop after the `e`.
+#[test]
+fn a_click_past_a_line_ending_in_a_cluster_lands_after_the_cluster() {
+    let source = "| a | b |\n| --- | --- |\n| c | e\u{301} f |\n";
+    let doc = Document::from(source);
+    let cells = table::cells(&doc, span(0, source.len()));
+    let first = cells[1][1].start().get() + source[cells[1][1].start().get()..].find('e').unwrap();
+    let mut wrapped = cell(16.0);
+    let mut second = wrapped.lines[0].clone();
+    second.baseline += 16.0;
+    for glyph in &mut second.glyphs {
+        glyph.pos.y += 16.0;
+        glyph.source = span(first + 4, first + 5);
+    }
+    wrapped.lines[0].glyphs[0].source = span(first, first + 3);
+    wrapped.lines.push(second);
+    let rows = vec![
+        vec![cell_from(cells[0][0], 8.0), cell_from(cells[0][1], 8.0)],
+        vec![cell_from(cells[1][0], 8.0), wrapped],
+    ];
+    let (layout, grid) = table::assemble_fitted(&rows, &cells, true, &[8.0, 16.0]);
+    let chunk = hit::Chunk {
+        layout: &layout,
+        text: source,
+        start: ByteOffset::ZERO,
+        base: ByteOffset::ZERO,
+        grid: Some(&grid),
+    };
+    let y = layout.lines[0].height + 8.0;
+    let (at, _) = hit::offset_at(&chunk, 3, y, grid.text_left(1) + 500.0);
+    assert_eq!(at.get(), first + 3);
+}
+
+// ---- a cell wrapped onto three visual lines, in a chunk that does not start at zero (MDEDIT-224) ----
+
+const LEAD: &str = "intro\n\n";
+const WRAPPED: &str = "ab cd ef";
+const LINE_STARTS: [usize; 3] = [0, 3, 6];
+const PITCH: f32 = 16.0;
+
+struct Wrapped {
+    source: String,
+    layout: Layout,
+    grid: table::Grid,
+    /// Where the table starts, which is also where the chunk and its layout are based.
+    start: usize,
+    /// Where `WRAPPED` starts in the document.
+    text: usize,
+    cell_end: usize,
+}
+
+impl Wrapped {
+    /// `real_spans` gives each glyph the byte it covers, as the stub does; without it every source is
+    /// an empty span at the character's start, as DirectWrite's are.
+    fn new(real_spans: bool) -> Self {
+        Self::beside(real_spans, None)
+    }
+
+    /// With `neighbour` set, the first column's cell wraps too, its second line that far off the
+    /// wrapped cell's — as when one cell holds a run in a different font.
+    fn beside(real_spans: bool, neighbour: Option<f32>) -> Self {
+        let source = format!("{LEAD}| a | b |\n| --- | --- |\n| c | {WRAPPED} |\n");
+        let start = LEAD.len();
+        let doc = Document::from(source.as_str());
+        let cells = table::cells(&doc, span(start, source.len()));
+        let text = source.find(WRAPPED).unwrap();
+        let glyph = |at: usize, line: usize, column: usize| PositionedGlyph {
+            key: GlyphKey {
+                font: FontId::new(0),
+                glyph: GlyphId::new(1),
+                size: FontSize::new(16.0),
+            },
+            pos: LayoutPos {
+                x: f32::from(u16::try_from(column).unwrap()) * 8.0,
+                y: 12.0 + PITCH * f32::from(u16::try_from(line).unwrap()),
+            },
+            advance: 8.0,
+            source: span(at, if real_spans { at + 1 } else { at }),
+        };
+        let mut wrapped = Layout::default();
+        for (line, from) in LINE_STARTS.iter().enumerate() {
+            let to = LINE_STARTS.get(line + 1).copied().unwrap_or(WRAPPED.len());
+            wrapped.lines.push(LayoutLine {
+                baseline: 12.0 + PITCH * f32::from(u16::try_from(line).unwrap()),
+                height: PITCH,
+                glyphs: (*from..to)
+                    .map(|i| glyph(text + i, line, i - from))
+                    .collect(),
+                rules: Vec::new(),
+            });
+        }
+        let mut first = cell_from(cells[1][0], 8.0);
+        if let Some(skew) = neighbour {
+            let mut second = first.lines[0].clone();
+            second.baseline += PITCH + skew;
+            for glyph in &mut second.glyphs {
+                glyph.pos.y += PITCH + skew;
+            }
+            first.lines.push(second);
+        }
+        let rows = vec![
+            vec![cell_from(cells[0][0], 8.0), cell_from(cells[0][1], 8.0)],
+            vec![first, wrapped],
+        ];
+        let (layout, grid) = table::assemble_fitted(&rows, &cells, true, &[8.0, 24.0]);
+        Self {
+            cell_end: cells[1][1].end().get(),
+            source,
+            layout,
+            grid,
+            start,
+            text,
+        }
+    }
+
+    fn chunk(&self) -> hit::Chunk<'_> {
+        hit::Chunk {
+            layout: &self.layout,
+            text: &self.source[self.start..],
+            start: ByteOffset::new(self.start),
+            base: ByteOffset::new(self.start),
+            grid: Some(&self.grid),
+        }
+    }
+
+    /// The baseline of each visual line of the wrapped cell, read from the layout.
+    fn baselines(&self) -> Vec<f32> {
+        let mut ys: Vec<f32> = self.layout.lines[1]
+            .glyphs
+            .iter()
+            .filter(|g| g.source.start().get() >= self.text)
+            .map(|g| g.pos.y)
+            .collect();
+        ys.dedup();
+        ys
+    }
+
+    fn click(&self, y: f32, x: f32) -> usize {
+        hit::offset_at(&self.chunk(), 3, y, x).0.get()
+    }
+}
+
+/// A click picks the line whose box it is in: line `k` owns everything from four fifths of a pitch
+/// above its baseline, and not a hair less.
+#[test]
+fn the_boundary_between_two_wrapped_lines_is_where_the_lower_box_begins() {
+    for real in [true, false] {
+        let w = Wrapped::new(real);
+        let ys = w.baselines();
+        assert_eq!(ys.len(), 3);
+        let x = w.grid.text_left(1) + 1.0;
+        assert_eq!(w.click(ys[0] - 10.0, x), w.text, "above the first line");
+        for k in 1..3 {
+            let top = ys[k] - 0.8 * (ys[k] - ys[k - 1]);
+            assert_eq!(
+                w.click(top + 0.01, x),
+                w.text + LINE_STARTS[k],
+                "just in {k}"
+            );
+            assert_eq!(
+                w.click(top - 0.01, x),
+                w.text + LINE_STARTS[k - 1],
+                "just above {k}"
+            );
+        }
+        assert_eq!(
+            w.click(ys[2] + 4.0, x),
+            w.text + LINE_STARTS[2],
+            "below the last"
+        );
+    }
+}
+
+/// Past the end of a line that is not the cell's last, the caret goes after its last word — before
+/// the space the wrap fell on — and past the end of the last line it goes to the end of the cell.
+#[test]
+fn a_click_past_a_wrapped_line_lands_after_its_last_word() {
+    for real in [true, false] {
+        let w = Wrapped::new(real);
+        let ys = w.baselines();
+        let x = w.grid.text_left(1) + 500.0;
+        assert_eq!(w.click(ys[0], x), w.text + 2, "after `ab`, real={real}");
+        assert_eq!(w.click(ys[1], x), w.text + 5, "after `cd`, real={real}");
+        assert_eq!(
+            w.click(ys[2], x),
+            w.cell_end,
+            "end of the cell, real={real}"
+        );
+    }
+}
+
+/// The caret is as tall as one line and its padding, and sits as far below the row's top as its
+/// line does.
+#[test]
+fn the_caret_band_is_the_line_the_offset_is_on() {
+    let w = Wrapped::new(true);
+    let ys = w.baselines();
+    let row_baseline = w.layout.lines[1].baseline;
+    let pitch = (ys[1] - ys[0]).min(ys[2] - ys[1]);
+    for (k, from) in LINE_STARTS.iter().enumerate() {
+        let band = hit::caret_band(&w.chunk(), 1, ByteOffset::new(w.text + from)).unwrap();
+        assert_eq!(band.0, ys[k] - row_baseline, "line {k}");
+        assert_eq!(band.1, pitch + table::PADDING_Y * 2.0, "line {k}");
+    }
+    assert!((pitch - PITCH).abs() < 0.01);
+    assert_eq!(
+        hit::caret_band(&w.chunk(), 0, ByteOffset::new(w.start + 2)),
+        None,
+        "a row that did not wrap has no band"
+    );
+}
+
+/// The caret's height is its own cell's line pitch, whatever the cell beside it does. Here the first
+/// column's second line sits 0.3 px from the wrapped cell's, and a pitch taken across the whole row
+/// would be that sliver.
+#[test]
+fn the_caret_band_ignores_the_lines_of_other_cells() {
+    let w = Wrapped::beside(true, Some(0.3));
+    let ys = w.baselines();
+    let pitch = (ys[1] - ys[0]).min(ys[2] - ys[1]);
+    let band = hit::caret_band(&w.chunk(), 1, ByteOffset::new(w.text + LINE_STARTS[1])).unwrap();
+    assert_eq!(band.1, pitch + table::PADDING_Y * 2.0);
+    assert!(band.1 > PITCH);
+}

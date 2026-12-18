@@ -10928,10 +10928,11 @@ impl<T: TextLayout> Editor<T> {
     /// are pipe rows; a grid there would be the mode failing to do the one thing it is for. It is
     /// also the answer to the widget's fifth question — the grid is a preview-mode thing only.
     ///
-    /// Cells are laid out at an unbounded width, so nothing inside one wraps and a table wider than
-    /// the window pans rather than reflows. That is a stated limit rather than an oversight: a
-    /// column whose width depends on the viewport would re-lay the whole table on every resize, and
-    /// the cache key does not carry a column width.
+    /// Cells are laid out at an unbounded width first. **With word wrap off that is the answer**: a
+    /// table wider than the window pans. **With it on** (MDEDIT-224) the table is fitted to the
+    /// wrapping width by [`table::fit_columns`] and only the cells wider than their column are laid
+    /// out again, at the column's width, so they wrap. The cache key already carries the wrapping
+    /// width, so a resize re-lays the table like any other chunk.
     fn lay_out_table(
         &mut self,
         chunk: blocks::Chunk,
@@ -10972,7 +10973,48 @@ impl<T: TextLayout> Editor<T> {
         }
 
         let body = chunk.span.slice(&frame.text);
-        Some(table::assemble(&rows, &cells, body.ends_with('\n')))
+        if !self.wrap {
+            return Some(table::assemble(&rows, &cells, body.ends_with('\n')));
+        }
+
+        let preferred = table::column_widths(&rows);
+        let available = preferred
+            .iter()
+            .fold(frame.width, |room, _| room - table::PADDING_X * 2.0);
+        if preferred.iter().sum::<f32>() <= available {
+            return Some(table::assemble(&rows, &cells, body.ends_with('\n')));
+        }
+        let minimum: Vec<f32> = (0..preferred.len())
+            .map(|column| {
+                rows.iter()
+                    .filter_map(|row| row.get(column))
+                    .map(|cell| table::min_width(cell, &frame.text))
+                    .fold(0.0_f32, f32::max)
+            })
+            .collect();
+        let widths = table::fit_columns(&preferred, &minimum, available);
+
+        for (row, span_row) in rows.iter_mut().zip(&cells) {
+            for (column, (laid, cell)) in row.iter_mut().zip(span_row).enumerate() {
+                let fitted = widths.get(column).copied().unwrap_or(f32::MAX);
+                if table::cell_width(laid) <= fitted {
+                    continue;
+                }
+                // A pixel of slack: the width of a word is a sum of advances, and a layout width
+                // that is one ulp short of it breaks the word in two.
+                let fitted = fitted + 1.0;
+                let runs =
+                    view::build_runs_in(self.document(), self.decoration(), *cell, &frame.text);
+                let styled = view::as_styled(&runs);
+                *laid = self.text.layout(&styled, fitted).ok()?;
+            }
+        }
+        Some(table::assemble_fitted(
+            &rows,
+            &cells,
+            body.ends_with('\n'),
+            &widths,
+        ))
     }
 
     /// A block quote, as runs of lines at one depth, each placed past its bars (MDEDIT-145).
@@ -11206,13 +11248,16 @@ impl<T: TextLayout> Editor<T> {
         let (row, x) = cached.place_of(&target, caret, selection.affinity())?;
         let line = cached.layout.lines.get(row)?;
         let top: f32 = cached.layout.lines[..row].iter().map(|l| l.height).sum();
+        // A grid row whose cell wrapped holds several visual lines; the caret takes the one it is on.
+        let (shift, height) =
+            hit::caret_band(&target, row, caret).unwrap_or((0.0, line.height.max(1.0)));
 
         Some((
             index,
             CaretRect {
                 x,
-                top,
-                height: line.height.max(1.0),
+                top: top + shift,
+                height,
             },
         ))
     }

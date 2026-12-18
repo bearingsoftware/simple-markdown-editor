@@ -117,3 +117,56 @@ fn the_ink_still_fits_inside_the_row() {
     assert!(above > 0.0, "the ink starts {above:.2}px above the row");
     assert!(below > 0.0, "the ink ends {below:.2}px below the row");
 }
+
+/// **A word that sets its column's minimum stays whole on the real font** (MDEDIT-224). The minimum
+/// is a sum of advances and the layout width is compared against it by DirectWrite, which breaks
+/// inside a word one ulp too wide. The window is narrower than each word, so the column is exactly
+/// that word wide; the body row must be two lines (the short words, then the word) and not three.
+///
+/// Tried over ten words of different letters and lengths, because whether a sum of advances rounds
+/// up depends on them. **This is a behaviour guard and does not pin the 1 px slack**: with the slack
+/// removed every one of these still passes, so no word here is one ulp short on this font.
+#[test]
+fn a_word_at_its_columns_minimum_width_is_not_broken() {
+    use mdedit_app::editor::Editor;
+    use mdedit_app::view::Theme;
+
+    let words = [
+        "supercalifragilisticexpialidocioussupercalifragilisticexpialidocious".to_owned(),
+        "m".repeat(50),
+        "W".repeat(41),
+        "iljt".repeat(23),
+        "Wmiq".repeat(17),
+        "abcdefghijklmnopqrstuvwxyz".repeat(3),
+        "0123456789".repeat(7),
+        "gjpqy".repeat(15),
+        "AVATAR".repeat(11),
+        "x.y".repeat(25),
+    ];
+    for word in words {
+        let source = format!("| Notes |\n| --- |\n| aa bb {word} |\n");
+        let mut editor = Editor::new(&source, engine());
+        editor.build_frame(200.0, 600.0, 1.0);
+        let quads = editor.build_frame(200.0, 600.0, 1.0);
+        let line = Theme::default().line;
+        let rects: Vec<[f32; 4]> = quads
+            .iter()
+            .filter(|quad| quad.colour == [line.r, line.g, line.b, line.a])
+            .map(|quad| quad.rect)
+            .collect();
+        let width = rects.iter().map(|rect| rect[2]).fold(0.0_f32, f32::max);
+        let mut ys: Vec<f32> = rects
+            .iter()
+            .filter(|rect| rect[2] == width && rect[3] < 2.0)
+            .map(|rect| rect[1])
+            .collect();
+        ys.sort_by(f32::total_cmp);
+        let heights: Vec<f32> = ys.windows(2).map(|pair| pair[1] - pair[0]).collect();
+        assert_eq!(heights.len(), 2, "{word}: {ys:?}");
+        let line_height = heights[0] - table::PADDING_Y * 2.0;
+        assert!(
+            (heights[1] - (line_height * 2.0 + table::PADDING_Y * 2.0)).abs() < 0.5,
+            "{word}: the body row should be two lines, the word whole on the second: {heights:?}"
+        );
+    }
+}

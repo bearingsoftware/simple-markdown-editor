@@ -390,6 +390,7 @@ MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::estimate
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::find_origin
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::find_origin
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::find_origin
+MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::lay_out_table
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::row_selection
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::row_selection
 MISSED crates/app/src/editor.rs: replace + with * in Editor<T>::title
@@ -849,6 +850,7 @@ MISSED crates/app/src/hit.rs: replace + with * in offset_in_row
 MISSED crates/app/src/hit.rs: replace - with / in Chunk<'_>::row_bytes
 MISSED crates/app/src/hit.rs: replace / with * in offset_in_row
 MISSED crates/app/src/hit.rs: replace < with <= in Chunk<'_>::row_bytes
+MISSED crates/app/src/hit.rs: replace < with <= in caret_band
 MISSED crates/app/src/hit.rs: replace < with <= in offset_in_row
 MISSED crates/app/src/hit.rs: replace < with <= in offset_in_row
 MISSED crates/app/src/hit.rs: replace < with <= in place_of
@@ -974,9 +976,6 @@ MISSED crates/app/src/status.rs: replace errors -> Option<String> with Some(Stri
 MISSED crates/app/src/table.rs: replace && with || in cells
 MISSED crates/app/src/table.rs: replace * with + in optical_lift
 MISSED crates/app/src/table.rs: replace * with / in optical_lift
-MISSED crates/app/src/table.rs: replace + with * in assemble
-MISSED crates/app/src/table.rs: replace + with - in assemble
-MISSED crates/app/src/table.rs: replace + with - in assemble
 MISSED crates/app/src/table.rs: replace / with % in optical_lift
 MISSED crates/app/src/table.rs: replace / with * in optical_lift
 MISSED crates/app/src/table.rs: replace < with <= in Grid::column_at

@@ -209,7 +209,7 @@ pub fn row_at(chunk: &Chunk<'_>, drawn: usize, y: f32) -> usize {
 #[must_use]
 pub fn offset_at(chunk: &Chunk<'_>, drawn: usize, y: f32, x: f32) -> (ByteOffset, Affinity) {
     let row = row_at(chunk, drawn, y);
-    let offset = offset_in_row(chunk, row, x);
+    let offset = offset_in_row_at(chunk, row, x, Some(y));
     (offset, affinity_in_row(chunk, row, offset))
 }
 
@@ -262,6 +262,17 @@ fn affinity_in_row(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Affinit
 /// makes clicking between two letters possible at all.
 #[must_use]
 pub fn offset_in_row(chunk: &Chunk<'_>, row: usize, x: f32) -> ByteOffset {
+    offset_in_row_at(chunk, row, x, None)
+}
+
+/// [`offset_in_row`], knowing how far down the chunk the point was (MDEDIT-224).
+///
+/// **A grid row is one [`LayoutLine`] that can hold several visual lines**, once a cell wraps: its
+/// glyphs sit at more than one baseline. `y` — measured from the top of the chunk, like the glyphs'
+/// own — picks the visual line within the cell whose baseline is nearest, and `x` the glyph on it.
+/// A row that did not wrap has one baseline per cell, so this answers as it always did. `None` takes
+/// the cell's first line.
+fn offset_in_row_at(chunk: &Chunk<'_>, row: usize, x: f32, y: Option<f32>) -> ByteOffset {
     let Some(line) = chunk.layout.lines.get(row) else {
         return chunk.start;
     };
@@ -280,10 +291,74 @@ pub fn offset_in_row(chunk: &Chunk<'_>, row: usize, x: f32) -> ByteOffset {
             glyph.source.start().get() >= cell.start().get()
                 && glyph.source.start().get() < cell.end().get()
         };
-        for glyph in line.glyphs.iter().filter(inside) {
+        let mut baselines: Vec<f32> = line
+            .glyphs
+            .iter()
+            .filter(inside)
+            .map(|glyph| glyph.pos.y)
+            .collect();
+        baselines.sort_by(f32::total_cmp);
+        // Glyphs on one visual line share one `y` exactly, so equal means the same line.
+        baselines.dedup();
+        // **By line box, not nearest baseline.** A box reaches about four fifths of a pitch above
+        // its baseline, so the top of line N+1 is nearer baseline N and must still be line N+1. The
+        // pitch is read from the cell's own baselines, so a row with an empty cell or mixed sizes
+        // has no ascent to get wrong.
+        let owns = |index: usize| {
+            index == 0
+                || y.is_some_and(|y| {
+                    y >= baselines[index] - 0.8 * (baselines[index] - baselines[index - 1])
+                })
+        };
+        let baseline = (0..baselines.len())
+            .rev()
+            .find(|&index| owns(index))
+            .map(|index| baselines[index]);
+        let on_line = |glyph: &&mdedit_text::PositionedGlyph| {
+            baseline.is_some_and(|baseline| glyph.pos.y.total_cmp(&baseline).is_eq())
+        };
+        let mut last_here = None;
+        for glyph in line.glyphs.iter().filter(inside).filter(on_line) {
             if x < glyph.pos.x + glyph.advance / 2.0 {
                 return chunk.rebase(glyph.source.start());
             }
+            last_here = Some(glyph);
+        }
+        // Past the end of a visual line that is not the cell's last: the caret goes after its last
+        // word, not past the space the wrap fell on, which would be the next line's first byte and
+        // draw the caret there.
+        if let Some(glyph) = last_here
+            && line
+                .glyphs
+                .iter()
+                .filter(inside)
+                .any(|later| later.pos.y > glyph.pos.y)
+        {
+            let word_end =
+                line.glyphs
+                    .iter()
+                    .filter(inside)
+                    .filter(on_line)
+                    .rev()
+                    .find(|glyph| {
+                        let from = chunk.rebase(glyph.source.start()).get() - chunk.start.get();
+                        !chunk.text.get(from..).is_some_and(|rest| {
+                            rest.chars().next().is_some_and(char::is_whitespace)
+                        })
+                    })
+                    .unwrap_or(glyph);
+            // DirectWrite's sources are empty spans at the start, so the character's own length is the
+            // floor; an engine with real spans may cover a whole cluster, which is then the end.
+            let start = chunk.rebase(word_end.source.start());
+            let from = start.get() - chunk.start.get();
+            let width = chunk
+                .text
+                .get(from..)
+                .and_then(|rest| rest.chars().next())
+                .map_or(0, char::len_utf8);
+            return chunk
+                .rebase(word_end.source.end())
+                .max(ByteOffset::new(start.get() + width));
         }
         // Past this cell's last glyph, or a cell with none at all — a freshly inserted one. The
         // caret goes to the end of the cell's own text, which is where typing appends.
@@ -398,6 +473,45 @@ pub fn place_of(
         }
         Some((row, x))
     }
+}
+
+/// Which slice of a grid row the caret occupies, once a cell has wrapped (MDEDIT-224): how far below
+/// the row's top it starts, and how tall it is.
+///
+/// `None` when the row has a single baseline — which is every row that did not wrap — and the caret
+/// then spans the row, as it always did. **The glyph asked is the one [`place_of`] takes its `x`
+/// from**, so the caret's column and its line cannot disagree. A visual line is one baseline pitch
+/// plus the row's padding on each side, which for the first line is the row's own top.
+#[must_use]
+pub fn caret_band(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Option<(f32, f32)> {
+    let grid = chunk.grid?;
+    let line = chunk.layout.lines.get(row)?;
+    // **The caret's own cell, not the row.** Another cell's lines can sit a fraction of a pixel off
+    // this one's when its font differs, and a pitch measured across both would be a sliver.
+    let (cell_row, column) = grid.cell_of(ByteOffset::new(
+        chunk.base.get() + offset.get().saturating_sub(chunk.start.get()),
+    ))?;
+    let cell = *grid.cells.get(cell_row)?.get(column)?;
+    let mut own = line.glyphs.iter().filter(|glyph| {
+        glyph.source.start().get() >= cell.start().get()
+            && glyph.source.start().get() < cell.end().get()
+    });
+    let mut baselines: Vec<f32> = own.clone().map(|glyph| glyph.pos.y).collect();
+    baselines.sort_by(f32::total_cmp);
+    // Glyphs on one visual line share one `y` exactly, so equal means the same line.
+    baselines.dedup();
+    let pitch = baselines
+        .windows(2)
+        .map(|pair| pair[1] - pair[0])
+        .min_by(f32::total_cmp)?;
+    let glyph = own
+        .clone()
+        .find(|glyph| chunk.rebase(glyph.source.start()) >= offset)
+        .or_else(|| own.next_back())?;
+    Some((
+        glyph.pos.y - line.baseline,
+        pitch + crate::table::PADDING_Y * 2.0,
+    ))
 }
 
 /// Where the top of visual line `row` is, measured from the top of the chunk.

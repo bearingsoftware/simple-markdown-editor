@@ -140,9 +140,14 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
 
   Three things this cost, each a deliberate limit rather than an oversight:
 
-  - **A cell does not wrap.** Cells are laid out at an unbounded width, so a table wider than the
-    window pans rather than reflows. A column width that depended on the viewport would re-lay the
-    whole table on every resize, and the cache key does not carry one.
+  - **A cell wraps only with word wrap on** (MDEDIT-224). With wrap off, cells are laid out
+    unbounded and a table wider than the window pans. With it on, the table is fitted to the wrapping
+    width as a browser's automatic layout does (`table::fit_columns`): each column shrinks towards
+    its longest word, the room left is shared in proportion to what each can give up, and only the
+    cells wider than their column are laid out again, at its width. The cache key carries the
+    wrapping width, so a resize re-lays a table like any other chunk. A table whose longest words
+    do not fit still overflows. The longest word is measured from the unbounded glyphs, because
+    DirectWrite breaks inside a word that does not fit.
   - **A table inside a block quote stays as pipe rows.** `blocks::split` only makes a chunk from a
     depth-zero block, so a quoted table is part of the quote's chunk and never reaches the grid.
   - **`Ctrl+/` never gets a grid**, which is the point of the mode rather than a gap: plain markup
