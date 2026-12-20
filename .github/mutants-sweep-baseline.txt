@@ -884,6 +884,7 @@ MISSED crates/app/src/main.rs: delete ! in start_from
 MISSED crates/app/src/main.rs: delete ! in wind_down
 MISSED crates/app/src/main.rs: delete match arm "--register" in handle_registration
 MISSED crates/app/src/main.rs: delete match arm "--unregister" in handle_registration
+MISSED crates/app/src/main.rs: replace && with || in main
 MISSED crates/app/src/main.rs: replace * with + in main
 MISSED crates/app/src/main.rs: replace * with / in main
 MISSED crates/app/src/main.rs: replace <= with > in main
@@ -894,11 +895,13 @@ MISSED crates/app/src/main.rs: replace == with != in <impl mdedit_app::prompt::C
 MISSED crates/app/src/main.rs: replace == with != in <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask
 MISSED crates/app/src/main.rs: replace == with != in <impl mdedit_app::prompt::UnsavedPrompt for NativePrompt>::ask
 MISSED crates/app/src/main.rs: replace == with != in hand_off_files
+MISSED crates/app/src/main.rs: replace == with != in main
 MISSED crates/app/src/main.rs: replace give_it_dialogs with ()
 MISSED crates/app/src/main.rs: replace hand_off_files -> bool with false
 MISSED crates/app/src/main.rs: replace hand_off_files -> bool with true
 MISSED crates/app/src/main.rs: replace handle_registration -> bool with false
 MISSED crates/app/src/main.rs: replace handle_registration -> bool with true
+MISSED crates/app/src/main.rs: replace logged_hand_off -> Result<mdedit_shell_win::HandedOff, mdedit_shell_win::Error> with Ok(Default::default())
 MISSED crates/app/src/main.rs: replace main with ()
 MISSED crates/app/src/main.rs: replace match guard !workspace.tabs().is_empty() with false in start_from
 MISSED crates/app/src/main.rs: replace match guard !workspace.tabs().is_empty() with true in start_from
@@ -913,6 +916,10 @@ MISSED crates/app/src/main.rs: replace match guard choice == save with true in <
 MISSED crates/app/src/main.rs: replace publish_shell -> Option<mdedit_shell_win::Server> with None
 MISSED crates/app/src/main.rs: replace publish_shell -> Option<mdedit_shell_win::Server> with Some(Default::default())
 MISSED crates/app/src/main.rs: replace report_panic with ()
+MISSED crates/app/src/main.rs: replace report_unopened with ()
+MISSED crates/app/src/main.rs: replace resolve_launch -> Option<String> with None
+MISSED crates/app/src/main.rs: replace resolve_launch -> Option<String> with Some("xyzzy".into())
+MISSED crates/app/src/main.rs: replace resolve_launch -> Option<String> with Some(String::new())
 MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::from(Default::default()), vec![Default::default()])
 MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::from(Default::default()), vec![])
 MISSED crates/app/src/main.rs: replace start_from -> (Editor<mdedit_text_dwrite::DirectWriteText>, Vec<std::path::PathBuf>,) with (Editor::from_iter([Default::default()]), vec![Default::default()])
