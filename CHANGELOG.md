@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.3](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.2...v0.5.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **MDEDIT-224:** compare a wrapped line's baselines exactly instead of within a tolerance ([57b26c9](https://github.com/bearingsoftware/simple-markdown-editor/commit/57b26c91737a1e3d787b8a6dd1af305a2107134d))
+* **MDEDIT-224:** end a wrapped line after its whole cluster; pick lines by the cell's own pitch ([e3718fb](https://github.com/bearingsoftware/simple-markdown-editor/commit/e3718fb321e3d044446ec6cbc92eac13d034cff1))
+* **MDEDIT-224:** measure the caret band from the caret's own cell ([c057c01](https://github.com/bearingsoftware/simple-markdown-editor/commit/c057c01f6100c3a9c6c0523ddcbe2a1c758b8727))
+* **MDEDIT-224:** pick a wrapped cell's line by its box, slack the re-laid width, read DirectWrite's empty sources ([b4b9bbc](https://github.com/bearingsoftware/simple-markdown-editor/commit/b4b9bbc812b6ae5a56ba29af6069ae247b232b35))
+* **MDEDIT-224:** with word wrap on, a table fits the window by wrapping inside its cells ([1af569a](https://github.com/bearingsoftware/simple-markdown-editor/commit/1af569a53f4ddcf20c3d966bb779b2fdee9a2fe0))
+* **MDEDIT-225,MDEDIT-226:** Up, Down and selection see a wrapped table cell's visual lines ([a83c291](https://github.com/bearingsoftware/simple-markdown-editor/commit/a83c2916f956ea3f5be3a5cd6f2cb8220c4a0b2b))
+* **MDEDIT-226:** no allocation for a row that did not wrap, and no tint for pipes alone; tests for the review's cases ([0e0d5a6](https://github.com/bearingsoftware/simple-markdown-editor/commit/0e0d5a6479d2d03d6a7d3b16e59416b8efe93f75))
+
 ## [0.5.2](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.1...v0.5.2) (2026-12-09)
 
 
