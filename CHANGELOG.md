@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.4](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.3...v0.5.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **MDEDIT-227:** probe for a running editor when every path was refused; skip -Embedding; cap line length ([daedfe9](https://github.com/bearingsoftware/simple-markdown-editor/commit/daedfe9bb26e234c32dbd4fe635fff4100e50239))
+* **MDEDIT-227:** satisfy clippy in outcome_of ([c372571](https://github.com/bearingsoftware/simple-markdown-editor/commit/c372571d38e9ff9635b5708d0090ca8d9a20f92c))
+* **MDEDIT-227:** tell the user when a command-line path does not exist ([31fafc3](https://github.com/bearingsoftware/simple-markdown-editor/commit/31fafc392cdef32f9bf4e1d41b462db54c579bc0))
+
+
+### Refactors
+
+* **MDEDIT-227:** move launch resolution out of main ([b4dec89](https://github.com/bearingsoftware/simple-markdown-editor/commit/b4dec89bba445cae1019cf32820dfafb8afc434e))
+
 ## [0.5.3](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.2...v0.5.3) (2026-12-20)
 
 
