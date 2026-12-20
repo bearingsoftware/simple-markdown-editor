@@ -260,7 +260,7 @@ pub fn decide(
     if sendable.is_empty() {
         return Outcome::StartHere;
     }
-    outcome_of(hand_off(&sendable))
+    outcome_of(&hand_off(&sendable))
 }
 
 /// For a launch whose every path was refused: asks the running editor, if any, to take an empty list.
@@ -271,11 +271,11 @@ pub fn decide(
 pub fn decide_without_files(
     hand_off: impl FnOnce(&[PathBuf]) -> Result<HandedOff, Error>,
 ) -> Outcome {
-    outcome_of(hand_off(&[]))
+    outcome_of(&hand_off(&[]))
 }
 
-fn outcome_of(answer: Result<HandedOff, Error>) -> Outcome {
-    match answer {
+fn outcome_of(answer: &Result<HandedOff, Error>) -> Outcome {
+    match *answer {
         Ok(HandedOff::Delivered | HandedOff::Uncertain(_)) => Outcome::HandedOver,
         Ok(HandedOff::NobodyListening) | Err(_) => Outcome::StartHere,
     }
