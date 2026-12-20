@@ -8672,9 +8672,6 @@ impl<T: TextLayout> Editor<T> {
     /// text between.
     fn wrapped_bands(row: Row<'_>, selected: ByteSpan) -> Option<Vec<hit::LineBand>> {
         let (row_start, row_end) = row.bytes();
-        if selected.end().get() <= row_start || selected.start().get() > row_end {
-            return None;
-        }
         let target = row.cached.as_hit(row.chunk, row.text);
         hit::selection_bands(
             &target,

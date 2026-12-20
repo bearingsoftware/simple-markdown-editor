@@ -467,6 +467,11 @@ pub fn place_of(
     }
 }
 
+/// Whether a glyph is laid out from `cell`'s own text.
+fn in_cell(glyph: &mdedit_text::PositionedGlyph, cell: mdedit_offsets::ByteSpan) -> bool {
+    (cell.start().get()..cell.end().get()).contains(&glyph.source.start().get())
+}
+
 /// A grid cell's visual lines, as the baseline of each from top to bottom (MDEDIT-224).
 ///
 /// Glyphs on one visual line share one `y` exactly, so equal means the same line. **One helper for
@@ -476,10 +481,7 @@ fn cell_baselines(line: &mdedit_text::LayoutLine, cell: mdedit_offsets::ByteSpan
     let mut baselines: Vec<f32> = line
         .glyphs
         .iter()
-        .filter(|glyph| {
-            glyph.source.start().get() >= cell.start().get()
-                && glyph.source.start().get() < cell.end().get()
-        })
+        .filter(|glyph| in_cell(glyph, cell))
         .map(|glyph| glyph.pos.y)
         .collect();
     baselines.sort_by(f32::total_cmp);
@@ -521,10 +523,7 @@ fn caret_line_of(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Option<Ca
     let cell = *grid.cells.get(cell_row)?.get(column)?;
     let baselines = cell_baselines(line, cell);
     let pitch = baseline_pitch(&baselines)?;
-    let mut own = line.glyphs.iter().filter(|glyph| {
-        glyph.source.start().get() >= cell.start().get()
-            && glyph.source.start().get() < cell.end().get()
-    });
+    let mut own = line.glyphs.iter().filter(|glyph| in_cell(glyph, cell));
     let glyph = own
         .clone()
         .find(|glyph| chunk.rebase(glyph.source.start()) >= offset)
@@ -628,11 +627,11 @@ pub fn selection_bands(
         }
         lines = lines.max(baselines.len());
         spans.resize(lines, None);
-        for glyph in line.glyphs.iter().filter(|glyph| {
-            glyph.source.start().get() >= cell.start().get()
-                && glyph.source.start().get() < cell.end().get()
-                && selected(chunk.rebase(glyph.source.start()))
-        }) {
+        for glyph in line
+            .glyphs
+            .iter()
+            .filter(|glyph| in_cell(glyph, *cell) && selected(chunk.rebase(glyph.source.start())))
+        {
             let Some(index) = baselines
                 .iter()
                 .position(|baseline| baseline.total_cmp(&glyph.pos.y).is_eq())

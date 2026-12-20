@@ -804,3 +804,61 @@ fn selecting_only_the_pipes_of_a_wrapped_row_tints_no_line() {
     ));
     assert!(tints(&mut editor).is_empty());
 }
+
+/// **A selection that stops exactly at a row's end does not cover the line break**, so its last band
+/// is no wider than the text; one byte more and it is six pixels wider.
+#[test]
+fn a_selection_ending_at_the_row_end_gets_no_line_break_width() {
+    let mut editor = editor_for(BELOW, true);
+    let notes = BELOW.find("alpha").unwrap();
+    let cell_end = BELOW.find(" |\n| b").unwrap();
+    let row_end = cell_end + 1;
+    put_caret(&mut editor, cell_end);
+    let end_x = caret_rect(&mut editor)[0];
+
+    let last_right = |editor: &mut Editor<Grid>, to: usize| {
+        editor.document_mut().set_selection(Selection::new(
+            ByteOffset::new(notes + 6),
+            ByteOffset::new(to),
+        ));
+        let mut bands = tints(editor);
+        bands.sort_by(|a, b| a[1].total_cmp(&b[1]));
+        let last = bands.last().copied().unwrap();
+        last[0] + last[2]
+    };
+    assert!((last_right(&mut editor, row_end) - end_x).abs() < 0.01);
+    assert!((last_right(&mut editor, row_end + 1) - (end_x + 6.0)).abs() < 0.01);
+}
+
+/// At twice the scale every band is twice the size, in every component.
+#[test]
+fn bands_are_scaled_with_the_display() {
+    let mut editor = editor_for(BELOW, true);
+    let notes = BELOW.find("alpha").unwrap();
+    editor.document_mut().set_selection(Selection::new(
+        ByteOffset::new(notes + 6),
+        ByteOffset::new(BELOW.rfind("omega").unwrap()),
+    ));
+    let colour = Theme::default().selection;
+    let rects = |editor: &mut Editor<Grid>, scale: f32| -> Vec<[f32; 4]> {
+        editor.build_frame(NARROW * scale, HEIGHT * scale, scale);
+        editor
+            .build_frame(NARROW * scale, HEIGHT * scale, scale)
+            .iter()
+            .filter(|quad| quad.colour == [colour.r, colour.g, colour.b, colour.a])
+            .map(|quad| quad.rect)
+            .collect()
+    };
+    let one = rects(&mut editor, 1.0);
+    let two = rects(&mut editor, 2.0);
+    assert!(one.len() > 2);
+    assert_eq!(one.len(), two.len());
+    for (a, b) in one.iter().zip(&two) {
+        for part in 0..4 {
+            assert!(
+                (a[part] * 2.0 - b[part]).abs() < 0.05,
+                "component {part}: {a:?} against {b:?}"
+            );
+        }
+    }
+}
