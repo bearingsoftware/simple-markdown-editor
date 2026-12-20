@@ -382,26 +382,29 @@ fn publish_shell(
 /// took them. Anything but a delivery means this process should start.
 ///
 /// Before the text backend and the window, so the cost on a cold launch is one table lookup.
-#[cfg(windows)]
 ///
 /// `launch.paths` must already be resolved.
+#[cfg(windows)]
 fn hand_off_files(launch: &mdedit_shell_win::Launch) -> bool {
-    let outcome = mdedit_shell_win::decide(
-        launch,
-        |path| Some(path.to_path_buf()),
-        |paths| {
-            let answer = mdedit_shell_win::hand_off(paths);
-            match &answer {
-                Ok(mdedit_shell_win::HandedOff::Uncertain(why)) => {
-                    mdedit_app::log_error!("hand-off not confirmed, not opening twice: {why}");
-                }
-                Err(err) => mdedit_app::log_error!("hand-off failed, opening here: {err}"),
-                Ok(_) => {}
-            }
-            answer
-        },
-    );
+    let outcome =
+        mdedit_shell_win::decide(launch, |path| Some(path.to_path_buf()), logged_hand_off);
     outcome == mdedit_shell_win::Outcome::HandedOver
+}
+
+/// [`mdedit_shell_win::hand_off`], with its failures written to the log.
+#[cfg(windows)]
+fn logged_hand_off(
+    paths: &[std::path::PathBuf],
+) -> Result<mdedit_shell_win::HandedOff, mdedit_shell_win::Error> {
+    let answer = mdedit_shell_win::hand_off(paths);
+    match &answer {
+        Ok(mdedit_shell_win::HandedOff::Uncertain(why)) => {
+            mdedit_app::log_error!("hand-off not confirmed, not opening twice: {why}");
+        }
+        Err(err) => mdedit_app::log_error!("hand-off failed, opening here: {err}"),
+        Ok(_) => {}
+    }
+    answer
 }
 
 fn main() {
@@ -444,10 +447,15 @@ fn main() {
         // not exist is told to the user rather than closing the editor.
         let (resolved, rejected) = mdedit_session::path::partition(&launch.paths);
         launch.paths = resolved;
-        for reason in &rejected {
-            mdedit_app::log_error!("could not open: {reason}");
-        }
-        let rejected_message = mdedit_session::path::rejection_message(&rejected);
+        // `-Embedding` is COM starting us, not a person typing: nothing to tell anybody.
+        let rejected_message = if launch.embedding {
+            None
+        } else {
+            for reason in &rejected {
+                mdedit_app::log_error!("could not open: {reason}");
+            }
+            mdedit_session::path::rejection_message(&rejected)
+        };
 
         // MDEDIT-204: files named on the command line go to the editor already running, if any, and
         // this process exits. Before the text backend and the window.
@@ -458,7 +466,16 @@ fn main() {
             return;
         }
         if let Some(message) = &rejected_message {
+            // Modal, and before `publish_shell`: a launch during it starts its own process. Accepted.
             report_unopened(message);
+            // Every path refused: an editor already running is still the one to use, as it was
+            // when this exited. Asked with nothing, which the receiver ignores.
+            if launch.paths.is_empty()
+                && mdedit_shell_win::decide_without_files(logged_hand_off)
+                    == mdedit_shell_win::Outcome::HandedOver
+            {
+                return;
+            }
         }
 
         let text = match mdedit_text_dwrite::DirectWriteText::new() {

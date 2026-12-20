@@ -178,6 +178,16 @@ pub fn partition(paths: &[PathBuf]) -> (Vec<PathBuf>, Vec<PathRejected>) {
 /// The most paths one message lists; the rest are counted.
 const LISTED: usize = 10;
 
+/// The longest one listed line, in characters, so one absurd path cannot widen the dialog off screen.
+const LINE: usize = 260;
+
+fn shortened(line: &str) -> String {
+    match line.char_indices().nth(LINE) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line.to_owned(),
+    }
+}
+
 /// The text of the dialog that says which command-line paths were not opened, or `None` if all were.
 ///
 /// A path starting with a single `/` is what a WSL path looks like typed on Windows, so the message
@@ -191,7 +201,7 @@ pub fn rejection_message(rejected: &[PathRejected]) -> Option<String> {
     let mut text = String::from("These could not be opened:\n");
     for reason in rejected.iter().take(LISTED) {
         text.push('\n');
-        text.push_str(&reason.to_string());
+        text.push_str(&shortened(&reason.to_string()));
     }
     if rejected.len() > LISTED {
         text.push_str("\nand ");

@@ -114,3 +114,22 @@ fn one_wsl_path_among_others_still_gets_the_hint() {
     let text = rejection_message(&[missing(r"C:\x.md"), missing("/home/x/a.md")]).unwrap();
     assert!(text.contains(HINT), "{text}");
 }
+
+#[test]
+fn the_message_opens_with_its_header() {
+    let text = rejection_message(&[missing("a.md")]).unwrap();
+    assert!(text.starts_with("These could not be opened:\n"), "{text}");
+}
+
+#[test]
+fn an_enormous_path_is_cut_with_an_ellipsis_and_a_normal_one_is_not() {
+    let long = format!(r"C:\{}", "x".repeat(1000));
+    let text = rejection_message(&[missing(&long), missing(r"C:\short.md")]).unwrap();
+    let line = text.lines().find(|l| l.starts_with(r"C:\xxx")).unwrap();
+    assert_eq!(line.chars().count(), 261, "{line}");
+    assert!(line.ends_with('…'), "{line}");
+    assert!(
+        text.contains(r"C:\short.md is not an existing file"),
+        "{text}"
+    );
+}
