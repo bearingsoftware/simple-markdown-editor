@@ -16,9 +16,11 @@
 )]
 
 use mdedit_app::editor::Editor;
+use mdedit_app::field::Press;
+use mdedit_app::find::Key;
 use mdedit_app::view::Theme;
 use mdedit_document::Selection;
-use mdedit_offsets::ByteOffset;
+use mdedit_offsets::{Affinity, ByteOffset};
 
 use crate::stub;
 use stub::{ADVANCE, Grid, LINE_HEIGHT, MARGIN};
@@ -634,4 +636,171 @@ fn a_selection_running_past_a_wrapped_row_runs_its_last_band_to_the_row_edge() {
         "the last band reaches the row's bottom: {last:?} against {}",
         ys[2]
     );
+}
+
+/// **A caret that belongs to the end of a line is on that line.** Up and Down count lines from where
+/// the caret is drawn, so an upstream caret on the first byte of a continuation must not be moved as
+/// if it were a line higher or lower than it looks.
+#[test]
+fn down_and_up_count_from_where_an_upstream_caret_is_drawn() {
+    let mut editor = editor_for(BELOW, true);
+    let notes = BELOW.find("alpha").unwrap();
+    put_caret(&mut editor, notes);
+    let (second_line, _) = press(&mut editor, true);
+    for affinity in [Affinity::Upstream, Affinity::Downstream] {
+        editor
+            .document_mut()
+            .set_selection(Selection::caret(ByteOffset::new(second_line)).with_affinity(affinity));
+        let drawn = caret_rect(&mut editor);
+        let (_, below) = press(&mut editor, true);
+        assert!(
+            (below[1] - drawn[1] - LINE_HEIGHT).abs() < 0.01,
+            "{affinity:?}: Down is the next line: {drawn:?} then {below:?}"
+        );
+        editor
+            .document_mut()
+            .set_selection(Selection::caret(ByteOffset::new(second_line)).with_affinity(affinity));
+        editor.build_frame(NARROW, HEIGHT, 1.0);
+        let (_, above) = press(&mut editor, false);
+        assert!(
+            (drawn[1] - above[1] - LINE_HEIGHT).abs() < 0.01,
+            "{affinity:?}: Up is the line before: {above:?} then {drawn:?}"
+        );
+    }
+}
+
+/// A table with an empty cell under a wrapped one: the empty cell has no glyphs and so no lines of
+/// its own, and Up and Down leave it for the rows beside it.
+const EMPTY: &str = "| Key | Notes |\n| --- | --- |\n| a | alpha beta gamma delta epsilon zeta theta iota kappa lambda omicron sigma tau |\n|  | omega |\n| c | z |\n";
+
+#[test]
+fn up_and_down_leave_an_empty_cell_for_the_rows_beside_it() {
+    let mut editor = editor_for(EMPTY, true);
+    let empty = EMPTY.find("|  |").unwrap() + 2;
+    put_caret(&mut editor, empty);
+    let (down, _) = press(&mut editor, true);
+    assert!(
+        down >= EMPTY.rfind("| c").unwrap(),
+        "Down is the row below: {down}"
+    );
+    put_caret(&mut editor, empty);
+    editor.click(0.0, 0.0);
+    put_caret(&mut editor, empty);
+    let (up, _) = press(&mut editor, false);
+    let above = EMPTY.find("| a").unwrap();
+    assert!(
+        (above..empty - 2).contains(&up),
+        "Up is the row above, in its first column: {up}"
+    );
+}
+
+/// The find highlights take the same per-line shape as a selection does.
+#[test]
+fn a_search_match_across_a_wrapped_cells_lines_is_lit_one_band_per_line() {
+    let mut editor = editor_for(BELOW, true);
+    editor.apply_chord("f", false);
+    editor.apply_find_key(
+        &Key::Edit(Press::Text(
+            "alpha beta gamma delta epsilon zeta theta iota".to_owned(),
+        )),
+        false,
+    );
+    let quads = editor.build_frame(NARROW, HEIGHT, 1.0);
+    let colour = Theme::default().find_match;
+    let mut bands: Vec<[f32; 4]> = quads
+        .iter()
+        .filter(|quad| quad.colour == [colour.r, colour.g, colour.b, colour.a])
+        .map(|quad| quad.rect)
+        .collect();
+    bands.sort_by(|a, b| a[1].total_cmp(&b[1]));
+    assert!(bands.len() >= 2, "one band per line: {bands:?}");
+    assert!(
+        bands
+            .windows(2)
+            .all(|pair| pair[1][1] > pair[0][1] + LINE_HEIGHT - 1.0),
+        "each on its own line: {bands:?}"
+    );
+}
+
+/// Selecting from the second line of one cell into the first line of the next in the same row: the
+/// right-hand cell's first line shares a band's row with nothing of the left cell's.
+#[test]
+fn a_selection_from_a_lower_line_of_one_cell_into_the_top_of_the_next_is_banded_by_line() {
+    let mut editor = editor_for(UNEVEN, true);
+    let left = UNEVEN.find("one").unwrap();
+    put_caret(&mut editor, left);
+    let (second, _) = press(&mut editor, true);
+    let right = UNEVEN.find("alpha").unwrap();
+    put_caret(&mut editor, right);
+    let right_x = caret_rect(&mut editor)[0];
+    editor.document_mut().set_selection(Selection::new(
+        ByteOffset::new(second),
+        ByteOffset::new(right + 5),
+    ));
+
+    let mut bands = tints(&mut editor);
+    bands.sort_by(|a, b| a[1].total_cmp(&b[1]).then(a[0].total_cmp(&b[0])));
+    let top = bands[0];
+    assert!(
+        top[0] >= right_x - 0.01,
+        "the first line holds only the right cell's text: {top:?} against {right_x}"
+    );
+    assert!(bands.len() >= 3, "the rest of the left cell: {bands:?}");
+    for lower in &bands[1..] {
+        assert!(
+            lower[0] + lower[2] <= right_x,
+            "a lower line is the left cell's alone: {lower:?}"
+        );
+    }
+    assert!(
+        bands.windows(2).all(|pair| pair[1][1] > pair[0][1]),
+        "one band per line, none repeated: {bands:?}"
+    );
+}
+
+/// A selection over two table rows tints each row's lines, and the tints tile without overlap.
+#[test]
+fn a_selection_spanning_two_table_rows_tiles_them() {
+    let mut editor = editor_for(BELOW, true);
+    let (_, ys) = extent(&mut editor);
+    editor.document_mut().set_selection(Selection::new(
+        ByteOffset::new(0),
+        ByteOffset::new(BELOW.rfind("omega").unwrap() + 3),
+    ));
+    let mut bands = tints(&mut editor);
+    bands.sort_by(|a, b| a[1].total_cmp(&b[1]));
+    let in_long_row: Vec<_> = bands
+        .iter()
+        .filter(|band| band[1] >= ys[1] && band[1] < ys[2])
+        .collect();
+    assert!(in_long_row.len() > 2, "the wrapped row's lines: {bands:?}");
+    assert!(
+        (in_long_row[0][0] - origin().0).abs() < 0.01,
+        "a row the selection began before is tinted from its left edge: {:?}",
+        in_long_row[0]
+    );
+    for pair in bands.windows(2) {
+        assert!(
+            (pair[0][1] + pair[0][3] - pair[1][1]).abs() < 0.01,
+            "the bands meet exactly: {pair:?}"
+        );
+    }
+    let last = bands.last().unwrap();
+    assert!(
+        (last[1] - ys[2]).abs() < 0.01,
+        "the next row starts where the long one ends"
+    );
+}
+
+/// Only the pipes between two cells selected: there is no text to tint, and the row's height of
+/// highlight on text nobody chose would be wrong.
+#[test]
+fn selecting_only_the_pipes_of_a_wrapped_row_tints_no_line() {
+    let mut editor = editor_for(BELOW, true);
+    let pipe = BELOW.find("| alpha").unwrap();
+    editor.document_mut().set_selection(Selection::new(
+        ByteOffset::new(pipe),
+        ByteOffset::new(pipe + 1),
+    ));
+    assert!(tints(&mut editor).is_empty());
 }

@@ -645,7 +645,11 @@ pub fn selection_bands(
     }
     let pitch = pitch?;
 
-    let last_selected = spans.iter().rposition(Option::is_some)?;
+    // Only pipes or a line break selected: no line of text to tint, and a band the row's height would
+    // be a highlight on text nobody selected.
+    let Some(last_selected) = spans.iter().rposition(Option::is_some) else {
+        return Some(Vec::new());
+    };
     let mut bands = Vec::new();
     for (index, span) in spans.iter().enumerate() {
         let Some((mut from, mut to)) = *span else {
