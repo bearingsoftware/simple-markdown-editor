@@ -291,15 +291,7 @@ fn offset_in_row_at(chunk: &Chunk<'_>, row: usize, x: f32, y: Option<f32>) -> By
             glyph.source.start().get() >= cell.start().get()
                 && glyph.source.start().get() < cell.end().get()
         };
-        let mut baselines: Vec<f32> = line
-            .glyphs
-            .iter()
-            .filter(inside)
-            .map(|glyph| glyph.pos.y)
-            .collect();
-        baselines.sort_by(f32::total_cmp);
-        // Glyphs on one visual line share one `y` exactly, so equal means the same line.
-        baselines.dedup();
+        let baselines = cell_baselines(line, *cell);
         // **By line box, not nearest baseline.** A box reaches about four fifths of a pitch above
         // its baseline, so the top of line N+1 is nearer baseline N and must still be line N+1. The
         // pitch is read from the cell's own baselines, so a row with an empty cell or mixed sizes
@@ -475,43 +467,218 @@ pub fn place_of(
     }
 }
 
-/// Which slice of a grid row the caret occupies, once a cell has wrapped (MDEDIT-224): how far below
-/// the row's top it starts, and how tall it is.
+/// A grid cell's visual lines, as the baseline of each from top to bottom (MDEDIT-224).
 ///
-/// `None` when the row has a single baseline — which is every row that did not wrap — and the caret
-/// then spans the row, as it always did. **The glyph asked is the one [`place_of`] takes its `x`
-/// from**, so the caret's column and its line cannot disagree. A visual line is one baseline pitch
-/// plus the row's padding on each side, which for the first line is the row's own top.
-#[must_use]
-pub fn caret_band(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Option<(f32, f32)> {
+/// Glyphs on one visual line share one `y` exactly, so equal means the same line. **One helper for
+/// every question about a wrapped cell** — the caret's band, Up and Down, a selection's bands — so
+/// they cannot disagree about where a line is.
+fn cell_baselines(line: &mdedit_text::LayoutLine, cell: mdedit_offsets::ByteSpan) -> Vec<f32> {
+    let mut baselines: Vec<f32> = line
+        .glyphs
+        .iter()
+        .filter(|glyph| {
+            glyph.source.start().get() >= cell.start().get()
+                && glyph.source.start().get() < cell.end().get()
+        })
+        .map(|glyph| glyph.pos.y)
+        .collect();
+    baselines.sort_by(f32::total_cmp);
+    baselines.dedup();
+    baselines
+}
+
+/// The distance between a cell's neighbouring baselines, which is what a visual line is tall.
+fn baseline_pitch(baselines: &[f32]) -> Option<f32> {
+    baselines
+        .windows(2)
+        .map(|pair| pair[1] - pair[0])
+        .min_by(f32::total_cmp)
+}
+
+/// Where the caret sits among its own cell's visual lines, once the cell has wrapped.
+struct CaretLine {
+    /// Which of the cell's lines, counting from the top.
+    index: usize,
+    /// How many lines the cell has.
+    count: usize,
+    pitch: f32,
+    /// The caret glyph's baseline.
+    y: f32,
+    /// The row's own first baseline.
+    row_baseline: f32,
+}
+
+/// **The caret's own cell, not the row.** Another cell's lines can sit a fraction of a pixel off this
+/// one's when its font differs, and a pitch measured across both would be a sliver. `None` when the
+/// cell has a single line, which is every cell that did not wrap. The glyph asked is the one
+/// [`place_of`] takes its `x` from, so the caret's column and its line cannot disagree.
+fn caret_line_of(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Option<CaretLine> {
     let grid = chunk.grid?;
     let line = chunk.layout.lines.get(row)?;
-    // **The caret's own cell, not the row.** Another cell's lines can sit a fraction of a pixel off
-    // this one's when its font differs, and a pitch measured across both would be a sliver.
     let (cell_row, column) = grid.cell_of(ByteOffset::new(
         chunk.base.get() + offset.get().saturating_sub(chunk.start.get()),
     ))?;
     let cell = *grid.cells.get(cell_row)?.get(column)?;
+    let baselines = cell_baselines(line, cell);
+    let pitch = baseline_pitch(&baselines)?;
     let mut own = line.glyphs.iter().filter(|glyph| {
         glyph.source.start().get() >= cell.start().get()
             && glyph.source.start().get() < cell.end().get()
     });
-    let mut baselines: Vec<f32> = own.clone().map(|glyph| glyph.pos.y).collect();
-    baselines.sort_by(f32::total_cmp);
-    // Glyphs on one visual line share one `y` exactly, so equal means the same line.
-    baselines.dedup();
-    let pitch = baselines
-        .windows(2)
-        .map(|pair| pair[1] - pair[0])
-        .min_by(f32::total_cmp)?;
     let glyph = own
         .clone()
         .find(|glyph| chunk.rebase(glyph.source.start()) >= offset)
         .or_else(|| own.next_back())?;
+    let index = baselines
+        .iter()
+        .position(|baseline| baseline.total_cmp(&glyph.pos.y).is_eq())?;
+    Some(CaretLine {
+        index,
+        count: baselines.len(),
+        pitch,
+        y: glyph.pos.y,
+        row_baseline: line.baseline,
+    })
+}
+
+/// Which slice of a grid row the caret occupies, once a cell has wrapped (MDEDIT-224): how far below
+/// the row's top it starts, and how tall it is.
+///
+/// `None` when the row has a single baseline — which is every row that did not wrap — and the caret
+/// then spans the row, as it always did. A visual line is one baseline pitch plus the row's padding
+/// on each side, which for the first line is the row's own top.
+#[must_use]
+pub fn caret_band(chunk: &Chunk<'_>, row: usize, offset: ByteOffset) -> Option<(f32, f32)> {
+    let at = caret_line_of(chunk, row, offset)?;
     Some((
-        glyph.pos.y - line.baseline,
-        pitch + crate::table::PADDING_Y * 2.0,
+        at.y - at.row_baseline,
+        at.pitch + crate::table::PADDING_Y * 2.0,
     ))
+}
+
+/// Where Up or Down from `offset` goes while it is still inside the caret's cell (MDEDIT-225): the
+/// middle of the neighbouring visual line, measured from the row's top.
+///
+/// `None` when the caret is on the cell's first line going up, on its last going down, or in a cell
+/// that did not wrap — and the caller then leaves the row exactly as it always did. **The cell's own
+/// last line, not the row's**: a cell shorter than the tallest in its row has nothing under its last
+/// line but empty padding, and Down from it belongs in the next table row. The middle rather than
+/// the edge, because the edge between two lines is nearer one baseline than the other by a fraction
+/// that depends on the font.
+#[must_use]
+pub fn neighbour_line(
+    chunk: &Chunk<'_>,
+    row: usize,
+    offset: ByteOffset,
+    down: bool,
+) -> Option<f32> {
+    let at = caret_line_of(chunk, row, offset)?;
+    let target = if down {
+        (at.index + 1 < at.count).then_some(at.index + 1)?
+    } else {
+        at.index.checked_sub(1)?
+    };
+    #[allow(clippy::cast_precision_loss, reason = "a handful of wrapped lines")]
+    Some(crate::table::PADDING_Y + at.pitch * (target as f32 + 0.5))
+}
+
+/// One visual line's slice of a wrapped grid row and the extent of what is selected on it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LineBand {
+    /// Where the tint starts along the row.
+    pub from: f32,
+    /// Where it ends.
+    pub to: f32,
+    /// How far below the row's top the line's box starts.
+    pub top: f32,
+    /// How tall the box is.
+    pub height: f32,
+}
+
+/// A selection's tint on a grid row whose cells wrapped, one band per visual line (MDEDIT-226).
+///
+/// `None` when no cell in the row wrapped, and the caller draws the row as it always did. A line's
+/// box is one pitch tall below the row's top padding, the first one reaching up to the row's top and
+/// the last down to its bottom, so the bands tile the row without overlapping. Cells are matched by
+/// line number, so a selection across two cells shares a band where they share a line.
+///
+/// `whole_row` says the selection began before the row, which puts the first band's left edge at the
+/// row's own, and `past_row` that it runs on past it, which gives the last band the little extra
+/// width that reads as the line break.
+#[must_use]
+pub fn selection_bands(
+    chunk: &Chunk<'_>,
+    row: usize,
+    selected: impl Fn(ByteOffset) -> bool,
+    whole_row: bool,
+    past_row: Option<f32>,
+) -> Option<Vec<LineBand>> {
+    let grid = chunk.grid?;
+    let line = chunk.layout.lines.get(row)?;
+    let cells = grid.cells.get(row)?;
+    let pad = crate::table::PADDING_Y;
+
+    let mut pitch = None;
+    let mut lines = 0;
+    let mut spans: Vec<Option<(f32, f32)>> = Vec::new();
+    for cell in cells {
+        let baselines = cell_baselines(line, *cell);
+        if let Some(found) = baseline_pitch(&baselines) {
+            pitch = Some(pitch.map_or(found, |had: f32| had.min(found)));
+        }
+        lines = lines.max(baselines.len());
+        spans.resize(lines, None);
+        for glyph in line.glyphs.iter().filter(|glyph| {
+            glyph.source.start().get() >= cell.start().get()
+                && glyph.source.start().get() < cell.end().get()
+                && selected(chunk.rebase(glyph.source.start()))
+        }) {
+            let Some(index) = baselines
+                .iter()
+                .position(|baseline| baseline.total_cmp(&glyph.pos.y).is_eq())
+            else {
+                continue;
+            };
+            let (from, to) = (glyph.pos.x, glyph.pos.x + glyph.advance);
+            spans[index] = Some(spans[index].map_or((from, to), |(a, b)| (a.min(from), b.max(to))));
+        }
+    }
+    let pitch = pitch?;
+
+    let last_selected = spans.iter().rposition(Option::is_some)?;
+    let mut bands = Vec::new();
+    for (index, span) in spans.iter().enumerate() {
+        let Some((mut from, mut to)) = *span else {
+            continue;
+        };
+        if index == 0 && whole_row {
+            from = 0.0;
+        }
+        if index == last_selected
+            && let Some(extra) = past_row
+        {
+            to += extra;
+        }
+        #[allow(clippy::cast_precision_loss, reason = "a handful of wrapped lines")]
+        let (top, bottom) = {
+            let line_top = |index: usize| pad + pitch * index as f32;
+            (
+                if index == 0 { 0.0 } else { line_top(index) },
+                if index + 1 == lines {
+                    line_top(lines) + pad
+                } else {
+                    line_top(index + 1)
+                },
+            )
+        };
+        bands.push(LineBand {
+            from,
+            to,
+            top,
+            height: bottom - top,
+        });
+    }
+    Some(bands)
 }
 
 /// Where the top of visual line `row` is, measured from the top of the chunk.

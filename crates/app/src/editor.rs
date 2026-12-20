@@ -8572,10 +8572,15 @@ impl<T: TextLayout> Editor<T> {
         let edge = if down { row_top + height } else { row_top };
         // A hair past the boundary, so the answer is the neighbouring row whatever its height.
         let step = if down { 0.5 } else { -0.5 };
+        // **A wrapped table cell is several visual lines in one row** (MDEDIT-225), so Up and Down
+        // aim at the neighbouring line of the caret's own cell until it has none, and only then
+        // leave the row as above.
+        let aim_y = hit::neighbour_line(&target, row, self.document().selection().head(), down)
+            .map_or(edge + step, |within| row_top + within);
         // **The affinity comes from the aimed-at row, not from the row being left** (MDEDIT-188).
         // This is a point gesture like a click: aiming past the end of a wrapped row lands on that
         // row's last byte and must stay drawn there, or Down out of it would appear not to move.
-        let Some((offset, affinity)) = self.offset_in_document(aim, edge + step) else {
+        let Some((offset, affinity)) = self.offset_in_document(aim, aim_y) else {
             return false;
         };
 
@@ -8657,6 +8662,35 @@ impl<T: TextLayout> Editor<T> {
             x_at(selected.end().get())
         };
         Some((from, to))
+    }
+
+    /// [`row_selection`](Self::row_selection) as one band per visual line (MDEDIT-226).
+    ///
+    /// A row is one band, the whole row tall, except a table row whose cells wrapped: that holds
+    /// several visual lines, and tinting them as one rectangle from the first selected glyph to the
+    /// last would cover the unselected text between.
+    fn row_bands(row: Row<'_>, selected: ByteSpan) -> Vec<hit::LineBand> {
+        let whole = |from: f32, to: f32| {
+            vec![hit::LineBand {
+                from,
+                to,
+                top: 0.0,
+                height: row.height,
+            }]
+        };
+        let Some((from, to)) = Self::row_selection(row, selected) else {
+            return Vec::new();
+        };
+        let (row_start, row_end) = row.bytes();
+        let target = row.cached.as_hit(row.chunk, row.text);
+        let bands = hit::selection_bands(
+            &target,
+            row.index,
+            |offset| selected.start() <= offset && offset < selected.end(),
+            selected.start().get() <= row_start,
+            (selected.end().get() > row_end).then_some(EMPTY_ROW_SELECTION),
+        );
+        bands.unwrap_or_else(|| whole(from, to))
     }
 
     /// Puts the caret at a point in the window, and begins dragging a selection from it.
@@ -10072,19 +10106,20 @@ impl<T: TextLayout> Editor<T> {
         if selected.is_empty() {
             return;
         }
-        let Some((from, to)) = Self::row_selection(row, selected) else {
-            return;
-        };
-        let (x, y) = at.content.to_window(from, row.top, at.offset);
-        quads.push(Self::solid(
-            [
-                x * at.scale,
-                y * at.scale,
-                (to - from).max(1.0) * at.scale,
-                row.height * at.scale,
-            ],
-            self.theme.selection,
-        ));
+        for band in Self::row_bands(row, selected) {
+            let (x, y) = at
+                .content
+                .to_window(band.from, row.top + band.top, at.offset);
+            quads.push(Self::solid(
+                [
+                    x * at.scale,
+                    y * at.scale,
+                    (band.to - band.from).max(1.0) * at.scale,
+                    band.height * at.scale,
+                ],
+                self.theme.selection,
+            ));
+        }
     }
 
     /// Lights the search matches crossing one visual row.
@@ -10101,19 +10136,20 @@ impl<T: TextLayout> Editor<T> {
         at: Placement,
     ) {
         for span in found {
-            let Some((from, to)) = Self::row_selection(row, *span) else {
-                continue;
-            };
-            let (x, y) = at.content.to_window(from, row.top, at.offset);
-            quads.push(Self::solid(
-                [
-                    x * at.scale,
-                    y * at.scale,
-                    (to - from).max(1.0) * at.scale,
-                    row.height * at.scale,
-                ],
-                self.theme.find_match,
-            ));
+            for band in Self::row_bands(row, *span) {
+                let (x, y) = at
+                    .content
+                    .to_window(band.from, row.top + band.top, at.offset);
+                quads.push(Self::solid(
+                    [
+                        x * at.scale,
+                        y * at.scale,
+                        (band.to - band.from).max(1.0) * at.scale,
+                        band.height * at.scale,
+                    ],
+                    self.theme.find_match,
+                ));
+            }
         }
     }
 

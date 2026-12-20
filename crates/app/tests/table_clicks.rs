@@ -17,6 +17,8 @@
 
 use mdedit_app::editor::Editor;
 use mdedit_app::view::Theme;
+use mdedit_document::Selection;
+use mdedit_offsets::ByteOffset;
 
 use crate::stub;
 use stub::{ADVANCE, Grid, LINE_HEIGHT, MARGIN};
@@ -388,4 +390,213 @@ fn a_lone_column_fills_the_window_and_wraps_at_its_width() {
     ys.sort_by(f32::total_cmp);
     let body = ys[2] - ys[1];
     assert_eq!(body, LINE_HEIGHT * 2.0 + mdedit_app::table::PADDING_Y * 2.0);
+}
+
+// ---- Up, Down and selecting inside a wrapped cell (MDEDIT-225, MDEDIT-226) ----
+
+/// A second body row under the long one, so Down has somewhere to leave to.
+const BELOW: &str = "| Key | Notes |\n| --- | --- |\n| a | alpha beta gamma delta epsilon zeta theta iota kappa lambda omicron sigma tau |\n| b | omega |\n";
+
+/// Two cells in one row, the left shorter than the right but still wrapped.
+const UNEVEN: &str = "| Left | Right |\n| --- | --- |\n| one two three four five six | alpha beta gamma delta epsilon zeta theta iota kappa lambda omicron sigma tau upsilon phi chi psi |\n| b | omega |\n";
+
+fn caret_rect(editor: &mut Editor<Grid>) -> [f32; 4] {
+    let quads = editor.build_frame(NARROW, HEIGHT, 1.0);
+    let caret = Theme::default().caret;
+    quads
+        .iter()
+        .find(|quad| quad.colour == [caret.r, caret.g, caret.b, caret.a])
+        .map(|quad| quad.rect)
+        .expect("the caret is drawn")
+}
+
+fn put_caret(editor: &mut Editor<Grid>, offset: usize) {
+    editor
+        .document_mut()
+        .set_selection(Selection::caret(ByteOffset::new(offset)));
+    editor.build_frame(NARROW, HEIGHT, 1.0);
+}
+
+fn press(editor: &mut Editor<Grid>, down: bool) -> (usize, [f32; 4]) {
+    assert!(editor.move_caret(down, false));
+    (
+        editor.document().selection().head().get(),
+        caret_rect(editor),
+    )
+}
+
+/// Presses Down until the caret is no longer in `cell`, returning how many it took and where it went.
+fn presses_to_leave(
+    editor: &mut Editor<Grid>,
+    cell: std::ops::Range<usize>,
+    down: bool,
+) -> (usize, usize) {
+    for count in 1..20 {
+        let (head, _) = press(editor, down);
+        if !cell.contains(&head) {
+            return (count, head);
+        }
+    }
+    panic!("the caret never left the cell");
+}
+
+#[test]
+fn down_in_a_wrapped_cell_goes_to_its_next_line_and_then_to_the_next_row() {
+    let mut editor = editor_for(BELOW, true);
+    let notes = BELOW.find("alpha").unwrap();
+    let end = BELOW.find(" |\n| b").unwrap();
+    put_caret(&mut editor, notes);
+    let first = caret_rect(&mut editor);
+
+    let (head, second) = press(&mut editor, true);
+    assert!(
+        (notes..=end).contains(&head) && head > notes,
+        "{head} is on the cell's second line"
+    );
+    assert!(
+        (second[1] - first[1] - LINE_HEIGHT).abs() < 0.01,
+        "one line lower, not a whole row: {first:?} then {second:?}"
+    );
+
+    let (count, landed) = presses_to_leave(&mut editor, notes..end + 1, true);
+    assert!(count >= 2, "the cell has more than two lines: {count}");
+    assert!(
+        landed >= BELOW.rfind("| b").unwrap(),
+        "Down from the last line enters the next table row, got {landed}"
+    );
+}
+
+#[test]
+fn up_in_a_wrapped_cell_mirrors_down() {
+    let mut editor = editor_for(BELOW, true);
+    let notes = BELOW.find("alpha").unwrap();
+    let end = BELOW.find(" |\n| b").unwrap();
+    put_caret(&mut editor, BELOW.rfind("omega").unwrap());
+    let (head, _) = press(&mut editor, false);
+    assert!(
+        head <= end && head > notes + 20,
+        "Up from the row below lands on the cell's last line, not its first: {head}"
+    );
+
+    let (count, landed) = presses_to_leave(&mut editor, notes..end + 1, false);
+    assert!(count >= 2, "the cell has several lines to climb: {count}");
+    assert!(
+        landed < notes,
+        "Up from the first line leaves the cell, got {landed}"
+    );
+}
+
+/// **The caret's own cell decides where the row ends**, not the tallest cell beside it: Down from the
+/// last line of a shorter cell is the next table row, not the empty space under it.
+#[test]
+fn down_from_a_shorter_wrapped_cell_leaves_the_row_at_its_own_last_line() {
+    let mut editor = editor_for(UNEVEN, true);
+    let left = UNEVEN.find("one").unwrap();
+    let left_end = left + "one two three four five six".len();
+    let right = UNEVEN.find("alpha").unwrap();
+    let right_end = UNEVEN.find(" |\n| b").unwrap();
+    put_caret(&mut editor, left);
+
+    let (down_left, landed) = presses_to_leave(&mut editor, left..left_end + 1, true);
+    assert!(down_left >= 2, "the left cell wraps: {down_left}");
+
+    // A fresh editor: the column Down remembers belongs to the first one.
+    let mut editor = editor_for(UNEVEN, true);
+    put_caret(&mut editor, right);
+    let (down_right, _) = presses_to_leave(&mut editor, right..right_end + 1, true);
+    assert!(
+        down_right > down_left,
+        "the right cell is the taller one: {down_right} against {down_left}"
+    );
+    assert!(
+        landed >= UNEVEN.rfind("| b").unwrap(),
+        "the next row, not the right-hand cell: {landed}"
+    );
+}
+
+#[test]
+fn up_then_down_in_a_wrapped_cell_returns_to_the_same_offset() {
+    let mut editor = editor_for(BELOW, true);
+    let (_, ys) = extent(&mut editor);
+    let x = f32::midpoint(origin().0, extent(&mut editor).0) + 7.0;
+    let y = ys[1] + mdedit_app::table::PADDING_Y + LINE_HEIGHT * 1.5;
+    editor.click(x, y);
+    editor.build_frame(NARROW, HEIGHT, 1.0);
+    let start = editor.document().selection().head().get();
+    let start_caret = caret_rect(&mut editor);
+
+    let (up, up_caret) = press(&mut editor, false);
+    assert!(up < start);
+    assert!(up_caret[1] < start_caret[1]);
+    let (down, down_caret) = press(&mut editor, true);
+    assert_eq!(down, start);
+    assert_eq!(down_caret, start_caret);
+}
+
+/// The tint drawn under a selection, as the rects of the quads in the selection colour.
+fn tints(editor: &mut Editor<Grid>) -> Vec<[f32; 4]> {
+    let quads = editor.build_frame(NARROW, HEIGHT, 1.0);
+    let colour = Theme::default().selection;
+    quads
+        .iter()
+        .filter(|quad| quad.colour == [colour.r, colour.g, colour.b, colour.a])
+        .map(|quad| quad.rect)
+        .collect()
+}
+
+#[test]
+fn a_selection_across_a_wrapped_cells_lines_is_tinted_one_band_per_line() {
+    let mut editor = editor_for(BELOW, true);
+    let (_, ys) = extent(&mut editor);
+    let notes = BELOW.find("alpha").unwrap();
+    put_caret(&mut editor, notes);
+    let left = caret_rect(&mut editor)[0];
+    put_caret(&mut editor, notes + 6);
+    let anchor_x = caret_rect(&mut editor)[0];
+    let (head, _) = press(&mut editor, true);
+    let head_x = caret_rect(&mut editor)[0];
+    editor.document_mut().set_selection(Selection::new(
+        ByteOffset::new(notes + 6),
+        ByteOffset::new(head),
+    ));
+
+    let bands = tints(&mut editor);
+    assert_eq!(bands.len(), 2, "one band per line: {bands:?}");
+    let (first, second) = (bands[0], bands[1]);
+    assert!(
+        (first[0] - anchor_x).abs() < 0.01,
+        "the first band starts at the anchor: {first:?} against {anchor_x}"
+    );
+    assert!(
+        (second[0] - left).abs() < 0.01 && (second[0] + second[2] - head_x).abs() < 0.01,
+        "the second runs from the cell's left to the head: {second:?}, {left}..{head_x}"
+    );
+    assert!(
+        first[0] + first[2] > second[0] + second[2],
+        "the first band runs to the end of its line, past where the second stops"
+    );
+    assert!(
+        (first[1] - ys[1]).abs() < 0.01,
+        "the first band starts at the row's top"
+    );
+    assert!(
+        (second[1] - first[1] - (mdedit_app::table::PADDING_Y + LINE_HEIGHT)).abs() < 0.01,
+        "the second band is the next line down: {first:?}, {second:?}"
+    );
+    assert!(
+        (first[1] + first[3] - second[1]).abs() < 0.01,
+        "the bands meet, they do not overlap or leave a gap"
+    );
+}
+
+/// A row that did not wrap is tinted as one rectangle, exactly as before.
+#[test]
+fn a_selection_in_a_row_that_did_not_wrap_is_one_band() {
+    let mut editor = editor_for(BELOW, true);
+    put_caret(&mut editor, BELOW.rfind("omega").unwrap());
+    editor.document_mut().set_selection(Selection::new(
+        ByteOffset::new(BELOW.rfind("omega").unwrap()),
+        ByteOffset::new(BELOW.rfind("omega").unwrap() + 3),
+    ));
+    assert_eq!(tints(&mut editor).len(), 1);
 }
