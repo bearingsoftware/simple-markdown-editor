@@ -407,6 +407,22 @@ fn logged_hand_off(
     answer
 }
 
+/// Resolves the command line's paths once, so the hand-off, the editor and the message agree, and
+/// returns what to tell the user about the ones that do not exist. Nothing for `-Embedding`, which is
+/// COM starting this process rather than a person typing.
+#[cfg(windows)]
+fn resolve_launch(launch: &mut mdedit_shell_win::Launch) -> Option<String> {
+    let (resolved, rejected) = mdedit_session::path::partition(&launch.paths);
+    launch.paths = resolved;
+    if launch.embedding {
+        return None;
+    }
+    for reason in &rejected {
+        mdedit_app::log_error!("could not open: {reason}");
+    }
+    mdedit_session::path::rejection_message(&rejected)
+}
+
 fn main() {
     // Reattach to the terminal that launched us, if there was one. The binary is windows-subsystem
     // so Explorer gets no console flash; the cost is no standard handles at all, which would take
@@ -443,19 +459,7 @@ fn main() {
         // after it on every Explorer launch.
         let mut launch = mdedit_shell_win::classify(std::env::args_os().skip(1));
 
-        // Resolved once, here, so the hand-off, the editor and the message agree. A path that does
-        // not exist is told to the user rather than closing the editor.
-        let (resolved, rejected) = mdedit_session::path::partition(&launch.paths);
-        launch.paths = resolved;
-        // `-Embedding` is COM starting us, not a person typing: nothing to tell anybody.
-        let rejected_message = if launch.embedding {
-            None
-        } else {
-            for reason in &rejected {
-                mdedit_app::log_error!("could not open: {reason}");
-            }
-            mdedit_session::path::rejection_message(&rejected)
-        };
+        let rejected_message = resolve_launch(&mut launch);
 
         // MDEDIT-204: files named on the command line go to the editor already running, if any, and
         // this process exits. Before the text backend and the window.
