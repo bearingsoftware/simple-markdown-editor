@@ -159,6 +159,72 @@ pub fn from_command_line(path: &Path) -> Result<PathBuf, PathRejected> {
     }
 }
 
+/// Splits command-line paths into the ones that resolve, in order, and the reasons for the rest.
+///
+/// Resolved once so that the hand-off, the editor and the message all see the same answer.
+#[must_use]
+pub fn partition(paths: &[PathBuf]) -> (Vec<PathBuf>, Vec<PathRejected>) {
+    let mut resolved = Vec::new();
+    let mut rejected = Vec::new();
+    for path in paths {
+        match from_command_line(path) {
+            Ok(path) => resolved.push(path),
+            Err(reason) => rejected.push(reason),
+        }
+    }
+    (resolved, rejected)
+}
+
+/// The most paths one message lists; the rest are counted.
+const LISTED: usize = 10;
+
+/// The longest one listed line, in characters, so one absurd path cannot widen the dialog off screen.
+const LINE: usize = 260;
+
+fn shortened(line: &str) -> String {
+    match line.char_indices().nth(LINE) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line.to_owned(),
+    }
+}
+
+/// The text of the dialog that says which command-line paths were not opened, or `None` if all were.
+///
+/// A path starting with a single `/` is what a WSL path looks like typed on Windows, so the message
+/// says how WSL files are reached once, however many there are. The path is displayed, never
+/// rewritten or tried.
+#[must_use]
+pub fn rejection_message(rejected: &[PathRejected]) -> Option<String> {
+    if rejected.is_empty() {
+        return None;
+    }
+    let mut text = String::from("These could not be opened:\n");
+    for reason in rejected.iter().take(LISTED) {
+        text.push('\n');
+        text.push_str(&shortened(&reason.to_string()));
+    }
+    if rejected.len() > LISTED {
+        text.push_str("\nand ");
+        text.push_str(&(rejected.len() - LISTED).to_string());
+        text.push_str(" more");
+    }
+    if rejected.iter().any(looks_like_wsl) {
+        text.push_str(
+            "\n\nPaths inside WSL open through \\\\wsl.localhost\\<distro>\\..., for example \
+             \\\\wsl.localhost\\Ubuntu\\home\\...",
+        );
+    }
+    Some(text)
+}
+
+fn looks_like_wsl(reason: &PathRejected) -> bool {
+    let PathRejected::NotAFile(path) = reason else {
+        return false;
+    };
+    let text = path.as_os_str().to_string_lossy();
+    text.starts_with('/') && !text.starts_with("//")
+}
+
 /// Whether the path begins with two separators, which on Windows means UNC or the device namespace.
 ///
 /// Done on the raw string. `Path::components` normalises the prefix away on Windows and reports

@@ -140,6 +140,16 @@ fn report_panic(message: &str, log_path: Option<&std::path::Path>) {
         .show();
 }
 
+/// Tells the user which command-line paths were not opened.
+#[cfg(windows)]
+fn report_unopened(message: &str) {
+    let _ = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title("Simple Markdown Editor")
+        .set_description(message)
+        .show();
+}
+
 /// Off Windows there is no dialog to show; the log has it either way.
 #[cfg(not(windows))]
 fn report_panic(_message: &str, _log_path: Option<&std::path::Path>) {}
@@ -294,6 +304,9 @@ fn handle_registration() -> bool {
 
 /// The editor to start with: the files named, or the session, or the sample.
 ///
+/// `arguments` are already resolved (`mdedit_session::path::partition`), so this never fails: with
+/// none, which includes every path having been refused, it is the same as no arguments.
+///
 /// Returns the paths that were actually resolved alongside it, because they go into the recent list
 /// — and that cannot happen here, since the list is installed later in `give_it_dialogs`.
 #[cfg(windows)]
@@ -326,23 +339,10 @@ fn start_from(
     }
 
     let mut workspace = mdedit_session::Workspace::new();
-    let mut opened = Vec::new();
-    for path in arguments {
-        // `from_command_line`, not `validate`: the latter guards the session file, which is a file
-        // this process wrote and something else may have edited. This is the user typing, or
-        // Explorer handing over what they selected. See `mdedit_session::path` for why they are
-        // separate functions.
-        match mdedit_session::path::from_command_line(&path) {
-            Ok(resolved) => {
-                workspace.add(resolved.clone());
-                opened.push(resolved);
-            }
-            Err(reason) => {
-                mdedit_app::log_error!("could not open: {reason}");
-                std::process::exit(1);
-            }
-        }
+    for path in &arguments {
+        workspace.add(path.clone());
     }
+    let opened = arguments;
     let mut editor = Editor::with_workspace(workspace, text);
     editor.activate_saved_tab();
     (editor, opened)
@@ -382,30 +382,45 @@ fn publish_shell(
 /// took them. Anything but a delivery means this process should start.
 ///
 /// Before the text backend and the window, so the cost on a cold launch is one table lookup.
+///
+/// `launch.paths` must already be resolved.
 #[cfg(windows)]
 fn hand_off_files(launch: &mdedit_shell_win::Launch) -> bool {
-    let outcome = mdedit_shell_win::decide(
-        launch,
-        |path| match mdedit_session::path::from_command_line(path) {
-            Ok(resolved) => Some(resolved),
-            Err(reason) => {
-                mdedit_app::log_error!("could not open: {reason}");
-                None
-            }
-        },
-        |paths| {
-            let answer = mdedit_shell_win::hand_off(paths);
-            match &answer {
-                Ok(mdedit_shell_win::HandedOff::Uncertain(why)) => {
-                    mdedit_app::log_error!("hand-off not confirmed, not opening twice: {why}");
-                }
-                Err(err) => mdedit_app::log_error!("hand-off failed, opening here: {err}"),
-                Ok(_) => {}
-            }
-            answer
-        },
-    );
+    let outcome =
+        mdedit_shell_win::decide(launch, |path| Some(path.to_path_buf()), logged_hand_off);
     outcome == mdedit_shell_win::Outcome::HandedOver
+}
+
+/// [`mdedit_shell_win::hand_off`], with its failures written to the log.
+#[cfg(windows)]
+fn logged_hand_off(
+    paths: &[std::path::PathBuf],
+) -> Result<mdedit_shell_win::HandedOff, mdedit_shell_win::Error> {
+    let answer = mdedit_shell_win::hand_off(paths);
+    match &answer {
+        Ok(mdedit_shell_win::HandedOff::Uncertain(why)) => {
+            mdedit_app::log_error!("hand-off not confirmed, not opening twice: {why}");
+        }
+        Err(err) => mdedit_app::log_error!("hand-off failed, opening here: {err}"),
+        Ok(_) => {}
+    }
+    answer
+}
+
+/// Resolves the command line's paths once, so the hand-off, the editor and the message agree, and
+/// returns what to tell the user about the ones that do not exist. Nothing for `-Embedding`, which is
+/// COM starting this process rather than a person typing.
+#[cfg(windows)]
+fn resolve_launch(launch: &mut mdedit_shell_win::Launch) -> Option<String> {
+    let (resolved, rejected) = mdedit_session::path::partition(&launch.paths);
+    launch.paths = resolved;
+    if launch.embedding {
+        return None;
+    }
+    for reason in &rejected {
+        mdedit_app::log_error!("could not open: {reason}");
+    }
+    mdedit_session::path::rejection_message(&rejected)
 }
 
 fn main() {
@@ -442,12 +457,29 @@ fn main() {
         // Everything left after the two registration flags, sorted. `-Embedding` is what COM adds when
         // *it* started this process rather than a person; treating it as a path would open a tab named
         // after it on every Explorer launch.
-        let launch = mdedit_shell_win::classify(std::env::args_os().skip(1));
+        let mut launch = mdedit_shell_win::classify(std::env::args_os().skip(1));
+
+        let rejected_message = resolve_launch(&mut launch);
 
         // MDEDIT-204: files named on the command line go to the editor already running, if any, and
         // this process exits. Before the text backend and the window.
         if hand_off_files(&launch) {
+            if let Some(message) = &rejected_message {
+                report_unopened(message);
+            }
             return;
+        }
+        if let Some(message) = &rejected_message {
+            // Modal, and before `publish_shell`: a launch during it starts its own process. Accepted.
+            report_unopened(message);
+            // Every path refused: an editor already running is still the one to use, as it was
+            // when this exited. Asked with nothing, which the receiver ignores.
+            if launch.paths.is_empty()
+                && mdedit_shell_win::decide_without_files(logged_hand_off)
+                    == mdedit_shell_win::Outcome::HandedOver
+            {
+                return;
+            }
         }
 
         let text = match mdedit_text_dwrite::DirectWriteText::new() {

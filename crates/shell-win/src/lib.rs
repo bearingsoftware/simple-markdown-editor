@@ -245,7 +245,8 @@ pub enum Outcome {
 ///
 /// Only a launch that names files, and that a person made, tries. `resolve` turns a path as typed
 /// into the absolute one the other process can use, or `None` to leave it out; if none survive there
-/// is nothing to hand over and this process starts normally, which reports the typo as it always did.
+/// is nothing to hand over and this process starts here. A caller that has already refused every path
+/// and still wants to know whether an editor is running asks [`decide_without_files`].
 /// **Any failure to hand over is a start**: the user always gets their file.
 pub fn decide(
     launch: &Launch,
@@ -259,7 +260,22 @@ pub fn decide(
     if sendable.is_empty() {
         return Outcome::StartHere;
     }
-    match hand_off(&sendable) {
+    outcome_of(&hand_off(&sendable))
+}
+
+/// For a launch whose every path was refused: asks the running editor, if any, to take an empty list.
+///
+/// The receiver skips an empty drop without opening, focusing or delivering anything, so this is a
+/// probe. A running editor means this process exits, as it would have before paths were refused
+/// here; otherwise it starts as a launch with no arguments does. Not for `-Embedding`.
+pub fn decide_without_files(
+    hand_off: impl FnOnce(&[PathBuf]) -> Result<HandedOff, Error>,
+) -> Outcome {
+    outcome_of(&hand_off(&[]))
+}
+
+fn outcome_of(answer: &Result<HandedOff, Error>) -> Outcome {
+    match *answer {
         Ok(HandedOff::Delivered | HandedOff::Uncertain(_)) => Outcome::HandedOver,
         Ok(HandedOff::NobodyListening) | Err(_) => Outcome::StartHere,
     }
@@ -403,7 +419,9 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
-    use super::{Error, HandedOff, Outcome, bounded, classify, decide, is_embedding};
+    use super::{
+        Error, HandedOff, Outcome, bounded, classify, decide, decide_without_files, is_embedding,
+    };
 
     fn launch(args: &[&str]) -> super::Launch {
         classify(args.iter().map(OsString::from))
@@ -454,6 +472,29 @@ mod tests {
             );
             assert_eq!(got, expected, "{args:?}");
             assert_eq!(was_asked, asked, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn with_every_path_refused_a_running_editor_is_probed_with_nothing() {
+        type Answer = fn() -> Result<HandedOff, Error>;
+        let cases: [(Answer, Outcome); 4] = [
+            (|| Ok(HandedOff::Delivered), Outcome::HandedOver),
+            (
+                || Ok(HandedOff::Uncertain("late".into())),
+                Outcome::HandedOver,
+            ),
+            (|| Ok(HandedOff::NobodyListening), Outcome::StartHere),
+            (|| Err(Error::TimedOut), Outcome::StartHere),
+        ];
+        for (answer, expected) in cases {
+            let mut sent = None;
+            let got = decide_without_files(|paths| {
+                sent = Some(paths.to_vec());
+                answer()
+            });
+            assert_eq!(got, expected);
+            assert_eq!(sent, Some(Vec::new()), "nothing may be offered");
         }
     }
 
