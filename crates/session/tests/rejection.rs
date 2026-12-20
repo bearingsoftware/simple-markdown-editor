@@ -98,3 +98,19 @@ fn partition_separates_good_from_bad_and_keeps_order() {
         vec![PathRejected::NotAFile(gone1), PathRejected::NotAFile(gone2)]
     );
 }
+
+#[test]
+fn eleven_paths_says_one_more() {
+    let all: Vec<_> = (0..11)
+        .map(|n| missing(&format!(r"C:\f{n:02}.md")))
+        .collect();
+    let text = rejection_message(&all).unwrap();
+    assert!(text.contains("and 1 more"), "{text}");
+    assert!(!text.contains(r"C:\f10.md"), "{text}");
+}
+
+#[test]
+fn one_wsl_path_among_others_still_gets_the_hint() {
+    let text = rejection_message(&[missing(r"C:\x.md"), missing("/home/x/a.md")]).unwrap();
+    assert!(text.contains(HINT), "{text}");
+}
