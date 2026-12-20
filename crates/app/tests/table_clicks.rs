@@ -600,3 +600,38 @@ fn a_selection_in_a_row_that_did_not_wrap_is_one_band() {
     ));
     assert_eq!(tints(&mut editor).len(), 1);
 }
+
+/// A selection running on past the row reads as covering the line break: the last band is a little
+/// wider than its text, and, being the row's last line, reaches the row's bottom edge.
+#[test]
+fn a_selection_running_past_a_wrapped_row_runs_its_last_band_to_the_row_edge() {
+    let mut editor = editor_for(BELOW, true);
+    let (_, ys) = extent(&mut editor);
+    let notes = BELOW.find("alpha").unwrap();
+    let end = BELOW.find(" |\n| b").unwrap();
+    put_caret(&mut editor, end);
+    let end_x = caret_rect(&mut editor)[0];
+    editor.document_mut().set_selection(Selection::new(
+        ByteOffset::new(notes + 6),
+        ByteOffset::new(BELOW.rfind("omega").unwrap()),
+    ));
+
+    let bands: Vec<[f32; 4]> = tints(&mut editor)
+        .into_iter()
+        .filter(|rect| rect[1] < ys[2])
+        .collect();
+    let last = bands.last().copied().unwrap();
+    assert!(
+        bands.len() > 2,
+        "every line of the cell is tinted: {bands:?}"
+    );
+    assert!(
+        last[0] + last[2] > end_x + 1.0,
+        "wider than the text it covers: {last:?} against {end_x}"
+    );
+    assert!(
+        (last[1] + last[3] - ys[2]).abs() < 0.01,
+        "the last band reaches the row's bottom: {last:?} against {}",
+        ys[2]
+    );
+}
