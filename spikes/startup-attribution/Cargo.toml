@@ -8,7 +8,7 @@ description = "Spike (MDEDIT-20): where do the ~300 ms before the editor's first
 
 [dependencies]
 winit = { version = "0.30", default-features = false, features = ["x11", "rwh_06"] }
-wgpu = "30"
+wgpu = "31"
 pollster = "1"
 
 [workspace]
