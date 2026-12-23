@@ -154,6 +154,46 @@ fn the_view_choices_survive_a_restart() {
     assert!(next.zoom() > 1.0);
 }
 
+/// MDEDIT-228: the settings are flushed by the idle beat, and a menu click is not a keystroke. These
+/// never call `on_idle` themselves, so they fail if nothing arms it.
+fn written_after_idle(command: Command) -> String {
+    let dir = tempfile::TempDir::new().unwrap();
+    let file = dir.path().join("config.json");
+
+    let mut editor = fresh();
+    editor.with_settings(Settings::at(file.clone()));
+    assert!(editor.next_wake().is_none());
+
+    editor.apply_command(command);
+    let due = editor
+        .next_wake()
+        .expect("a menu change must arm the idle beat");
+    editor.fire_due(due + std::time::Duration::from_secs(1));
+
+    std::fs::read_to_string(file).unwrap()
+}
+
+#[test]
+fn the_file_pane_is_written_without_a_keystroke() {
+    let written = written_after_idle(Command::FilePane);
+    assert!(written.contains("\"chrome\": \"pane\""), "{written}");
+}
+
+#[test]
+fn line_numbers_are_written_without_a_keystroke() {
+    let written = written_after_idle(Command::LineNumbers);
+    assert!(written.contains("\"line_numbers\": true"), "{written}");
+}
+
+#[test]
+fn a_menu_change_does_not_push_a_pending_beat_later() {
+    let mut editor = fresh();
+    editor.schedule_reconcile();
+    let pending = editor.next_wake().unwrap();
+    editor.apply_command(Command::FilePane);
+    assert_eq!(editor.next_wake(), Some(pending));
+}
+
 /// Plain markup is the one that does *not* persist, and that is deliberate: the session file records
 /// handles rather than view state, and the mode is global across every tab. Pinned so that changing
 /// it is a decision rather than an accident.
