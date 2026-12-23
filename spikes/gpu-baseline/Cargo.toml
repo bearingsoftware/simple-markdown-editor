@@ -8,7 +8,7 @@ description = "Spike (MDEDIT-19): what does an empty winit + wgpu window cost in
 
 [dependencies]
 winit = { version = "0.30", default-features = false, features = ["x11", "rwh_06"] }
-wgpu = "30"
+wgpu = "31"
 pollster = "1"
 
 [workspace]

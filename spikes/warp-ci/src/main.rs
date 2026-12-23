@@ -354,6 +354,7 @@ Some **strong** text, some *emphasis*, a `code span`, and a [link](http://exampl
                 format,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             let view = target.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -370,6 +371,7 @@ Some **strong** text, some *emphasis*, a `code span`, and a [link](http://exampl
                 format: wgpu::TextureFormat::R8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             queue.write_texture(
                 atlas_texture.as_image_copy(),
