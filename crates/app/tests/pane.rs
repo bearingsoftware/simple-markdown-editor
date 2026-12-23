@@ -711,7 +711,20 @@ fn a_click_in_the_header_does_nothing() {
     let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
     editor.workspace_mut().activate(1).unwrap();
     let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    let left = editor.content_rect().left_edge();
+    let top = editor
+        .content_rect()
+        .to_window(0.0, 0.0, Offset::down(0.0))
+        .1;
+    editor.click_at(
+        left + 3.0 * ADVANCE,
+        top + LINE_HEIGHT * 2.0 + LINE_HEIGHT / 2.0,
+    );
     let selection = editor.document().selection();
+    assert!(
+        selection.head() != mdedit_offsets::ByteOffset::ZERO,
+        "the caret has to be somewhere a stray click would move it from"
+    );
 
     for x in [20.0, PANE_WIDTH - 2.0] {
         let y = mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT / 2.0;
