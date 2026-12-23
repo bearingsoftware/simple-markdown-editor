@@ -418,6 +418,7 @@ pub fn create_atlas_parts(device: &wgpu::Device) -> (wgpu::Texture, wgpu::Sample
         format: wgpu::TextureFormat::R8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
