@@ -1486,7 +1486,7 @@ impl<T: TextLayout> Editor<T> {
             return false;
         }
         self.config.theme = choice;
-        self.settings.update(|config| config.theme = choice);
+        self.update_settings(|config| config.theme = choice);
         self.apply_appearance(Self::resolved(choice));
         true
     }
@@ -6498,7 +6498,7 @@ impl<T: TextLayout> Editor<T> {
         // Remembered, so the next launch opens on whichever was chosen. Written on the idle timer
         // rather than here — see `crate::config`.
         let chrome = self.chrome;
-        self.settings.update(|config| config.chrome = chrome);
+        self.update_settings(|config| config.chrome = chrome);
         self.refresh_view_menu();
     }
 
@@ -6510,7 +6510,7 @@ impl<T: TextLayout> Editor<T> {
     pub fn toggle_line_numbers(&mut self) {
         self.config.line_numbers = !self.config.line_numbers;
         let on = self.config.line_numbers;
-        self.settings.update(|config| config.line_numbers = on);
+        self.update_settings(|config| config.line_numbers = on);
         // The gutter changes the document's width, so every chunk wraps differently — and a layout
         // cached at the old width would draw the old wrapping.
         self.layouts.clear();
@@ -7475,6 +7475,19 @@ impl<T: TextLayout> Editor<T> {
         self.reconcile_at = Some(Instant::now() + RECONCILE_AFTER);
     }
 
+    /// Changes a setting and, if that left something to write, makes sure the idle beat will come.
+    ///
+    /// Settings are flushed only by `on_idle`, and until MDEDIT-228 only a keystroke armed it — so a
+    /// choice made from the menu or by Ctrl+wheel was never written unless a key followed. Arming
+    /// here covers every caller whatever event reached it, and an earlier pending deadline is kept
+    /// rather than pushed out. Still not written on exit.
+    fn update_settings(&mut self, change: impl FnOnce(&mut crate::config::Config)) {
+        self.settings.update(change);
+        if self.settings.is_dirty() && self.reconcile_at.is_none() {
+            self.schedule_reconcile();
+        }
+    }
+
     /// Points the loop at whichever deadline comes first, or lets it sleep.
     ///
     /// The **only** place `ControlFlow` is set after start-up, which is what keeps
@@ -7566,7 +7579,7 @@ impl<T: TextLayout> Editor<T> {
             return false;
         }
 
-        self.settings.update(|config| config.zoom = zoom);
+        self.update_settings(|config| config.zoom = zoom);
         // Read back rather than assumed: the settings clamp too, and the theme must follow what was
         // actually stored.
         let zoom = self.settings.config().zoom;
