@@ -2994,6 +2994,8 @@ impl<T: TextLayout> Editor<T> {
 
         match self.workspace.close(index) {
             Ok(_) => {
+                // Rows shift up under a pointer that has not moved.
+                self.pane_hover = None;
                 if let Some(active) = self.workspace.active() {
                     let _ = self.workspace.activate(active);
                 }
@@ -6434,8 +6436,8 @@ impl<T: TextLayout> Editor<T> {
         }
     }
 
-    /// Turns a wheel notch into a scroll of whatever is under the pointer.
-    fn wheel(&mut self, delta: MouseScrollDelta) {
+    /// Turns a wheel notch into a scroll of whatever is under the pointer. Public for a test.
+    pub fn wheel(&mut self, delta: MouseScrollDelta) {
         // A wheel scroll stops the view following the caret, exactly as dragging the thumb does: the
         // user has said where they want to look. `pan_by` does the same for the sideways branch
         // below — see there for what it cost to find out.
@@ -6475,7 +6477,7 @@ impl<T: TextLayout> Editor<T> {
         // Over the pane, the wheel scrolls the file list rather than the document — which is what
         // every editor with a sidebar does, and the reason the pane owns an offset of its own.
         let (x, y) = self.cursor;
-        if self.pane_hit(x, y).is_some() {
+        if self.pane_hit(x, y).is_some() || self.in_pane_header(x, y) {
             self.scroll_pane(delta);
         } else {
             self.scroll_by(delta);
@@ -6551,6 +6553,7 @@ impl<T: TextLayout> Editor<T> {
             return false;
         }
         let before = self.pane_scroll;
+        self.pane_hover = None;
         // Clamped against the last known viewport; the next frame clamps again with a fresh one,
         // which is what makes a resize while scrolled land somewhere sensible.
         let visible = (self.viewport.height + status::BAR_HEIGHT - pane::HEADER_HEIGHT).max(0.0);
@@ -7737,10 +7740,7 @@ impl<T: TextLayout> Editor<T> {
     fn click_pane(&mut self, x: f32, y: f32) -> bool {
         // The header is part of the pane and does nothing; swallowed so the click does not land in
         // the document behind its column.
-        if self.pane_width() > 0.0
-            && (0.0..pane::PANE_WIDTH).contains(&x)
-            && pane::in_header(y - self.toolbar_height())
-        {
+        if self.in_pane_header(x, y) {
             return true;
         }
         let Some(hit) = self.pane_hit(x, y) else {
@@ -7756,6 +7756,13 @@ impl<T: TextLayout> Editor<T> {
             }
             pane::Hit::Close(index) => self.close_tab_at(index),
         }
+    }
+
+    /// Whether a window position is on the pane's header.
+    fn in_pane_header(&self, x: f32, y: f32) -> bool {
+        self.pane_width() > 0.0
+            && (0.0..pane::PANE_WIDTH).contains(&x)
+            && pane::in_header(y - self.toolbar_height())
     }
 
     /// What a window position means to the file pane, if anything.

@@ -23,8 +23,8 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   so it cannot reach the document. The active row is a 3 px `tab_modified` bar over `pane_active`;
   the hovered row (`Editor::pane_hover`, set in `hover`) gets `pane_hover`. The cross shows only on
   the hovered or active row (`pane::marker`), the dot always; the close region stays on every row.
-  Rectangles only, 200 px width unchanged. Known gap: a wheel scroll under a still pointer leaves the
-  hover on the old row until the pointer moves.
+  Rectangles only, 200 px width unchanged. The hover is cleared when a tab closes and when the pane scrolls, because the rows move under a
+  still pointer; the next pointer move sets it again.
 
 - **A file-pane row shows what kind of file it is, in three shapes rather than seven.** MDEDIT-174.
   A pane of names told you nothing until you read the extension at the end of a name the pane may

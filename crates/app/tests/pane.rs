@@ -778,17 +778,45 @@ fn the_cross_shows_on_the_hovered_and_active_rows_only() {
 }
 
 #[test]
-fn a_click_on_the_hidden_cross_region_still_closes_nothing_until_hovered() {
+fn a_click_on_an_idle_rows_hidden_cross_still_closes_it() {
     let dir = TempDir::new().unwrap();
-    let editor = editor_with_files(&dir, 3, "x\n");
-    let rows = pane::layout(3, 400.0, 0.0);
-    let (close_x, _) = rows[1].close_region();
-    assert_eq!(
-        pane::hit_test(&rows, close_x + 2.0, rows[1].y + 2.0),
-        Some(Hit::Close(1)),
-        "the region is there whether or not the cross is drawn"
-    );
-    drop(editor);
+    let mut editor = editor_with_files(&dir, 3, "x\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert!(editor.click(PANE_WIDTH - 4.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 2, "the region is there");
+}
+
+#[test]
+fn the_wheel_over_the_header_scrolls_the_list_not_the_document() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 60, "# One\n\ntext\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.move_pointer(20.0, mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT / 2.0);
+    let rows_before = editor.row_rects()[0].index;
+    let document_before = editor.scroll_offset();
+    editor.wheel(winit::event::MouseScrollDelta::LineDelta(0.0, -5.0));
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert!(editor.row_rects()[0].index > rows_before, "the list moved");
+    assert_eq!(editor.scroll_offset(), document_before);
+}
+
+#[test]
+fn closing_a_row_and_scrolling_both_clear_the_hover() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 60, "x\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.hover(20.0, row_y(2));
+    assert_eq!(editor.pane_hover(), Some(2));
+    editor.click(PANE_WIDTH - 4.0, row_y(2));
+    assert_eq!(editor.pane_hover(), None, "the row is gone");
+
+    editor.hover(20.0, row_y(2));
+    assert_eq!(editor.pane_hover(), Some(2));
+    assert!(editor.scroll_pane(ROW_HEIGHT * 3.0));
+    assert_eq!(editor.pane_hover(), None, "the rows moved");
 }
 
 #[test]
