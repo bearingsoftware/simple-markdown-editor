@@ -22,10 +22,19 @@
 pub const PANE_WIDTH: f32 = 200.0;
 
 /// Height of one row.
-pub const ROW_HEIGHT: f32 = 24.0;
+pub const ROW_HEIGHT: f32 = 28.0;
+
+/// Height of the header above the list (MDEDIT-229).
+///
+/// Fixed at the top and never scrolled: the rows start below it, so [`layout`], [`reveal`] and
+/// [`hit_test`] all measure from `HEADER_HEIGHT` and a click in it is no row's.
+pub const HEADER_HEIGHT: f32 = 28.0;
+
+/// Width of the accent bar on the active row's left edge.
+pub const ACCENT_WIDTH: f32 = 3.0;
 
 /// Padding at the left of a row's label.
-const LABEL_PADDING: f32 = 10.0;
+const LABEL_PADDING: f32 = 14.0;
 
 /// Width of the close region at the right of each row.
 const CLOSE_WIDTH: f32 = 24.0;
@@ -37,12 +46,44 @@ const CLOSE_WIDTH: f32 = 24.0;
 /// to keep honest — the name must be measured against what is left, not against what used to be there.
 pub const ICON_WIDTH: f32 = 18.0;
 
+/// What the right-hand slot of a row shows (MDEDIT-229).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Marker {
+    /// The close cross.
+    Close,
+    /// The dot of unsaved changes.
+    Modified,
+}
+
+/// Which mark a row wears, if any.
+///
+/// The dot is always shown, because unsaved work must never hide. The cross is shown on the row the
+/// pointer is on and on the active one, so every other row is just a name — and the click region
+/// stays on every row regardless, since the only row whose cross is hidden is one the pointer is not
+/// on.
+#[must_use]
+pub fn marker(modified: bool, hovered: bool, active: bool) -> Option<Marker> {
+    if modified {
+        Some(Marker::Modified)
+    } else if hovered || active {
+        Some(Marker::Close)
+    } else {
+        None
+    }
+}
+
+/// Whether `y`, relative to the pane's top, is in the header.
+#[must_use]
+pub fn in_header(y: f32) -> bool {
+    (0.0..HEADER_HEIGHT).contains(&y)
+}
+
 /// Where one row sits in the pane.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowRect {
     /// Which tab this is.
     pub index: usize,
-    /// Top edge, relative to the top of the pane and already scrolled.
+    /// Top edge, relative to the top of the pane, header included, and already scrolled.
     pub y: f32,
 }
 
@@ -91,7 +132,7 @@ impl RowRect {
     }
 }
 
-/// How tall the whole list is, scrolled or not.
+/// How tall the whole list is, scrolled or not. The header is not part of it.
 #[must_use]
 pub fn content_height(count: usize) -> f32 {
     #[allow(
@@ -108,7 +149,8 @@ pub fn max_scroll(count: usize, visible_height: f32) -> f32 {
     (content_height(count) - visible_height).max(0.0)
 }
 
-/// The smallest change to `scroll` that puts row `index` wholly inside the visible height.
+/// The smallest change to `scroll` that puts row `index` wholly inside the visible height, which is
+/// the list's own: the pane's height less [`HEADER_HEIGHT`].
 ///
 /// Callers clamp the result; this does not.
 #[must_use]
@@ -132,6 +174,9 @@ pub fn reveal(scroll: f32, index: usize, visible_height: f32) -> f32 {
 ///
 /// Only the visible ones, for the reason the strip stops at the edge: laying out forty labels to
 /// draw eight is the mistake the renderer already avoids with document blocks.
+///
+/// `visible_height` is the list's own, below the header; each `y` is from the pane's top, so the
+/// first row of an unscrolled list sits at [`HEADER_HEIGHT`].
 ///
 /// `scroll` is how far down the list has been moved, and is clamped by the caller — a stale offset
 /// produces an empty list rather than a panic.
@@ -158,7 +203,10 @@ pub fn layout(count: usize, visible_height: f32, scroll: f32) -> Vec<RowRect> {
         if top >= visible_height {
             break;
         }
-        rects.push(RowRect { index, y: top });
+        rects.push(RowRect {
+            index,
+            y: HEADER_HEIGHT + top,
+        });
     }
 
     rects
@@ -179,7 +227,7 @@ pub enum Hit {
 /// because it sits inside the row and the body would otherwise swallow it — as in the strip.
 #[must_use]
 pub fn hit_test(rects: &[RowRect], x: f32, y: f32) -> Option<Hit> {
-    if !(0.0..PANE_WIDTH).contains(&x) {
+    if !(0.0..PANE_WIDTH).contains(&x) || y < HEADER_HEIGHT {
         return None;
     }
     let rect = rects.iter().find(|rect| rect.contains(y))?;
@@ -192,7 +240,46 @@ pub fn hit_test(rects: &[RowRect], x: f32, y: f32) -> Option<Hit> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ROW_HEIGHT, reveal};
+    use super::{HEADER_HEIGHT, Marker, ROW_HEIGHT, in_header, layout, marker, max_scroll, reveal};
+
+    #[test]
+    fn the_first_row_starts_below_the_header() {
+        assert_eq!(layout(3, ROW_HEIGHT * 3.0, 0.0)[0].y, HEADER_HEIGHT);
+    }
+
+    #[test]
+    fn a_row_scrolled_under_the_header_is_not_hit() {
+        let rows = layout(10, ROW_HEIGHT * 3.0, ROW_HEIGHT / 2.0);
+        assert!(rows[0].y < HEADER_HEIGHT);
+        assert_eq!(super::hit_test(&rows, 20.0, HEADER_HEIGHT - 1.0), None);
+    }
+
+    #[test]
+    #[allow(clippy::expect_used)]
+    fn the_last_row_is_whole_at_max_scroll() {
+        let visible = ROW_HEIGHT * 3.5;
+        let rows = layout(10, visible, max_scroll(10, visible));
+        let last = rows.last().expect("rows");
+        assert_eq!(last.index, 9);
+        assert_eq!(last.bottom(), HEADER_HEIGHT + visible);
+    }
+
+    #[test]
+    fn the_header_is_the_top_band() {
+        assert!(in_header(0.0));
+        assert!(in_header(HEADER_HEIGHT - 0.5));
+        assert!(!in_header(HEADER_HEIGHT));
+        assert!(!in_header(-1.0));
+    }
+
+    #[test]
+    fn a_dot_is_always_shown_and_a_cross_only_where_wanted() {
+        assert_eq!(marker(true, false, false), Some(Marker::Modified));
+        assert_eq!(marker(true, true, true), Some(Marker::Modified));
+        assert_eq!(marker(false, true, false), Some(Marker::Close));
+        assert_eq!(marker(false, false, true), Some(Marker::Close));
+        assert_eq!(marker(false, false, false), None);
+    }
 
     #[test]
     fn a_visible_row_does_not_move_the_list() {

@@ -999,6 +999,8 @@ pub struct Editor<T: TextLayout> {
     /// How far the pane's list has been scrolled. Its own, not the document's — the two scroll
     /// independently, which is the point of a pane that can hold more files than fit.
     pane_scroll: f32,
+    /// The row the pointer is on, for its fill and its close cross (MDEDIT-229).
+    pane_hover: Option<usize>,
     /// The active file the pane last scrolled to show. The reveal keys on a change of active file,
     /// not on every frame, so a hand scroll is not undone by the next one.
     pane_revealed: Option<usize>,
@@ -1318,6 +1320,7 @@ impl<T: TextLayout> Editor<T> {
             chrome: Chrome::Strip,
             row_rects: Vec::new(),
             pane_scroll: 0.0,
+            pane_hover: None,
             pane_revealed: None,
             row_labels: HashMap::new(),
             icon_faces: HashMap::new(),
@@ -6196,7 +6199,8 @@ impl<T: TextLayout> Editor<T> {
         // when it is showing, and the status bar is drawn after it — but the bar spans the whole
         // window width, as the strip does, so the pane starts below it rather than under it.
         let top = self.toolbar_height();
-        let visible = (logical_height - status::BAR_HEIGHT - top).max(0.0);
+        let pane_height = (logical_height - status::BAR_HEIGHT - top).max(0.0);
+        let visible = (pane_height - pane::HEADER_HEIGHT).max(0.0);
         let count = self.workspace.tabs().len();
 
         if let Some(index) = self.workspace.active()
@@ -6214,7 +6218,12 @@ impl<T: TextLayout> Editor<T> {
         // strip is the ground *behind* tabs, which is a different thing that happened to be the
         // only dark chrome colour there was.
         quads.push(Self::solid(
-            [0.0, top * scale, pane::PANE_WIDTH * scale, visible * scale],
+            [
+                0.0,
+                top * scale,
+                pane::PANE_WIDTH * scale,
+                pane_height * scale,
+            ],
             self.theme.panel,
         ));
 
@@ -6228,17 +6237,8 @@ impl<T: TextLayout> Editor<T> {
 
         for (rect, name) in self.row_rects.clone().into_iter().zip(names) {
             let is_active = active == Some(rect.index);
-            if is_active {
-                quads.push(Self::solid(
-                    [
-                        0.0,
-                        (top + rect.y) * scale,
-                        pane::PANE_WIDTH * scale,
-                        pane::ROW_HEIGHT * scale,
-                    ],
-                    self.theme.tab_active,
-                ));
-            }
+            let is_hovered = self.pane_hover == Some(rect.index);
+            self.draw_pane_row_ground(quads, rect, top, scale);
 
             let modified = self
                 .workspace
@@ -6248,20 +6248,26 @@ impl<T: TextLayout> Editor<T> {
             let (close_x, close_width) = rect.close_region();
             let baseline = top + rect.y + pane::ROW_HEIGHT * 0.7;
 
-            self.draw_row_label(
-                quads,
-                if modified { "•" } else { "×" },
-                style,
-                close_x + close_width / 2.0 - 4.0,
-                baseline,
-                if modified {
-                    self.theme.tab_modified
-                } else {
-                    self.theme.marker
-                },
-                scale,
-                close_width,
-            );
+            if let Some(mark) = pane::marker(modified, is_hovered, is_active) {
+                self.draw_row_label(
+                    quads,
+                    if mark == pane::Marker::Modified {
+                        "•"
+                    } else {
+                        "×"
+                    },
+                    style,
+                    close_x + close_width / 2.0 - 4.0,
+                    baseline,
+                    if mark == pane::Marker::Modified {
+                        self.theme.tab_modified
+                    } else {
+                        self.theme.marker
+                    },
+                    scale,
+                    close_width,
+                );
+            }
 
             // The icon before the name, in the column `label_x` leaves for it (MDEDIT-174). Drawn in
             // the row's own colour: it says what the file is, not how it is doing.
@@ -6276,7 +6282,7 @@ impl<T: TextLayout> Editor<T> {
                 if is_active {
                     self.theme.text
                 } else {
-                    self.theme.marker
+                    self.theme.pane_text
                 },
                 scale,
                 pane::ICON_WIDTH,
@@ -6291,12 +6297,93 @@ impl<T: TextLayout> Editor<T> {
                 if is_active {
                     self.theme.text
                 } else {
-                    self.theme.marker
+                    self.theme.pane_text
                 },
                 scale,
                 rect.label_width(),
             );
         }
+
+        self.draw_pane_header(quads, top, pane_height, scale);
+    }
+
+    /// A row's fill and, on the active one, its accent bar.
+    fn draw_pane_row_ground(
+        &self,
+        quads: &mut Vec<QuadInstance>,
+        rect: pane::RowRect,
+        top: f32,
+        scale: f32,
+    ) {
+        let is_active = self.workspace.active() == Some(rect.index);
+        let is_hovered = self.pane_hover == Some(rect.index);
+        if is_active || is_hovered {
+            quads.push(Self::solid(
+                [
+                    0.0,
+                    (top + rect.y) * scale,
+                    pane::PANE_WIDTH * scale,
+                    pane::ROW_HEIGHT * scale,
+                ],
+                if is_active {
+                    self.theme.pane_active
+                } else {
+                    self.theme.pane_hover
+                },
+            ));
+        }
+        if is_active {
+            quads.push(Self::solid(
+                [
+                    0.0,
+                    (top + rect.y) * scale,
+                    pane::ACCENT_WIDTH * scale,
+                    pane::ROW_HEIGHT * scale,
+                ],
+                self.theme.tab_modified,
+            ));
+        }
+    }
+
+    /// The header and the divider, drawn last so a row scrolled up under the header is covered.
+    fn draw_pane_header(
+        &mut self,
+        quads: &mut Vec<QuadInstance>,
+        top: f32,
+        pane_height: f32,
+        scale: f32,
+    ) {
+        let count = self.workspace.tabs().len();
+        quads.push(Self::solid(
+            [
+                0.0,
+                top * scale,
+                pane::PANE_WIDTH * scale,
+                pane::HEADER_HEIGHT * scale,
+            ],
+            self.theme.panel,
+        ));
+        let title = format!("OPEN FILES · {count}");
+        self.draw_row_label(
+            quads,
+            &title,
+            TextStyle::body(self.theme.body_size * 0.7),
+            14.0,
+            top + pane::HEADER_HEIGHT * 0.65,
+            self.theme.marker,
+            scale,
+            pane::PANE_WIDTH - 14.0,
+        );
+        let divider = scale.round().max(1.0);
+        quads.push(Self::solid(
+            [
+                pane::PANE_WIDTH * scale - divider,
+                top * scale,
+                divider,
+                pane_height * scale,
+            ],
+            self.theme.line,
+        ));
     }
 
     /// Which icon a tab's file gets, in the pane (MDEDIT-174) and the strip (MDEDIT-178).
@@ -6466,7 +6553,7 @@ impl<T: TextLayout> Editor<T> {
         let before = self.pane_scroll;
         // Clamped against the last known viewport; the next frame clamps again with a fresh one,
         // which is what makes a resize while scrolled land somewhere sensible.
-        let visible = (self.viewport.height + status::BAR_HEIGHT).max(0.0);
+        let visible = (self.viewport.height + status::BAR_HEIGHT - pane::HEADER_HEIGHT).max(0.0);
         self.pane_scroll = (self.pane_scroll + by)
             .clamp(0.0, pane::max_scroll(self.workspace.tabs().len(), visible));
         #[allow(
@@ -6972,20 +7059,39 @@ impl<T: TextLayout> Editor<T> {
             };
             self.hovered = None;
             self.dwell_at = None;
-            return moved | self.tooltip.take().is_some();
+            return self.set_pane_hover(None) | moved | self.tooltip.take().is_some();
         }
         self.hovered_row = None;
         self.hovered_cell = None;
 
+        let row = match self.pane_hit(x, y) {
+            Some(pane::Hit::Select(index) | pane::Hit::Close(index)) => Some(index),
+            None => None,
+        };
+        let row_changed = self.set_pane_hover(row);
+
         let over = self.hoverable(x, y);
 
         if over == self.hovered {
-            return false;
+            return row_changed;
         }
         self.hovered = over;
         self.dwell_at = over.map(|_| Instant::now() + tooltip::DWELL);
         // Whatever was showing belonged to the button we have just left.
-        self.tooltip.take().is_some()
+        self.tooltip.take().is_some() | row_changed
+    }
+
+    /// Sets the pane's hovered row, and says whether it changed — which is when a redraw is owed.
+    fn set_pane_hover(&mut self, row: Option<usize>) -> bool {
+        let changed = self.pane_hover != row;
+        self.pane_hover = row;
+        changed
+    }
+
+    /// The file pane's hovered row, for a test.
+    #[must_use]
+    pub fn pane_hover(&self) -> Option<usize> {
+        self.pane_hover
     }
 
     /// What is under `(x, y)` that has something to say, if anything.
@@ -7629,6 +7735,14 @@ impl<T: TextLayout> Editor<T> {
 
     /// Resolves a click in the file pane.
     fn click_pane(&mut self, x: f32, y: f32) -> bool {
+        // The header is part of the pane and does nothing; swallowed so the click does not land in
+        // the document behind its column.
+        if self.pane_width() > 0.0
+            && (0.0..pane::PANE_WIDTH).contains(&x)
+            && pane::in_header(y - self.toolbar_height())
+        {
+            return true;
+        }
         let Some(hit) = self.pane_hit(x, y) else {
             return false;
         };
@@ -11682,7 +11796,8 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
             // tooltip raised on the last button before the pointer left the window stays up over an
             // editor nobody is pointing at.
             WindowEvent::CursorLeft { .. } => {
-                if self.dismiss_panels()
+                let cleared = self.set_pane_hover(None);
+                if (self.dismiss_panels() || cleared)
                     && let Some(window) = self.window.as_ref()
                 {
                     window.request_redraw();

@@ -183,6 +183,26 @@ const PAIRS: &[Pair] = &[
         ground: |t| t.panel,
     },
     Pair {
+        what: "an inactive pane row's name",
+        foreground: |t| t.pane_text,
+        ground: |t| t.panel,
+    },
+    Pair {
+        what: "an inactive pane row's name, hovered",
+        foreground: |t| t.pane_text,
+        ground: |t| over(t.pane_hover, t.panel),
+    },
+    Pair {
+        what: "the active pane row's name",
+        foreground: |t| t.text,
+        ground: |t| over(t.pane_active, t.panel),
+    },
+    Pair {
+        what: "the pane's header",
+        foreground: |t| t.marker,
+        ground: |t| t.panel,
+    },
+    Pair {
         what: "the modified dot, active",
         foreground: |t| t.tab_modified,
         ground: |t| t.tab_active,
@@ -479,4 +499,23 @@ fn the_light_palette_is_lighter_than_its_text() {
         luminance(dark.background) < luminance(dark.text),
         "the dark palette's page is lighter than its text"
     );
+}
+
+/// MDEDIT-229's pane colours each differ from the surface they sit on, and a name is stronger than
+/// the scaffolding colour.
+#[test]
+fn the_pane_fills_are_visible_and_its_names_outrank_markers() {
+    for (mode, theme) in [("dark", Theme::dark()), ("light", Theme::light())] {
+        for (what, fill) in [("active", theme.pane_active), ("hover", theme.pane_hover)] {
+            let blended = over(fill, theme.panel);
+            assert!(
+                ratio(blended, theme.panel) > 1.03,
+                "{mode} {what} fill is indistinguishable from the panel"
+            );
+        }
+        assert!(
+            ratio(theme.pane_text, theme.panel) > ratio(theme.marker, theme.panel),
+            "{mode}: an inactive name is not stronger than a marker"
+        );
+    }
 }
