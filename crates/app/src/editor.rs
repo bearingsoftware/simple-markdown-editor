@@ -11530,6 +11530,9 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
                 window.request_redraw();
             }
         }
+        // A command can arm the idle beat without asking for a redraw; only this turns it into a
+        // `ControlFlow`.
+        self.reschedule(event_loop);
 
         // Closing the last tab leaves nothing to edit, which is what the window was for. Decided
         // here rather than in `apply_command`, because only the loop can end itself.
