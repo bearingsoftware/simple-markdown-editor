@@ -768,6 +768,7 @@ impl Renderer {
                 rect: drawn.rect,
                 uv: [0.0, 0.0, 1.0, 1.0],
                 colour: [1.0, 1.0, 1.0, 1.0],
+                radius: 0.0,
             })
             .collect();
         if !image_quads.is_empty() {
@@ -4242,6 +4243,7 @@ impl<T: TextLayout> Editor<T> {
                     self.theme.caret.b,
                     self.theme.caret.a,
                 ],
+                radius: 0.0,
             });
 
             if self.composition.is_active() {
@@ -5413,6 +5415,7 @@ impl<T: TextLayout> Editor<T> {
                 ],
                 uv: [px(entry.u), px(entry.v), px(entry.width), px(entry.height)],
                 colour: [colour.r, colour.g, colour.b, colour.a],
+                radius: 0.0,
             });
         }
         self.status_labels[slot] = Some(label);
@@ -5599,6 +5602,7 @@ impl<T: TextLayout> Editor<T> {
                     where_.colour.b,
                     where_.colour.a,
                 ],
+                radius: 0.0,
             });
         }
     }
@@ -5734,6 +5738,7 @@ impl<T: TextLayout> Editor<T> {
                     self.theme.text.b,
                     self.theme.text.a,
                 ],
+                radius: 0.0,
             });
         }
 
@@ -5929,10 +5934,16 @@ impl<T: TextLayout> Editor<T> {
     ///
     /// Samples the opaque texel at the atlas origin, so solid fills and glyphs share one pipeline.
     fn solid(rect: [f32; 4], colour: Rgba) -> QuadInstance {
+        Self::rounded(rect, colour, 0.0)
+    }
+
+    /// [`Self::solid`] with its corners rounded, the radius in physical pixels.
+    fn rounded(rect: [f32; 4], colour: Rgba, radius: f32) -> QuadInstance {
         QuadInstance {
             rect,
             uv: [0.0, 0.0, 1.0, 1.0],
             colour: [colour.r, colour.g, colour.b, colour.a],
+            radius,
         }
     }
 
@@ -6181,6 +6192,7 @@ impl<T: TextLayout> Editor<T> {
                 ],
                 uv: [px(entry.u), px(entry.v), px(entry.width), px(entry.height)],
                 colour: [colour.r, colour.g, colour.b, colour.a],
+                radius: 0.0,
             });
         }
     }
@@ -6357,7 +6369,7 @@ impl<T: TextLayout> Editor<T> {
         }
     }
 
-    /// A row's fill and, on the active one, its accent bar.
+    /// A row's pill and, on the active one, its accent bar inside the pill's left edge.
     fn draw_pane_row_ground(
         &self,
         quads: &mut Vec<QuadInstance>,
@@ -6367,30 +6379,35 @@ impl<T: TextLayout> Editor<T> {
     ) {
         let is_active = self.workspace.active() == Some(rect.index);
         let is_hovered = self.pane_hover == Some(rect.index);
+        let y = top + rect.y + pane::PILL_INSET_Y;
+        let height = pane::ROW_HEIGHT - pane::PILL_INSET_Y * 2.0;
         if is_active || is_hovered {
-            quads.push(Self::solid(
+            quads.push(Self::rounded(
                 [
-                    0.0,
-                    (top + rect.y) * scale,
-                    pane::PANE_WIDTH * scale,
-                    pane::ROW_HEIGHT * scale,
+                    pane::PILL_INSET_X * scale,
+                    y * scale,
+                    (pane::PANE_WIDTH - pane::PILL_INSET_X * 2.0) * scale,
+                    height * scale,
                 ],
                 if is_active {
                     self.theme.pane_active
                 } else {
                     self.theme.pane_hover
                 },
+                pane::PILL_RADIUS * scale,
             ));
         }
         if is_active {
-            quads.push(Self::solid(
+            // Shortened by the corner radius at each end, so it never crosses the pill's curve.
+            quads.push(Self::rounded(
                 [
-                    0.0,
-                    (top + rect.y) * scale,
+                    pane::PILL_INSET_X * scale,
+                    (y + pane::PILL_RADIUS) * scale,
                     pane::ACCENT_WIDTH * scale,
-                    pane::ROW_HEIGHT * scale,
+                    (height - pane::PILL_RADIUS * 2.0) * scale,
                 ],
                 self.theme.tab_modified,
+                pane::ACCENT_WIDTH / 2.0 * scale,
             ));
         }
     }
@@ -6582,6 +6599,7 @@ impl<T: TextLayout> Editor<T> {
                 ],
                 uv: [px(entry.u), px(entry.v), px(entry.width), px(entry.height)],
                 colour: [colour.r, colour.g, colour.b, colour.a],
+                radius: 0.0,
             });
         }
 
@@ -9303,6 +9321,7 @@ impl<T: TextLayout> Editor<T> {
                 ],
                 uv: [px(entry.u), px(entry.v), px(entry.width), px(entry.height)],
                 colour: [colour.r, colour.g, colour.b, colour.a],
+                radius: 0.0,
             });
         }
     }
@@ -9890,6 +9909,7 @@ impl<T: TextLayout> Editor<T> {
             ],
             uv: [px(entry.u), px(entry.v), px(entry.width), px(entry.height)],
             colour: [colour.r, colour.g, colour.b, colour.a],
+            radius: 0.0,
         });
     }
 
@@ -10546,6 +10566,7 @@ impl<T: TextLayout> Editor<T> {
                 ],
                 uv: [px(entry.u), px(entry.v), px(entry.width), px(entry.height)],
                 colour: [colour.r, colour.g, colour.b, colour.a],
+                radius: 0.0,
             });
         }
 
@@ -10568,6 +10589,7 @@ impl<T: TextLayout> Editor<T> {
                 ],
                 uv: [px(entry.u), px(entry.v), px(entry.width), px(entry.height)],
                 colour: [colour.r, colour.g, colour.b, colour.a],
+                radius: 0.0,
             });
         }
     }

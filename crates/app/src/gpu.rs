@@ -190,6 +190,9 @@ pub struct QuadInstance {
     pub uv: [f32; 4],
     /// Straight RGBA, 0–1.
     pub colour: [f32; 4],
+    /// Corner radius in physical pixels; zero is a sharp rectangle. The shader caps it at half the
+    /// shorter side. Only the glyph pipeline reads it.
+    pub radius: f32,
 }
 
 /// The shader. One vertex per corner, generated from the vertex index; no index buffer.
@@ -208,12 +211,17 @@ struct Instance {
     @location(0) rect: vec4<f32>,
     @location(1) uv: vec4<f32>,
     @location(2) colour: vec4<f32>,
+    @location(3) radius: f32,
 };
 
 struct VertexOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) colour: vec4<f32>,
+    // Pixels from the quad's centre, and the two things the rounded-corner distance needs.
+    @location(2) local: vec2<f32>,
+    @location(3) @interpolate(flat) half_size: vec2<f32>,
+    @location(4) @interpolate(flat) radius: f32,
 };
 
 @vertex
@@ -232,13 +240,24 @@ fn vs_main(@builtin(vertex_index) vertex: u32, instance: Instance) -> VertexOut 
     out.clip = vec4<f32>(ndc, 0.0, 1.0);
     out.uv = (instance.uv.xy + corner * instance.uv.zw) / globals.atlas;
     out.colour = instance.colour;
+    out.half_size = instance.rect.zw * 0.5;
+    out.local = corner * instance.rect.zw - out.half_size;
+    out.radius = instance.radius;
     return out;
 }
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // The atlas stores coverage, not colour, so one bitmap serves every colour a glyph is drawn in.
-    let coverage = textureSample(atlas_tex, atlas_sampler, in.uv).r;
+    var coverage = textureSample(atlas_tex, atlas_sampler, in.uv).r;
+    // Signed distance to a rounded box, smoothed over one pixel. Skipped at radius zero, so a sharp
+    // quad is exactly its atlas coverage.
+    if in.radius > 0.0 {
+        let radius = min(in.radius, min(in.half_size.x, in.half_size.y));
+        let q = abs(in.local) - in.half_size + vec2<f32>(radius);
+        let outside = length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+        coverage *= clamp(0.5 - outside, 0.0, 1.0);
+    }
     return vec4<f32>(in.colour.rgb, in.colour.a * coverage);
 }
 
@@ -377,6 +396,7 @@ pub fn create_pipeline(
                     0 => Float32x4,
                     1 => Float32x4,
                     2 => Float32x4,
+                    3 => Float32,
                 ],
             })],
         },

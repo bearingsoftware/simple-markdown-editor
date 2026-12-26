@@ -934,6 +934,14 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
 - **A tab is a lightweight handle until it becomes visible.** Session restore persists handles, not
   content — Obsidian's `DeferredView` model, the only implementation in this category.
 
+## MDEDIT-231: a quad has a corner radius
+
+`QuadInstance::radius` is in physical pixels, and `fs_main` multiplies atlas coverage by a
+rounded-box distance with a one-pixel ramp, capping the radius at half the shorter side. Zero skips
+the term, so glyphs, carets and every sharp fill draw as before. Still one quad pipeline; `fs_image`
+ignores it. First used by the file pane: the active and hovered fills are inset pills, and the accent
+bar stays, shortened and rounded, inside the active pill's left edge. No borders or shadows.
+
 ## Painter's order for chrome
 
 - **All chrome draws after the document**, and there is no depth buffer or scissor — painter's order

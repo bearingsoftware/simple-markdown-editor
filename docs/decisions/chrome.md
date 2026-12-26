@@ -23,8 +23,9 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   so it cannot reach the document. The active row is a 3 px `tab_modified` bar over `pane_active`;
   the hovered row (`Editor::pane_hover`, set in `hover`) gets `pane_hover`. The cross shows only on
   the hovered or active row (`pane::marker`), the dot always; the close region stays on every row.
-  Rectangles only, 200 px width unchanged. The hover is cleared when a tab closes and when the pane scrolls, because the rows move under a
-  still pointer; the next pointer move sets it again.
+  200 px width unchanged. The fills became rounded pills on MDEDIT-231 (see
+  [rendering](rendering.md)). The hover is cleared when a tab closes and when the pane scrolls,
+  because the rows move under a still pointer; the next pointer move sets it again.
 
 - **A pane row names its file's folder after the file** (MDEDIT-230), in `pane_folder`, so three
   `README.md`s are three different rows. The name is measured first and keeps priority: the folder

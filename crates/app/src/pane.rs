@@ -35,6 +35,15 @@ pub const HEADER_HEIGHT: f32 = 28.0;
 /// Width of the accent bar on the active row's left edge.
 pub const ACCENT_WIDTH: f32 = 3.0;
 
+/// How far the active and hovered rows' fill stands in from the pane's sides (MDEDIT-231).
+pub const PILL_INSET_X: f32 = 4.0;
+
+/// And from the top and bottom of its row.
+pub const PILL_INSET_Y: f32 = 2.0;
+
+/// The corner radius of that fill.
+pub const PILL_RADIUS: f32 = 4.0;
+
 /// Padding at the left of a row's label.
 const LABEL_PADDING: f32 = 14.0;
 
