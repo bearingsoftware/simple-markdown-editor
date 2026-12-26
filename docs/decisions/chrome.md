@@ -16,6 +16,16 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   point. So a panel's rules still hold without change: nothing drawn over a box can pass a click
   through to it. See the MDEDIT-142 entry in [rendering](rendering.md).
 
+- **The file pane has a header, a divider, hover and an accent.** MDEDIT-229. A fixed
+  `OPEN FILES · N` header sits above the list and is never scrolled: `pane::layout` puts the first
+  row at `HEADER_HEIGHT`, `hit_test` returns nothing above it, and `reveal` and `max_scroll` take the
+  list's own height (the pane less the header). A click on the header is swallowed by `click_pane`
+  so it cannot reach the document. The active row is a 3 px `tab_modified` bar over `pane_active`;
+  the hovered row (`Editor::pane_hover`, set in `hover`) gets `pane_hover`. The cross shows only on
+  the hovered or active row (`pane::marker`), the dot always; the close region stays on every row.
+  Rectangles only, 200 px width unchanged. The hover is cleared when a tab closes and when the pane scrolls, because the rows move under a
+  still pointer; the next pointer move sets it again.
+
 - **A file-pane row shows what kind of file it is, in three shapes rather than seven.** MDEDIT-174.
   A pane of names told you nothing until you read the extension at the end of a name the pane may
   have truncated. The icon is asked of `detect::language_for` — the same answer the highlighting
