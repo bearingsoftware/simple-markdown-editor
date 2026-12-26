@@ -44,6 +44,9 @@ pub struct Grid {
     /// The `left` every rasterised glyph reports. Zero by default, which hides any code that adds or
     /// subtracts a bitmap offset the wrong way round.
     bearing: i32,
+    /// Every single-run text laid out, with its size: what a cached label was, which the quads of a
+    /// one-glyph-id grid cannot say.
+    texts: Vec<(String, f32)>,
 }
 
 impl Grid {
@@ -72,11 +75,19 @@ impl Grid {
     pub fn layouts(&self) -> usize {
         self.layouts
     }
+
+    pub fn texts(&self) -> &[(String, f32)] {
+        &self.texts
+    }
 }
 
 impl TextLayout for Grid {
     fn layout(&mut self, runs: &[StyledRun<'_>], max_width: f32) -> Result<Layout, TextError> {
         self.layouts += 1;
+        if let [run] = runs {
+            self.texts
+                .push((run.text.to_string(), run.style.size.get()));
+        }
         let mut lines: Vec<LayoutLine> = Vec::new();
         let mut pen_x = 0.0;
         let mut row = 0usize;

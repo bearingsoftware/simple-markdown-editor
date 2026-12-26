@@ -265,6 +265,15 @@ mod tests {
     }
 
     #[test]
+    fn the_first_pixel_below_the_header_is_the_first_row() {
+        let rows = layout(3, ROW_HEIGHT * 3.0, 0.0);
+        assert_eq!(
+            super::hit_test(&rows, 20.0, HEADER_HEIGHT),
+            Some(super::Hit::Select(0))
+        );
+    }
+
+    #[test]
     fn the_header_is_the_top_band() {
         assert!(in_header(0.0));
         assert!(in_header(HEADER_HEIGHT - 0.5));
