@@ -1160,7 +1160,7 @@ fn after_a_name_of(name: usize, count: usize, scale: f32) -> Vec<f32> {
     let row = pane::layout(1, 400.0, 0.0)[0];
     #[allow(clippy::cast_precision_loss)]
     (0..count)
-        .map(|n| (row.label_x() + ADVANCE * (name + n) as f32 + pane::FOLDER_GAP) * scale)
+        .map(|n| (row.label_x() + ADVANCE * (name + n) as f32 + 6.0) * scale)
         .collect()
 }
 
