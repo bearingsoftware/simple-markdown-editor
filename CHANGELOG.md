@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.5](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.4...v0.5.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update rust crate wgpu to v31 ([f59a706](https://github.com/bearingsoftware/simple-markdown-editor/commit/f59a7069ca61e53723ca1bbb11d33573c2b4742c))
+* **MDEDIT-228:** arm the idle beat when a setting changes, not only on a keystroke ([b561b69](https://github.com/bearingsoftware/simple-markdown-editor/commit/b561b6927ca92e4b2ac69e90848f38e4d4969c63))
+* **MDEDIT-228:** reschedule the loop after a menu command, so an armed idle beat always wakes ([f260f35](https://github.com/bearingsoftware/simple-markdown-editor/commit/f260f352b6e4e81719c16f8a6a0f5838591ecf5e))
+
 ## [0.5.4](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.3...v0.5.4) (2026-12-20)
 
 
