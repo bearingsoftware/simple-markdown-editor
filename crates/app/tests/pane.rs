@@ -1104,3 +1104,132 @@ fn leaving_a_row_with_its_tooltip_up_redraws() {
     assert!(editor.hover(20.0, row_y(2)));
     assert_eq!(editor.tooltip(), None);
 }
+
+// ---------------------------------------------------------------------------
+// The folder after a row's name (MDEDIT-230).
+// ---------------------------------------------------------------------------
+
+/// A pane over one file per `(folder, name)`, the first showing.
+fn editor_with_paths(dir: &TempDir, paths: &[(&str, &str)]) -> Editor<Grid> {
+    let mut workspace = Workspace::new();
+    for (folder, name) in paths {
+        let folder = dir.path().join(folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join(name);
+        std::fs::write(&path, "x\n").unwrap();
+        workspace.add(path);
+    }
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
+    editor.toggle_chrome();
+    editor
+}
+
+/// The left edges of the folder's glyphs in row `row`: what is drawn in `pane_folder` before the
+/// cross.
+fn folder_glyphs(editor: &mut Editor<Grid>, row: usize, scale: f32) -> Vec<f32> {
+    let quads = editor.build_frame(WIDTH * scale, HEIGHT * scale, scale);
+    let rect = row_of(editor, row).expect("the row");
+    let top = (mdedit_app::toolbar::HEIGHT + rect.y) * scale;
+    let folder = rgba(mdedit_app::view::Theme::dark().pane_folder);
+    let (close_x, _) = rect.close_region();
+    quads
+        .iter()
+        .filter(|quad| {
+            quad.uv != [0.0, 0.0, 1.0, 1.0]
+                && quad.colour == folder
+                && quad.rect[0] < close_x * scale
+                && quad.rect[1] >= top
+                && quad.rect[1] < top + ROW_HEIGHT * scale
+        })
+        .map(|quad| quad.rect[0])
+        .collect()
+}
+
+fn dark(mut editor: Editor<Grid>) -> Editor<Grid> {
+    editor.with_config(mdedit_app::config::Config {
+        theme: mdedit_app::view::ThemeChoice::Dark,
+        chrome: Chrome::Pane,
+        ..mdedit_app::config::Config::default()
+    });
+    editor
+}
+
+/// Where `count` folder glyphs sit after a name of `name` characters, the gap included.
+fn after_a_name_of(name: usize, count: usize, scale: f32) -> Vec<f32> {
+    let row = pane::layout(1, 400.0, 0.0)[0];
+    #[allow(clippy::cast_precision_loss)]
+    (0..count)
+        .map(|n| (row.label_x() + ADVANCE * (name + n) as f32 + 6.0) * scale)
+        .collect()
+}
+
+#[test]
+fn two_files_of_one_name_are_told_apart_by_their_folders() {
+    for scale in [1.0, 2.0] {
+        let dir = TempDir::new().unwrap();
+        let mut editor = dark(editor_with_paths(
+            &dir,
+            &[("alpha", "README.md"), ("be", "README.md")],
+        ));
+
+        assert_eq!(
+            folder_glyphs(&mut editor, 0, scale),
+            after_a_name_of(9, 5, scale),
+            "scale {scale}"
+        );
+        assert_eq!(
+            folder_glyphs(&mut editor, 1, scale),
+            after_a_name_of(9, 2, scale),
+            "scale {scale}"
+        );
+        let laid = editor.text_backend().texts();
+        for folder in ["alpha", "be"] {
+            assert!(laid.iter().any(|(text, _)| text == folder), "{folder}");
+        }
+    }
+}
+
+#[test]
+fn an_untitled_row_draws_no_folder() {
+    let dir = TempDir::new().unwrap();
+    let mut workspace = Workspace::new();
+    workspace.add_untitled();
+    let mut editor = dark(Editor::with_workspace(workspace, Grid::new()));
+    assert_eq!(folder_glyphs(&mut editor, 0, 1.0), Vec::<f32>::new());
+    drop(dir);
+}
+
+/// The column holds 18 of the stub's characters. The gap and three of the folder are the least
+/// worth drawing, so a name of 14 has a folder and one of 15 has none.
+#[test]
+fn the_name_keeps_priority_over_the_folder() {
+    for (name, drawn) in [(14, 3), (15, 0), (18, 0), (30, 0)] {
+        let dir = TempDir::new().unwrap();
+        let file = format!("{}.md", "a".repeat(name - 3));
+        let mut editor = dark(editor_with_paths(&dir, &[("folder", &file)]));
+        assert_eq!(
+            folder_glyphs(&mut editor, 0, 1.0),
+            after_a_name_of(name, drawn, 1.0),
+            "a name of {name}"
+        );
+    }
+}
+
+/// A long folder stops at the last character that fits whole, short of the cross.
+#[test]
+fn a_long_folder_is_cut_before_the_close_region() {
+    for scale in [1.0, 2.0] {
+        let dir = TempDir::new().unwrap();
+        let mut editor = dark(editor_with_paths(
+            &dir,
+            &[("a-very-long-folder-name", "a.md")],
+        ));
+        // 144 px, less the name's 32 and the gap's 6, holds 13 of 8.
+        let drawn = folder_glyphs(&mut editor, 0, scale);
+        assert_eq!(drawn, after_a_name_of(4, 13, scale), "scale {scale}");
+
+        let row = row_of(&editor, 0).expect("the row");
+        assert!(drawn[12] + ADVANCE * scale <= row.close_region().0 * scale);
+    }
+}

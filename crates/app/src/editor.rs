@@ -6290,7 +6290,7 @@ impl<T: TextLayout> Editor<T> {
                 pane::ICON_WIDTH,
             );
 
-            self.draw_row_label(
+            let name_width = self.draw_row_label(
                 quads,
                 &name,
                 style,
@@ -6304,9 +6304,57 @@ impl<T: TextLayout> Editor<T> {
                 scale,
                 rect.label_width(),
             );
+            self.draw_pane_folder(quads, rect, name_width, style, baseline, scale);
         }
 
         self.draw_pane_header(quads, top, pane_height, scale);
+    }
+
+    /// The folder after a row's name, in whatever the name left of the label (MDEDIT-230).
+    ///
+    /// A name that was cut leaves negative room, so draws no folder.
+    #[allow(clippy::too_many_arguments, reason = "a draw call needs its geometry")]
+    fn draw_pane_folder(
+        &mut self,
+        quads: &mut Vec<QuadInstance>,
+        rect: pane::RowRect,
+        name_width: f32,
+        style: TextStyle,
+        baseline: f32,
+        scale: f32,
+    ) {
+        let Some(folder) = self
+            .workspace
+            .tabs()
+            .get(rect.index)
+            .and_then(mdedit_session::Tab::path)
+            .and_then(pane::folder_hint)
+        else {
+            return;
+        };
+        let Some(label) = self.take_row_label(&folder, style) else {
+            return;
+        };
+        let spans: Vec<_> = label
+            .glyphs
+            .iter()
+            .map(|glyph| (glyph.pos.x, glyph.advance))
+            .collect();
+        self.row_labels.insert(label.text.clone(), label);
+
+        let room = rect.label_width() - name_width - pane::FOLDER_GAP;
+        if let Some(limit) = pane::folder_limit(&spans, room) {
+            self.draw_row_label(
+                quads,
+                &folder,
+                style,
+                rect.label_x() + name_width + pane::FOLDER_GAP,
+                baseline,
+                self.theme.pane_folder,
+                scale,
+                limit,
+            );
+        }
     }
 
     /// A row's fill and, on the active one, its accent bar.
@@ -6484,7 +6532,15 @@ impl<T: TextLayout> Editor<T> {
         }
     }
 
-    /// Draws one row label, laying it out only if this text has not been seen before.
+    /// A row label out of the cache, laid out only if this text has not been seen before. The caller
+    /// puts it back.
+    fn take_row_label(&mut self, text: &str, style: TextStyle) -> Option<Label> {
+        self.row_labels
+            .remove(text)
+            .or_else(|| self.lay_out_label(text, style))
+    }
+
+    /// Draws one row label, and returns its full width, clipped or not.
     ///
     /// The pane's equivalent of [`Self::status_label`], keyed by text rather than by slot because
     /// the rows are a list rather than a fixed pair. Taken out of the map and put back rather than
@@ -6501,24 +6557,9 @@ impl<T: TextLayout> Editor<T> {
         colour: Rgba,
         scale: f32,
         max_width: f32,
-    ) {
-        let label = if let Some(label) = self.row_labels.remove(text) {
-            label
-        } else {
-            let run = StyledRun::from_buffer(text, style, ByteSpan::empty_at(ByteOffset::ZERO));
-            let Ok(layout) = self.text.layout(&[run], f32::MAX) else {
-                return;
-            };
-            let glyphs: Vec<_> = layout.glyphs().copied().collect();
-            let width = glyphs
-                .iter()
-                .map(|glyph| glyph.pos.x + glyph.advance)
-                .fold(0.0_f32, f32::max);
-            Label {
-                text: text.to_owned(),
-                glyphs,
-                width,
-            }
+    ) -> f32 {
+        let Some(label) = self.take_row_label(text, style) else {
+            return 0.0;
         };
 
         for glyph in &label.glyphs {
@@ -6544,7 +6585,9 @@ impl<T: TextLayout> Editor<T> {
             });
         }
 
+        let width = label.width;
         self.row_labels.insert(label.text.clone(), label);
+        width
     }
 
     /// Scrolls the file pane's list. Returns whether it moved.
