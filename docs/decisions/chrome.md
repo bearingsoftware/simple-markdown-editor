@@ -26,6 +26,13 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   Rectangles only, 200 px width unchanged. The hover is cleared when a tab closes and when the pane scrolls, because the rows move under a
   still pointer; the next pointer move sets it again.
 
+- **A pane row names its file's folder after the file** (MDEDIT-230), in `pane_folder`, so three
+  `README.md`s are three different rows. The name is measured first and keeps priority: the folder
+  gets what is left, is cut at a whole glyph so it never runs under the cross, and is dropped below
+  three characters. One parent segment only; a file at a drive root shows none. Always shown rather
+  than only when names collide, so a row does not change when another file opens. `pane_folder` is its
+  own colour because `muted` is under 4.5:1 on the dark palette's hovered and active rows.
+
 - **A file-pane row shows what kind of file it is, in three shapes rather than seven.** MDEDIT-174.
   A pane of names told you nothing until you read the extension at the end of a name the pane may
   have truncated. The icon is asked of `detect::language_for` — the same answer the highlighting

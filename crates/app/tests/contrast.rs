@@ -198,6 +198,21 @@ const PAIRS: &[Pair] = &[
         ground: |t| over(t.pane_active, t.panel),
     },
     Pair {
+        what: "a pane row's folder",
+        foreground: |t| t.pane_folder,
+        ground: |t| t.panel,
+    },
+    Pair {
+        what: "a pane row's folder, hovered",
+        foreground: |t| t.pane_folder,
+        ground: |t| over(t.pane_hover, t.panel),
+    },
+    Pair {
+        what: "the active pane row's folder",
+        foreground: |t| t.pane_folder,
+        ground: |t| over(t.pane_active, t.panel),
+    },
+    Pair {
         what: "the pane's header",
         foreground: |t| t.marker,
         ground: |t| t.panel,
@@ -516,6 +531,10 @@ fn the_pane_fills_are_visible_and_its_names_outrank_markers() {
         assert!(
             ratio(theme.pane_text, theme.panel) > ratio(theme.marker, theme.panel),
             "{mode}: an inactive name is not stronger than a marker"
+        );
+        assert!(
+            ratio(theme.pane_text, theme.panel) > ratio(theme.pane_folder, theme.panel),
+            "{mode}: a folder is not weaker than the name before it"
         );
     }
 }

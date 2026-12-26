@@ -210,6 +210,9 @@ pub struct Theme {
     /// An inactive row's name in the file pane: a step up from `marker`, which is scaffolding, and
     /// a step down from `text`, which is the active row's (MDEDIT-229).
     pub pane_text: Rgba,
+    /// The folder after a row's name (MDEDIT-230): below `pane_text`, and not `muted`, which falls
+    /// under the contrast floor on the dark palette's hovered and active rows.
+    pub pane_folder: Rgba,
     /// A key in a data language.
     pub token_key: Rgba,
     /// An element name. A step up the same lavender ramp as `token_key`, not a new hue: a tag name
@@ -299,6 +302,7 @@ impl Theme {
             pane_active: Rgba::translucent(0x91, 0x84, 0xd9, 0.16),
             pane_hover: Rgba::translucent(0xe9, 0xe9, 0xed, 0.06),
             pane_text: Rgba::rgb(0xc4, 0xc6, 0xd4),
+            pane_folder: Rgba::rgb(0x9e, 0xa2, 0xb6),
             token_key: Rgba::rgb(0xa9, 0x9c, 0xf0),
             token_tag: Rgba::rgb(0xc4, 0xb9, 0xff),
             token_string: Rgba::rgb(0xa8, 0xc9, 0xb6),
@@ -350,6 +354,7 @@ impl Theme {
             pane_active: Rgba::translucent(0x5d, 0x52, 0x94, 0.12),
             pane_hover: Rgba::translucent(0x29, 0x2b, 0x31, 0.06),
             pane_text: Rgba::rgb(0x3f, 0x42, 0x50),
+            pane_folder: Rgba::rgb(0x59, 0x5d, 0x6c),
             token_key: Rgba::rgb(0x5d, 0x52, 0x94),
             token_tag: Rgba::rgb(0x43, 0x36, 0x82),
             token_string: Rgba::rgb(0x3f, 0x6b, 0x52),

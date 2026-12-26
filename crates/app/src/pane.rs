@@ -14,6 +14,8 @@
 //! both [`layout`] and [`hit_test`] rather than something either of them remembers. The two cannot
 //! disagree about where a row is if neither of them knows.
 
+use std::path::Path;
+
 /// Width of the pane.
 ///
 /// Fixed rather than proportional. A pane that grew with the window would make the wrapping width
@@ -45,6 +47,35 @@ const CLOSE_WIDTH: f32 = 24.0;
 /// icon is eighteen pixels a name no longer has. That is what makes MDEDIT-121's truncation the thing
 /// to keep honest — the name must be measured against what is left, not against what used to be there.
 pub const ICON_WIDTH: f32 = 18.0;
+
+/// The fewest characters of a folder worth drawing, unless the whole name is shorter (MDEDIT-230).
+const FOLDER_MIN_GLYPHS: usize = 3;
+
+/// What tells apart two rows with one file name: the folder the file is in (MDEDIT-230).
+///
+/// The last component of the parent only. A file at a drive's root, or a path with no directory in
+/// it, has none.
+#[must_use]
+pub fn folder_hint(path: &Path) -> Option<String> {
+    Some(path.parent()?.file_name()?.to_string_lossy().into_owned())
+}
+
+/// How far a folder may be drawn in the `room` its row's name left, as the position of the last
+/// glyph that fits whole, or `None` if too few do to be worth drawing.
+///
+/// `glyphs` are `(x, advance)` in order. Whole glyphs, unlike a name's truncation, because the cross
+/// starts where the label column ends and a long folder would run under it on every such row.
+#[must_use]
+pub fn folder_limit(glyphs: &[(f32, f32)], room: f32) -> Option<f32> {
+    let fitting = glyphs
+        .iter()
+        .take_while(|(x, advance)| x + advance <= room)
+        .count();
+    if fitting < glyphs.len().min(FOLDER_MIN_GLYPHS) {
+        return None;
+    }
+    glyphs[..fitting].last().map(|(x, _)| *x)
+}
 
 /// What the right-hand slot of a row shows (MDEDIT-229).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -240,7 +271,73 @@ pub fn hit_test(rects: &[RowRect], x: f32, y: f32) -> Option<Hit> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEADER_HEIGHT, Marker, ROW_HEIGHT, in_header, layout, marker, max_scroll, reveal};
+    use std::path::Path;
+
+    use super::{
+        HEADER_HEIGHT, Marker, ROW_HEIGHT, folder_hint, folder_limit, in_header, layout, marker,
+        max_scroll, reveal,
+    };
+
+    #[test]
+    fn the_hint_is_the_parent_folders_own_name() {
+        assert_eq!(
+            folder_hint(Path::new("/proj/docs/README.md")).as_deref(),
+            Some("docs")
+        );
+        assert_eq!(
+            folder_hint(Path::new("docs/README.md")).as_deref(),
+            Some("docs")
+        );
+    }
+
+    #[test]
+    fn a_file_with_no_named_parent_has_no_hint() {
+        assert_eq!(folder_hint(Path::new("/a.md")), None);
+        assert_eq!(folder_hint(Path::new("a.md")), None);
+        assert_eq!(folder_hint(Path::new("../a.md")), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_path_is_read_and_a_drive_root_has_no_hint() {
+        assert_eq!(
+            folder_hint(Path::new(r"C:\proj\docs\README.md")).as_deref(),
+            Some("docs")
+        );
+        assert_eq!(folder_hint(Path::new(r"C:\a.md")), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_that_is_not_unicode_is_read_lossily() {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+
+        let folder = OsString::from_wide(&[u16::from(b'a'), 0xD800]);
+        assert_eq!(
+            folder_hint(&Path::new(&folder).join("x.md")).as_deref(),
+            Some("a\u{FFFD}")
+        );
+    }
+
+    #[test]
+    fn a_folder_is_cut_at_the_last_whole_glyph() {
+        let five = [0.0, 8.0, 16.0, 24.0, 32.0].map(|x| (x, 8.0));
+        assert_eq!(folder_limit(&five, 100.0), Some(32.0));
+        assert_eq!(folder_limit(&five, 40.0), Some(32.0));
+        assert_eq!(folder_limit(&five, 39.0), Some(24.0));
+        assert_eq!(folder_limit(&five, 24.0), Some(16.0));
+        assert_eq!(folder_limit(&five, 23.0), None);
+        assert_eq!(folder_limit(&five, -50.0), None);
+    }
+
+    #[test]
+    fn a_folder_shorter_than_the_minimum_needs_only_itself() {
+        let two = [(0.0, 8.0), (8.0, 8.0)];
+        assert_eq!(folder_limit(&two, 16.0), Some(8.0));
+        assert_eq!(folder_limit(&two, 15.0), None);
+        assert_eq!(folder_limit(&[], 100.0), None);
+    }
 
     #[test]
     fn the_first_row_starts_below_the_header() {
