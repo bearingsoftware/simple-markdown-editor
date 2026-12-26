@@ -16,12 +16,40 @@
 
 use std::path::Path;
 
-/// Width of the pane.
+/// Width of the pane until its edge is dragged, and after a double-click on it (MDEDIT-232).
 ///
-/// Fixed rather than proportional. A pane that grew with the window would make the wrapping width
-/// depend on it, and every cached layout is keyed by that width — so resizing the window would
-/// invalidate the whole layout cache twice over instead of once.
-pub const PANE_WIDTH: f32 = 200.0;
+/// A width in pixels rather than a share of the window. A pane that grew with the window would make
+/// the wrapping width depend on it twice over, and every cached layout is keyed by that width.
+pub const DEFAULT_WIDTH: f32 = 200.0;
+
+/// Narrowest the edge can be dragged to.
+pub const MIN_WIDTH: f32 = 140.0;
+
+/// Widest the edge can be dragged to.
+pub const MAX_WIDTH: f32 = 480.0;
+
+/// How far inside the edge a press still takes hold of it. Small, so the close cross keeps its own.
+pub const EDGE_INSIDE: f32 = 2.0;
+
+/// And how far outside, over the document's margin.
+pub const EDGE_OUTSIDE: f32 = 3.0;
+
+/// The width to draw: the chosen one, but never more than half the window.
+///
+/// The cap wins over [`MIN_WIDTH`] in a tiny window, so this is a `min` and not a `clamp`, which
+/// panics when its bounds cross.
+#[must_use]
+pub fn drawn_width(chosen: f32, window: f32) -> f32 {
+    chosen.min(window / 2.0).max(0.0)
+}
+
+/// Whether a point is on the pane's right edge, where a press resizes it.
+///
+/// `y` is relative to the pane's top; `width` and `height` are the pane's own.
+#[must_use]
+pub fn on_edge(x: f32, y: f32, width: f32, height: f32) -> bool {
+    (width - EDGE_INSIDE..width + EDGE_OUTSIDE).contains(&x) && (0.0..height).contains(&y)
+}
 
 /// Height of one row.
 pub const ROW_HEIGHT: f32 = 28.0;
@@ -52,7 +80,7 @@ const CLOSE_WIDTH: f32 = 24.0;
 
 /// The column a row's type icon sits in, its gap included (MDEDIT-174).
 ///
-/// It comes off the name's width, which is the whole of its cost: the pane is a fixed 200 px, so an
+/// It comes off the name's width, which is the whole of its cost: the pane is narrow, so an
 /// icon is eighteen pixels a name no longer has. That is what makes MDEDIT-121's truncation the thing
 /// to keep honest — the name must be measured against what is left, not against what used to be there.
 pub const ICON_WIDTH: f32 = 18.0;
@@ -130,6 +158,8 @@ pub struct RowRect {
     pub index: usize,
     /// Top edge, relative to the top of the pane, header included, and already scrolled.
     pub y: f32,
+    /// The pane's width when the row was laid out.
+    pub width: f32,
 }
 
 impl RowRect {
@@ -154,13 +184,13 @@ impl RowRect {
     /// Width available to the label, before the close region.
     #[must_use]
     pub fn label_width(&self) -> f32 {
-        (PANE_WIDTH - LABEL_PADDING - ICON_WIDTH - CLOSE_WIDTH).max(0.0)
+        (self.width - LABEL_PADDING - ICON_WIDTH - CLOSE_WIDTH).max(0.0)
     }
 
     /// The close region, as `(x, width)`.
     #[must_use]
     pub fn close_region(&self) -> (f32, f32) {
-        (PANE_WIDTH - CLOSE_WIDTH, CLOSE_WIDTH)
+        (self.width - CLOSE_WIDTH, CLOSE_WIDTH)
     }
 
     /// Whether `x` falls on the close region rather than the body.
@@ -226,7 +256,7 @@ pub fn reveal(scroll: f32, index: usize, visible_height: f32) -> f32 {
 /// `scroll` is how far down the list has been moved, and is clamped by the caller — a stale offset
 /// produces an empty list rather than a panic.
 #[must_use]
-pub fn layout(count: usize, visible_height: f32, scroll: f32) -> Vec<RowRect> {
+pub fn layout(count: usize, visible_height: f32, scroll: f32, width: f32) -> Vec<RowRect> {
     let mut rects = Vec::new();
     if visible_height <= 0.0 {
         return rects;
@@ -251,6 +281,7 @@ pub fn layout(count: usize, visible_height: f32, scroll: f32) -> Vec<RowRect> {
         rects.push(RowRect {
             index,
             y: HEADER_HEIGHT + top,
+            width,
         });
     }
 
@@ -272,10 +303,13 @@ pub enum Hit {
 /// because it sits inside the row and the body would otherwise swallow it — as in the strip.
 #[must_use]
 pub fn hit_test(rects: &[RowRect], x: f32, y: f32) -> Option<Hit> {
-    if !(0.0..PANE_WIDTH).contains(&x) || y < HEADER_HEIGHT {
+    if y < HEADER_HEIGHT {
         return None;
     }
     let rect = rects.iter().find(|rect| rect.contains(y))?;
+    if !(0.0..rect.width).contains(&x) {
+        return None;
+    }
     if rect.is_close(x) {
         Some(Hit::Close(rect.index))
     } else {
@@ -288,8 +322,8 @@ mod tests {
     use std::path::Path;
 
     use super::{
-        HEADER_HEIGHT, Marker, ROW_HEIGHT, folder_hint, folder_limit, in_header, layout, marker,
-        max_scroll, reveal,
+        DEFAULT_WIDTH, HEADER_HEIGHT, Marker, ROW_HEIGHT, folder_hint, folder_limit, in_header,
+        layout, marker, max_scroll, reveal,
     };
 
     #[test]
@@ -355,12 +389,15 @@ mod tests {
 
     #[test]
     fn the_first_row_starts_below_the_header() {
-        assert_eq!(layout(3, ROW_HEIGHT * 3.0, 0.0)[0].y, HEADER_HEIGHT);
+        assert_eq!(
+            layout(3, ROW_HEIGHT * 3.0, 0.0, DEFAULT_WIDTH)[0].y,
+            HEADER_HEIGHT
+        );
     }
 
     #[test]
     fn a_row_scrolled_under_the_header_is_not_hit() {
-        let rows = layout(10, ROW_HEIGHT * 3.0, ROW_HEIGHT / 2.0);
+        let rows = layout(10, ROW_HEIGHT * 3.0, ROW_HEIGHT / 2.0, DEFAULT_WIDTH);
         assert!(rows[0].y < HEADER_HEIGHT);
         assert_eq!(super::hit_test(&rows, 20.0, HEADER_HEIGHT - 1.0), None);
     }
@@ -369,7 +406,7 @@ mod tests {
     #[allow(clippy::expect_used)]
     fn the_last_row_is_whole_at_max_scroll() {
         let visible = ROW_HEIGHT * 3.5;
-        let rows = layout(10, visible, max_scroll(10, visible));
+        let rows = layout(10, visible, max_scroll(10, visible), DEFAULT_WIDTH);
         let last = rows.last().expect("rows");
         assert_eq!(last.index, 9);
         assert_eq!(last.bottom(), HEADER_HEIGHT + visible);
@@ -377,7 +414,7 @@ mod tests {
 
     #[test]
     fn the_first_pixel_below_the_header_is_the_first_row() {
-        let rows = layout(3, ROW_HEIGHT * 3.0, 0.0);
+        let rows = layout(3, ROW_HEIGHT * 3.0, 0.0, DEFAULT_WIDTH);
         assert_eq!(
             super::hit_test(&rows, 20.0, HEADER_HEIGHT),
             Some(super::Hit::Select(0))

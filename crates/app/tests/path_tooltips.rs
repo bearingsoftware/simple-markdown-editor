@@ -97,7 +97,7 @@ fn on_row(editor: &Editor<Grid>, index: usize) -> (f32, f32) {
         .find(|rect| rect.index == index)
         .unwrap_or_else(|| panic!("row {index} is in the pane"));
     (
-        pane::PANE_WIDTH / 2.0,
+        pane::DEFAULT_WIDTH / 2.0,
         toolbar::HEIGHT + rect.y + pane::ROW_HEIGHT / 2.0,
     )
 }

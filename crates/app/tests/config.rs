@@ -329,9 +329,52 @@ fn the_config_has_exactly_these_fields_and_none_of_them_is_a_path() {
 
     assert_eq!(
         keys,
-        ["chrome", "line_numbers", "theme", "zoom"],
+        ["chrome", "line_numbers", "pane_width", "theme", "zoom"],
         "a field was added or renamed. If it names a path, see the module docs: the config file is \
          read-only by design and untrusted by rule, and a path in it is a path this process would \
          open on somebody else's say-so"
     );
+}
+
+#[test]
+fn a_pane_width_round_trips() {
+    let dir = TempDir::new().unwrap();
+    let mut settings = open(&dir);
+    settings.update(|config| config.pane_width = 312.0);
+    assert!(settings.flush());
+    assert_eq!(open(&dir).config().pane_width, 312.0);
+}
+
+#[test]
+fn a_pane_width_out_of_range_is_brought_back() {
+    for (written_as, read_as) in [
+        ("0", 140.0),
+        ("-50", 140.0),
+        ("139", 140.0),
+        ("481", 480.0),
+        ("1e30", 480.0),
+        ("1e39", 200.0),
+        ("\"wide\"", 200.0),
+        ("null", 200.0),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let path = written(&dir, &format!("{{\"pane_width\":{written_as}}}"));
+        assert_eq!(Config::load_from(&path).pane_width, read_as, "{written_as}");
+    }
+}
+
+#[test]
+fn a_pane_width_that_is_not_a_number_is_the_default() {
+    for width in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let mut settings = mdedit_app::config::Settings::nowhere();
+        settings.update(|config| config.pane_width = width);
+        assert_eq!(settings.config().pane_width, 200.0, "{width}");
+    }
+}
+
+#[test]
+fn an_old_file_without_a_pane_width_is_the_default_width() {
+    let dir = TempDir::new().unwrap();
+    let path = written(&dir, r#"{"zoom":1.5}"#);
+    assert_eq!(Config::load_from(&path).pane_width, 200.0);
 }

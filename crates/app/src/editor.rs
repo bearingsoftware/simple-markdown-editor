@@ -308,6 +308,14 @@ struct MarkAt {
     at: Placement,
 }
 
+/// A hold on the file pane's edge.
+struct PaneDrag {
+    /// How far right of the edge the press landed, so the edge does not jump to the pointer.
+    grab: f32,
+    pressed_at: f32,
+    moved: bool,
+}
+
 /// A short string of chrome, laid out and kept until it changes.
 #[derive(Debug, Clone)]
 struct Label {
@@ -1000,6 +1008,13 @@ pub struct Editor<T: TextLayout> {
     /// How far the pane's list has been scrolled. Its own, not the document's — the two scroll
     /// independently, which is the point of a pane that can hold more files than fit.
     pane_scroll: f32,
+    /// The pane's chosen width, live while its edge is dragged. What is drawn is
+    /// [`Editor::pane_width`].
+    pane_chosen_width: f32,
+    /// The hold on the pane's edge, while the button is down on it (MDEDIT-232).
+    pane_drag: Option<PaneDrag>,
+    /// Counts presses on the pane's edge, apart from the document's run.
+    pane_clicks: Clicks,
     /// The row the pointer is on, for its fill and its close cross (MDEDIT-229).
     pane_hover: Option<usize>,
     /// The active file the pane last scrolled to show. The reveal keys on a change of active file,
@@ -1353,6 +1368,9 @@ impl<T: TextLayout> Editor<T> {
             scrollbar: None,
             thumb_grab: None,
             clicks: Clicks::default(),
+            pane_chosen_width: pane::DEFAULT_WIDTH,
+            pane_drag: None,
+            pane_clicks: Clicks::default(),
             granularity: Granularity::default(),
             anchor_span: None,
             dragging: false,
@@ -1433,6 +1451,7 @@ impl<T: TextLayout> Editor<T> {
     pub fn with_config(&mut self, config: Config) {
         self.config = config;
         self.chrome = config.chrome;
+        self.pane_chosen_width = config.pane_width;
         // The palette first, because it replaces the theme wholesale — and then the zoom into it, so
         // a document opens at the size it was last read at. Both are applied here rather than left
         // for the first keypress: an editor that opened dark and turned light on its second frame
@@ -4131,8 +4150,7 @@ impl<T: TextLayout> Editor<T> {
         // picture scrolled off has to stop being drawn.
         self.forget_last_frames_pictures();
         // Everything the chrome has not taken. One place decides it; see `crate::content`.
-        self.window_height = height / scale;
-        self.content = ContentRect::new(width / scale, height / scale, MARGIN, self.insets());
+        self.take_window_size(width / scale, height / scale);
         let content = self.content;
         let visible = content.height();
         let mut frame = self.measure(self.wrap_width());
@@ -4278,6 +4296,13 @@ impl<T: TextLayout> Editor<T> {
 
         self.finish_frame(frame);
         quads
+    }
+
+    /// Takes the window's logical size, and from it what the chrome leaves the document.
+    fn take_window_size(&mut self, width: f32, height: f32) {
+        self.window_width = width;
+        self.window_height = height;
+        self.content = ContentRect::new(width, height, MARGIN, self.insets());
     }
 
     /// Keeps what a frame measured, and gives the pointer its shape from it.
@@ -4990,17 +5015,11 @@ impl<T: TextLayout> Editor<T> {
                         )
                     })
             }
-            Hovered::Row(index) => {
-                self.row_rects
-                    .iter()
-                    .find(|rect| rect.index == index)
-                    .map(|rect| {
-                        (
-                            pane::PANE_WIDTH / 2.0,
-                            self.toolbar_height() + rect.bottom(),
-                        )
-                    })
-            }
+            Hovered::Row(index) => self
+                .row_rects
+                .iter()
+                .find(|rect| rect.index == index)
+                .map(|rect| (rect.width / 2.0, self.toolbar_height() + rect.bottom())),
         }
     }
 
@@ -5029,7 +5048,6 @@ impl<T: TextLayout> Editor<T> {
             })
             .collect();
         let logical_width = width / scale;
-        self.window_width = logical_width;
         // MDEDIT-116: `overflowing` rather than `layout`, and the difference is that what does not
         // fit is reported rather than dropped on the floor.
         let row = toolbar::overflowing(&actions, &widths, logical_width);
@@ -5884,7 +5902,7 @@ impl<T: TextLayout> Editor<T> {
     /// Width the file pane occupies, which is nothing unless it is the chrome in use.
     fn pane_width(&self) -> f32 {
         if self.chrome == Chrome::Pane && !self.workspace.tabs().is_empty() {
-            pane::PANE_WIDTH
+            pane::drawn_width(self.pane_chosen_width, self.window_width)
         } else {
             0.0
         }
@@ -6226,18 +6244,14 @@ impl<T: TextLayout> Editor<T> {
         self.pane_scroll = self
             .pane_scroll
             .clamp(0.0, pane::max_scroll(count, visible));
-        self.row_rects = pane::layout(count, visible, self.pane_scroll);
+        let width = self.pane_width();
+        self.row_rects = pane::layout(count, visible, self.pane_scroll, width);
 
         // `panel`, not `strip`: MDEDIT-72's palette has a raised surface, and the pane is one. The
         // strip is the ground *behind* tabs, which is a different thing that happened to be the
         // only dark chrome colour there was.
         quads.push(Self::solid(
-            [
-                0.0,
-                top * scale,
-                pane::PANE_WIDTH * scale,
-                pane_height * scale,
-            ],
+            [0.0, top * scale, width * scale, pane_height * scale],
             self.theme.panel,
         ));
 
@@ -6386,7 +6400,7 @@ impl<T: TextLayout> Editor<T> {
                 [
                     pane::PILL_INSET_X * scale,
                     y * scale,
-                    (pane::PANE_WIDTH - pane::PILL_INSET_X * 2.0) * scale,
+                    (rect.width - pane::PILL_INSET_X * 2.0) * scale,
                     height * scale,
                 ],
                 if is_active {
@@ -6421,13 +6435,9 @@ impl<T: TextLayout> Editor<T> {
         scale: f32,
     ) {
         let count = self.workspace.tabs().len();
+        let width = self.pane_width();
         quads.push(Self::solid(
-            [
-                0.0,
-                top * scale,
-                pane::PANE_WIDTH * scale,
-                pane::HEADER_HEIGHT * scale,
-            ],
+            [0.0, top * scale, width * scale, pane::HEADER_HEIGHT * scale],
             self.theme.panel,
         ));
         let title = format!("OPEN FILES · {count}");
@@ -6439,12 +6449,12 @@ impl<T: TextLayout> Editor<T> {
             top + pane::HEADER_HEIGHT * 0.65,
             self.theme.marker,
             scale,
-            pane::PANE_WIDTH - 14.0,
+            width - 14.0,
         );
         let divider = scale.round().max(1.0);
         quads.push(Self::solid(
             [
-                pane::PANE_WIDTH * scale - divider,
+                width * scale - divider,
                 top * scale,
                 divider,
                 pane_height * scale,
@@ -6741,8 +6751,14 @@ impl<T: TextLayout> Editor<T> {
         if self.thumb_grab.is_some() {
             return Pointer::Arrow;
         }
+        if self.pane_drag.is_some() {
+            return Pointer::Resize;
+        }
         if self.dragging {
             return Pointer::Text;
+        }
+        if self.pane_edge_takes(x, y) {
+            return Pointer::Resize;
         }
 
         // **A dialog is modal, so every point in the window is the dialog's** — inside it a click
@@ -6823,6 +6839,7 @@ impl<T: TextLayout> Editor<T> {
                 Pointer::Arrow => CursorIcon::Default,
                 Pointer::Text => CursorIcon::Text,
                 Pointer::Hand => CursorIcon::Pointer,
+                Pointer::Resize => CursorIcon::ColResize,
             });
         }
         true
@@ -6877,6 +6894,12 @@ impl<T: TextLayout> Editor<T> {
         // and asking it about a click would make the text under it unclickable, which is how "it is
         // only a tooltip" ends in a control nobody can press.
         let dismissed = self.dismiss_tooltip();
+
+        if self.pane_edge_takes(x, y) {
+            self.press_pane_edge(x, y);
+            return true;
+        }
+        self.pane_clicks.reset();
 
         // **The dialog is above everything, and swallows a click even where it has no control**
         // (MDEDIT-129). That last part is what makes it modal rather than merely topmost: a click on
@@ -7063,12 +7086,100 @@ impl<T: TextLayout> Editor<T> {
         true
     }
 
+    /// Whether a left press at a window position takes hold of the pane's edge.
+    ///
+    /// The panels above it in [`click`](Self::click)'s order are excluded here, so that the click
+    /// and [`pointer_at`](Self::pointer_at) ask one question. The find panel is not among them:
+    /// it never reaches left of the text, which starts past the edge's zone.
+    fn pane_edge_takes(&self, x: f32, y: f32) -> bool {
+        self.dialog.is_none()
+            && self.open_menu.is_none()
+            && scrollbar::hit_test(self.scrollbar, x, y).is_none()
+            && self.on_pane_edge(x, y)
+    }
+
+    /// Whether a window position is on the edge of a shown pane, whatever is drawn over it.
+    fn on_pane_edge(&self, x: f32, y: f32) -> bool {
+        let width = self.pane_width();
+        let top = self.toolbar_height();
+        width > 0.0
+            && pane::on_edge(
+                x,
+                y - top,
+                width,
+                self.window_height - status::BAR_HEIGHT - top,
+            )
+    }
+
+    /// Takes hold of the pane's edge, or on a double-click puts the pane back to its own width.
+    fn press_pane_edge(&mut self, x: f32, y: f32) {
+        self.clicks.reset();
+        self.set_pane_hover(None);
+        if self.pane_clicks.press(Instant::now(), x, y) == 2 {
+            self.pane_clicks.reset();
+            self.pane_chosen_width = pane::DEFAULT_WIDTH;
+            self.save_pane_width();
+            return;
+        }
+        self.pane_drag = Some(PaneDrag {
+            grab: x - self.pane_width(),
+            pressed_at: x,
+            moved: false,
+        });
+    }
+
+    /// Follows the pointer with the pane's edge, if it is held. Returns whether it is.
+    fn drag_pane_edge(&mut self, x: f32) -> bool {
+        let Some(drag) = self.pane_drag.as_mut() else {
+            return false;
+        };
+        // Until the pointer has moved along x, a capped pane must keep the width it was given.
+        #[allow(
+            clippy::float_cmp,
+            reason = "the same event coordinate, or a different one"
+        )]
+        let still = !drag.moved && x == drag.pressed_at;
+        if !still {
+            drag.moved = true;
+            self.pane_chosen_width = (x - drag.grab).clamp(pane::MIN_WIDTH, pane::MAX_WIDTH);
+            self.pane_clicks.reset();
+        }
+        true
+    }
+
+    /// Lets go of the pane's edge, and remembers the width if it was dragged.
+    fn end_pane_drag(&mut self) {
+        if self.pane_drag.take().is_some_and(|drag| drag.moved) {
+            self.save_pane_width();
+        }
+    }
+
+    fn save_pane_width(&mut self) {
+        let width = self.pane_chosen_width;
+        self.update_settings(|config| config.pane_width = width);
+    }
+
+    /// The left button has come up, which ends whichever drag it was holding.
+    ///
+    /// Public so a test can release as the window does.
+    pub fn release_left(&mut self) {
+        self.dragging = false;
+        // A thumb drag captures the pointer for as long as the button is down — the pointer leaves
+        // the bar's x almost immediately on any real drag, and letting that end the drag would make
+        // the bar unusable. Releasing anywhere ends it.
+        self.thumb_grab = None;
+        self.end_pane_drag();
+        let _ = self.refresh_pointer();
+    }
+
     /// Continues whichever drag is in progress, if either is.
     ///
     /// The thumb first, and exclusively: the two cannot both be happening, and testing the text
     /// drag first would let a thumb drag that wandered over the document start selecting it.
-    fn on_pointer_moved(&mut self, point: (f32, f32)) {
-        if self.drag_thumb(point.1) {
+    ///
+    /// Public so a test can drag without a window, after [`move_pointer`](Self::move_pointer).
+    pub fn on_pointer_moved(&mut self, point: (f32, f32)) {
+        if self.drag_thumb(point.1) || self.drag_pane_edge(point.0) {
             if let Some(window) = self.window.as_ref() {
                 window.request_redraw();
             }
@@ -7128,13 +7239,15 @@ impl<T: TextLayout> Editor<T> {
         self.hovered_row = None;
         self.hovered_cell = None;
 
+        // On the pane's edge a press resizes, so no row under it is offered.
+        let on_edge = self.pane_edge_takes(x, y);
         let row = match self.pane_hit(x, y) {
-            Some(pane::Hit::Select(index) | pane::Hit::Close(index)) => Some(index),
-            None => None,
+            Some(pane::Hit::Select(index) | pane::Hit::Close(index)) if !on_edge => Some(index),
+            _ => None,
         };
         let row_changed = self.set_pane_hover(row);
 
-        let over = self.hoverable(x, y);
+        let over = if on_edge { None } else { self.hoverable(x, y) };
 
         if over == self.hovered {
             return row_changed;
@@ -7795,6 +7908,7 @@ impl<T: TextLayout> Editor<T> {
     /// not where Win32 calls live. See [`crate::clicks`] for why it is a setting worth honouring.
     pub fn with_double_click_interval(&mut self, interval: std::time::Duration) {
         self.clicks = Clicks::with_interval(interval);
+        self.pane_clicks = Clicks::with_interval(interval);
     }
 
     /// Resolves a click in the file pane.
@@ -7822,7 +7936,7 @@ impl<T: TextLayout> Editor<T> {
     /// Whether a window position is on the pane's header.
     fn in_pane_header(&self, x: f32, y: f32) -> bool {
         self.pane_width() > 0.0
-            && (0.0..pane::PANE_WIDTH).contains(&x)
+            && (0.0..self.pane_width()).contains(&x)
             && pane::in_header(y - self.toolbar_height())
     }
 
@@ -11832,6 +11946,9 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
             // Coming back to the window is when an external edit has almost always happened: the
             // user went away, something ran, and they returned. See `check_disk`.
             WindowEvent::Focused(true) => self.on_focus(),
+            // A release that happens in another window never arrives, and would leave the pane
+            // following the pointer.
+            WindowEvent::Focused(false) => self.end_pane_drag(),
             // The value it carries is deliberately ignored. See `follow_system_appearance`.
             WindowEvent::ThemeChanged(_) => self.follow_system_appearance(),
             WindowEvent::Resized(size) => {
@@ -11886,13 +12003,7 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
                 state: ElementState::Released,
                 button: MouseButton::Left,
                 ..
-            } => {
-                self.dragging = false;
-                // A thumb drag captures the pointer for as long as the button is down — the pointer
-                // leaves the bar's x almost immediately on any real drag, and letting that end the
-                // drag would make the bar unusable. Releasing anywhere ends it.
-                self.thumb_grab = None;
-            }
+            } => self.release_left(),
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
                 button,

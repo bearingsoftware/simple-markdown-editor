@@ -23,9 +23,16 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   so it cannot reach the document. The active row is a 3 px `tab_modified` bar over `pane_active`;
   the hovered row (`Editor::pane_hover`, set in `hover`) gets `pane_hover`. The cross shows only on
   the hovered or active row (`pane::marker`), the dot always; the close region stays on every row.
-  200 px width unchanged. The fills became rounded pills on MDEDIT-231 (see
+  200 px width unchanged (until MDEDIT-232). The fills became rounded pills on MDEDIT-231 (see
   [rendering](rendering.md)). The hover is cleared when a tab closes and when the pane scrolls,
   because the rows move under a still pointer; the next pointer move sets it again.
+
+- **The pane's edge is dragged to resize it** (MDEDIT-232). The chosen width is a setting, clamped to
+  140–480 px; what is drawn is also capped at half the window, without the setting changing. The grab
+  zone is 2 px inside the edge and 3 px outside, so the close cross keeps its own. `click` and
+  `pointer_at` ask one predicate (`Editor::pane_edge_takes`). The width is saved on release only, a
+  double-click puts it back to 200, and losing focus ends the drag, because the release may then
+  never arrive. The document keeps its place by the same anchor a window resize relies on.
 
 - **A pane row names its file's folder after the file** (MDEDIT-230), in `pane_folder`, so three
   `README.md`s are three different rows. The name is measured first and keeps priority: the folder
@@ -67,7 +74,7 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   `pane.rs` into `file_icon.rs` because it stopped being the pane's, and `tabs` depending on `pane`
   for it would have been the wrong way round.
 
-  **Where the column comes from is the one thing that differs.** The pane is a fixed 200 px, so its
+  **Where the column comes from is the one thing that differs.** The pane's width is set, so its
   icon had to come off the name. A tab is sized from its name, so `tabs::layout` adds `ICON_WIDTH`
   *after* the clamp: the 70–200 px bounds still describe the name's room, every name keeps exactly
   what it had, and the eighteen pixels are paid in how many tabs fit instead. That trade is the right
@@ -125,8 +132,7 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   call into the window per event.
 
   Not done: a hand over a link, until something follows one — a hand promising an action that does
-  not happen is worse than the arrow. Nor a resize shape on the file pane's edge, which is a fixed
-  width, nor a busy pointer, since nothing blocks the UI thread long enough to need one (MDEDIT-151).
+  not happen is worse than the arrow. Nor a busy pointer, since nothing blocks the UI thread long enough to need one (MDEDIT-151).
 - **There is a File, Edit, View and Help menu, a status bar, a scrollbar, a right-click context menu,
   a formatting bar, and the open files shown either as a tab strip or as a left pane.** Every view
   toggle now has a menu item as well as a chord.

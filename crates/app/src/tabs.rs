@@ -25,7 +25,7 @@ const MIN_TAB_WIDTH: f32 = 70.0;
 /// The column a tab's type icon sits in, its gap included (MDEDIT-178).
 ///
 /// **Added to the tab, not taken from its name**, which is where the strip parts company with the
-/// pane (MDEDIT-174). The pane is a fixed 200 px, so its icon had to come off the name; a tab is
+/// pane (MDEDIT-174). The pane's width is set, so its icon had to come off the name; a tab is
 /// sized from its name, so the icon can go on top and every name keeps the room it had. The cost
 /// moves to the strip instead: eighteen pixels a tab, so fewer tabs fit before [`layout`] stops.
 pub const ICON_WIDTH: f32 = 18.0;

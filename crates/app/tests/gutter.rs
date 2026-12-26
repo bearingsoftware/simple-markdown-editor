@@ -412,7 +412,7 @@ fn a_number_sits_beside_the_text_whether_or_not_the_pane_is_showing() {
     let pane_left = with_pane.content_rect().left_edge();
 
     assert!(
-        pane_left > mdedit_app::pane::PANE_WIDTH,
+        pane_left > mdedit_app::pane::DEFAULT_WIDTH,
         "the document should start beyond the pane and its gutter"
     );
     assert_eq!(
@@ -441,8 +441,8 @@ fn a_number_is_drawn_clear_of_the_pane() {
 
     let right = number_right_with_chrome(&mut editor);
     assert!(
-        right > mdedit_app::pane::PANE_WIDTH,
+        right > mdedit_app::pane::DEFAULT_WIDTH,
         "a number ends at {right}, inside the pane's {}px band — it would be painted over",
-        mdedit_app::pane::PANE_WIDTH
+        mdedit_app::pane::DEFAULT_WIDTH
     );
 }

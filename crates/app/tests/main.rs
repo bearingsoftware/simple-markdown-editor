@@ -74,6 +74,7 @@ mod marker_colours;
 mod mode;
 mod open;
 mod pane;
+mod pane_resize_cost;
 mod path_tooltips;
 mod plain;
 mod pointer;

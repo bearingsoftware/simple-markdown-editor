@@ -581,7 +581,7 @@ fn a_middle_click_closes_a_row_in_the_pane() {
     let row = editor.row_rects()[1];
     let doomed = editor.workspace().tabs()[row.index].display_name();
     let middle = toolbar::HEIGHT + row.y + mdedit_app::pane::ROW_HEIGHT / 2.0;
-    assert!(editor.middle_click(mdedit_app::pane::PANE_WIDTH / 2.0, middle));
+    assert!(editor.middle_click(mdedit_app::pane::DEFAULT_WIDTH / 2.0, middle));
     assert_eq!(editor.workspace().tabs().len(), open - 1);
     assert!(
         !editor

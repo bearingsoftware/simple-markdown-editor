@@ -20,4 +20,6 @@ pub enum Pointer {
     /// Over something a click *presses*. A task's box is the only one (MDEDIT-142); a link is
     /// deliberately not, because nothing follows a link yet and a hand would promise that it did.
     Hand,
+    /// Over the file pane's edge, or dragging it (MDEDIT-232).
+    Resize,
 }
