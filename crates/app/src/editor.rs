@@ -6332,11 +6332,6 @@ impl<T: TextLayout> Editor<T> {
         else {
             return;
         };
-        let Some(space) = self.take_row_label(" ", style) else {
-            return;
-        };
-        let gap = space.width;
-        self.row_labels.insert(space.text.clone(), space);
         let Some(label) = self.take_row_label(&folder, style) else {
             return;
         };
@@ -6347,13 +6342,13 @@ impl<T: TextLayout> Editor<T> {
             .collect();
         self.row_labels.insert(label.text.clone(), label);
 
-        let room = rect.label_width() - name_width - gap;
+        let room = rect.label_width() - name_width - pane::FOLDER_GAP;
         if let Some(limit) = pane::folder_limit(&spans, room) {
             self.draw_row_label(
                 quads,
                 &folder,
                 style,
-                rect.label_x() + name_width + gap,
+                rect.label_x() + name_width + pane::FOLDER_GAP,
                 baseline,
                 self.theme.pane_folder,
                 scale,

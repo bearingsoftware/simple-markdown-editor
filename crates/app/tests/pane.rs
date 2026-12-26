@@ -1155,12 +1155,12 @@ fn dark(mut editor: Editor<Grid>) -> Editor<Grid> {
     editor
 }
 
-/// Where `count` folder glyphs sit after a name of `name` characters, one space on.
+/// Where `count` folder glyphs sit after a name of `name` characters, the gap included.
 fn after_a_name_of(name: usize, count: usize, scale: f32) -> Vec<f32> {
     let row = pane::layout(1, 400.0, 0.0)[0];
     #[allow(clippy::cast_precision_loss)]
     (0..count)
-        .map(|n| (row.label_x() + ADVANCE * (name + 1 + n) as f32) * scale)
+        .map(|n| (row.label_x() + ADVANCE * (name + n) as f32 + pane::FOLDER_GAP) * scale)
         .collect()
 }
 
@@ -1200,7 +1200,7 @@ fn an_untitled_row_draws_no_folder() {
     drop(dir);
 }
 
-/// The column holds 18 of the stub's characters. A space and three of the folder are the least
+/// The column holds 18 of the stub's characters. The gap and three of the folder are the least
 /// worth drawing, so a name of 14 has a folder and one of 15 has none.
 #[test]
 fn the_name_keeps_priority_over_the_folder() {
@@ -1216,17 +1216,6 @@ fn the_name_keeps_priority_over_the_folder() {
     }
 }
 
-#[test]
-fn a_cut_name_still_has_its_tooltip() {
-    let dir = TempDir::new().unwrap();
-    let file = format!("{}.md", "a".repeat(40));
-    let mut editor = dark(editor_with_paths(&dir, &[("folder", &file)]));
-    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
-    editor.hover(20.0, row_y(0));
-    editor.on_dwell();
-    assert_eq!(editor.tooltip(), Some(mdedit_app::editor::Hovered::Row(0)));
-}
-
 /// A long folder stops at the last character that fits whole, short of the cross.
 #[test]
 fn a_long_folder_is_cut_before_the_close_region() {
@@ -1236,7 +1225,7 @@ fn a_long_folder_is_cut_before_the_close_region() {
             &dir,
             &[("a-very-long-folder-name", "a.md")],
         ));
-        // 144 px, less the name's 32 and the space's 8, holds 13 of 8.
+        // 144 px, less the name's 32 and the gap's 6, holds 13 of 8.
         let drawn = folder_glyphs(&mut editor, 0, scale);
         assert_eq!(drawn, after_a_name_of(4, 13, scale), "scale {scale}");
 

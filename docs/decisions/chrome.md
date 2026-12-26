@@ -28,8 +28,9 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
 
 - **A pane row names its file's folder after the file** (MDEDIT-230), in `pane_folder`, so three
   `README.md`s are three different rows. The name is measured first and keeps priority: the folder
-  gets what is left, is cut at a whole glyph so it never runs under the cross, and is dropped below
-  three characters. One parent segment only; a file at a drive root shows none. Always shown rather
+  gets what is left, is cut at a whole glyph so it never runs under the cross, and is dropped when a
+  cut would leave fewer than three characters (a one- or two-character folder that fits whole is
+  drawn). One parent segment only; a file at a drive root shows none. Always shown rather
   than only when names collide, so a row does not change when another file opens. `pane_folder` is its
   own colour because `muted` is under 4.5:1 on the dark palette's hovered and active rows.
 

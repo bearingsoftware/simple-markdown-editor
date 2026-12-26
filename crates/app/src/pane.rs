@@ -48,6 +48,11 @@ const CLOSE_WIDTH: f32 = 24.0;
 /// to keep honest — the name must be measured against what is left, not against what used to be there.
 pub const ICON_WIDTH: f32 = 18.0;
 
+/// Between a row's name and its folder (MDEDIT-230).
+///
+/// Fixed rather than a measured space, which a text engine need not give a glyph.
+pub const FOLDER_GAP: f32 = 6.0;
+
 /// The fewest characters of a folder worth drawing, unless the whole name is shorter (MDEDIT-230).
 const FOLDER_MIN_GLYPHS: usize = 3;
 
