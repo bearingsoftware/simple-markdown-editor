@@ -876,7 +876,7 @@ fn the_active_row_wears_the_accent_bar() {
         })
         .collect();
     assert_eq!(bars.len(), 1, "one active row, one bar");
-    assert_eq!(bars[0].rect[0], 0.0);
+    assert_eq!(bars[0].rect[0], pane::PILL_INSET_X);
 }
 
 type Quad = mdedit_app::gpu::QuadInstance;
@@ -893,6 +893,68 @@ fn dark_editor(dir: &TempDir, count: usize, contents: &str) -> Editor<Grid> {
     });
     editor.toggle_chrome();
     editor
+}
+
+/// A row's pill in physical pixels, its top edge `y` logical pixels down the window.
+fn pill(y: f32, scale: f32) -> [f32; 4] {
+    [
+        pane::PILL_INSET_X * scale,
+        (y + pane::PILL_INSET_Y) * scale,
+        (PANE_WIDTH - pane::PILL_INSET_X * 2.0) * scale,
+        (ROW_HEIGHT - pane::PILL_INSET_Y * 2.0) * scale,
+    ]
+}
+
+/// The bar inside that pill's left edge, clear of its corners.
+fn accent_bar(y: f32, scale: f32) -> [f32; 4] {
+    let [x, pill_y, _, height] = pill(y, scale);
+    [
+        x,
+        pill_y + pane::PILL_RADIUS * scale,
+        pane::ACCENT_WIDTH * scale,
+        height - pane::PILL_RADIUS * 2.0 * scale,
+    ]
+}
+
+/// The active and hovered fills are rounded, and only they and the accent bar are (MDEDIT-231).
+#[test]
+fn the_active_and_hovered_fills_are_inset_rounded_pills() {
+    for scale in [1.0, 2.0] {
+        let dir = TempDir::new().unwrap();
+        let mut editor = dark_editor(&dir, 3, "x\n");
+        let _ = editor.build_frame(WIDTH * scale, HEIGHT * scale, scale);
+        editor.hover(20.0, row_y(2));
+        let quads = editor.build_frame(WIDTH * scale, HEIGHT * scale, scale);
+
+        let theme = mdedit_app::view::Theme::dark();
+        let top = mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT;
+        let rounded: Vec<_> = quads
+            .iter()
+            .filter(|quad| quad.radius != 0.0)
+            .map(|quad| (quad.rect, quad.colour, quad.radius))
+            .collect();
+        assert_eq!(
+            rounded,
+            [
+                (
+                    pill(top, scale),
+                    rgba(theme.pane_active),
+                    pane::PILL_RADIUS * scale
+                ),
+                (
+                    accent_bar(top, scale),
+                    rgba(theme.tab_modified),
+                    pane::ACCENT_WIDTH / 2.0 * scale
+                ),
+                (
+                    pill(top + ROW_HEIGHT * 2.0, scale),
+                    rgba(theme.pane_hover),
+                    pane::PILL_RADIUS * scale
+                ),
+            ],
+            "at scale {scale}"
+        );
+    }
 }
 
 fn has(quads: &[Quad], rect: [f32; 4], colour: mdedit_app::view::Rgba) -> bool {
@@ -914,22 +976,11 @@ fn the_panes_fills_sit_at_twice_the_logical_geometry() {
     let theme = mdedit_app::view::Theme::dark();
     let top = mdedit_app::toolbar::HEIGHT;
     let pane_height = HEIGHT - mdedit_app::status::BAR_HEIGHT - top;
-    let row = |index: f32, width: f32| {
-        [
-            0.0,
-            (top + HEADER_HEIGHT + ROW_HEIGHT * index) * scale,
-            width * scale,
-            ROW_HEIGHT * scale,
-        ]
-    };
+    let row = |index: f32| top + HEADER_HEIGHT + ROW_HEIGHT * index;
 
-    assert!(has(&quads, row(0.0, PANE_WIDTH), theme.pane_active));
-    assert!(has(
-        &quads,
-        row(0.0, pane::ACCENT_WIDTH),
-        theme.tab_modified
-    ));
-    assert!(has(&quads, row(2.0, PANE_WIDTH), theme.pane_hover));
+    assert!(has(&quads, pill(row(0.0), scale), theme.pane_active));
+    assert!(has(&quads, accent_bar(row(0.0), scale), theme.tab_modified));
+    assert!(has(&quads, pill(row(2.0), scale), theme.pane_hover));
     assert!(has(
         &quads,
         [0.0, top * scale, PANE_WIDTH * scale, HEADER_HEIGHT * scale],
@@ -969,7 +1020,7 @@ fn the_active_and_hovered_rows_are_drawn_differently() {
         let y = mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT + ROW_HEIGHT * index;
         quads
             .iter()
-            .filter(|quad| quad.rect == [0.0, y, PANE_WIDTH, ROW_HEIGHT])
+            .filter(|quad| quad.rect == pill(y, 1.0))
             .map(|quad| quad.colour)
             .collect::<Vec<_>>()
     };

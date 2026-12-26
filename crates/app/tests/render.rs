@@ -315,6 +315,7 @@ fn solid(rect: [f32; 4], colour: [f32; 4]) -> QuadInstance {
         rect,
         uv: [0.0, 0.0, 1.0, 1.0],
         colour,
+        radius: 0.0,
     }
 }
 
@@ -786,6 +787,51 @@ fn both_pipelines_build_and_draw_on_a_device_with_no_window() {
         "both regions are identical, so neither pipeline is distinguishable from the clear"
     );
     the_editors_own_frame_has_ink_where_it_drew(&harness, &built);
+    a_radius_rounds_the_corners_and_nothing_else(&harness, &built);
+}
+
+/// MDEDIT-231: `fs_main`'s rounded corners, read back a pixel at a time.
+///
+/// Four quads side by side: rounded, sharp, a square and a strip with radii far past half their
+/// side, which the shader caps to a circle and a pill.
+fn a_radius_rounds_the_corners_and_nothing_else(harness: &Harness, built: &Built) {
+    const INK: [u8; 4] = [0xff, 0x00, 0x00, 0xff];
+    let red = [1.0, 0.0, 0.0, 1.0];
+    let round = |rect, radius| QuadInstance {
+        radius,
+        ..solid(rect, red)
+    };
+    let quads = [
+        round([10.0, 10.0, 40.0, 40.0], 12.0),
+        solid([60.0, 10.0, 40.0, 40.0], red),
+        round([110.0, 10.0, 40.0, 40.0], 1.0e6),
+        round([10.0, 70.0, 80.0, 20.0], 1.0e6),
+    ];
+    let target = harness.target(EDITOR_WIDTH, EDITOR_HEIGHT);
+    draw_editor_frame(harness, &target, built, &quads, &Atlas::new());
+    let drawn = harness.read_back(&target);
+    let page = bytes(mdedit_app::view::Theme::default().background);
+
+    for corner in [(10, 10), (49, 10), (10, 49), (49, 49)] {
+        assert_eq!(drawn.at(corner), page, "rounded corner {corner:?}");
+    }
+    for inside in [(30, 30), (30, 10), (30, 49), (10, 30), (49, 30)] {
+        assert_eq!(drawn.at(inside), INK, "rounded centre or edge {inside:?}");
+    }
+    assert!(
+        (10..22)
+            .flat_map(|x| (10..22).map(move |y| (x, y)))
+            .any(|at| drawn.at(at) != INK && drawn.at(at) != page),
+        "no partly covered pixel on the arc, so its edge is not smoothed"
+    );
+    for corner in [(60, 10), (99, 10), (60, 49), (99, 49)] {
+        assert_eq!(drawn.at(corner), INK, "sharp corner {corner:?}");
+    }
+    assert_eq!(drawn.at((130, 30)), INK, "a capped circle's centre");
+    assert_eq!(drawn.at((110, 10)), page, "a capped circle's corner");
+    assert_eq!(drawn.at((50, 80)), INK, "a pill's centre");
+    assert_eq!(drawn.at((11, 80)), INK, "a pill's end");
+    assert_eq!(drawn.at((10, 70)), page, "a pill's corner");
 }
 
 /// How far below a quad's middle the next row starts, from the quad's own height.

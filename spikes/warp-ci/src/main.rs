@@ -320,6 +320,7 @@ Some **strong** text, some *emphasis*, a `code span`, and a [link](http://exampl
                     entry.height as f32,
                 ],
                 colour: [0.9, 0.9, 0.93, 1.0],
+                radius: 0.0,
             });
         }
         Some((quads, atlas))
@@ -481,7 +482,7 @@ Some **strong** text, some *emphasis*, a `code span`, and a [link](http://exampl
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<QuadInstance>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4],
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32],
                 })],
             },
             fragment: Some(wgpu::FragmentState {
