@@ -18,7 +18,7 @@
 
 use mdedit_app::content::Offset;
 use mdedit_app::editor::Editor;
-use mdedit_app::pane::{self, Hit, PANE_WIDTH, ROW_HEIGHT};
+use mdedit_app::pane::{self, HEADER_HEIGHT, Hit, PANE_WIDTH, ROW_HEIGHT};
 use mdedit_app::view::Chrome;
 use mdedit_session::Workspace;
 use tempfile::TempDir;
@@ -55,9 +55,12 @@ fn editor_with_files_on(dir: &TempDir, count: usize, contents: &str, grid: Grid)
 fn rows_stack_downwards_one_height_apart() {
     let rows = pane::layout(3, 400.0, 0.0);
     assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0].y, 0.0);
-    assert_eq!(rows[1].y, ROW_HEIGHT);
-    assert_eq!(rows[2].y, ROW_HEIGHT * 2.0);
+    assert_eq!(
+        rows[0].y, HEADER_HEIGHT,
+        "the first row is below the header"
+    );
+    assert_eq!(rows[1].y, HEADER_HEIGHT + ROW_HEIGHT);
+    assert_eq!(rows[2].y, HEADER_HEIGHT + ROW_HEIGHT * 2.0);
 }
 
 /// The same reason the strip stops at the edge: laying out forty labels to draw eight is the mistake
@@ -79,7 +82,10 @@ fn scrolling_moves_which_rows_are_laid_out() {
 
     assert_eq!(unscrolled[0].index, 0);
     assert_eq!(scrolled[0].index, 10, "ten rows down");
-    assert_eq!(scrolled[0].y, 0.0, "and the tenth is now at the top");
+    assert_eq!(
+        scrolled[0].y, HEADER_HEIGHT,
+        "and the tenth is now at the top of the list"
+    );
 }
 
 /// A partly-scrolled list shows part of a row at the top, which is what makes scrolling look
@@ -88,7 +94,11 @@ fn scrolling_moves_which_rows_are_laid_out() {
 fn a_half_scrolled_row_still_lays_out() {
     let rows = pane::layout(50, ROW_HEIGHT * 4.0, ROW_HEIGHT * 2.5);
     assert_eq!(rows[0].index, 2);
-    assert_eq!(rows[0].y, -ROW_HEIGHT / 2.0, "half of it is above the top");
+    assert_eq!(
+        rows[0].y,
+        HEADER_HEIGHT - ROW_HEIGHT / 2.0,
+        "half of it is above the top of the list"
+    );
 }
 
 #[test]
@@ -104,9 +114,12 @@ fn a_list_that_fits_cannot_scroll() {
 #[test]
 fn a_click_selects_the_row_it_lands_in() {
     let rows = pane::layout(5, 400.0, 0.0);
-    assert_eq!(pane::hit_test(&rows, 20.0, 1.0), Some(Hit::Select(0)));
     assert_eq!(
-        pane::hit_test(&rows, 20.0, ROW_HEIGHT + 1.0),
+        pane::hit_test(&rows, 20.0, HEADER_HEIGHT + 1.0),
+        Some(Hit::Select(0))
+    );
+    assert_eq!(
+        pane::hit_test(&rows, 20.0, HEADER_HEIGHT + ROW_HEIGHT + 1.0),
         Some(Hit::Select(1))
     );
 }
@@ -117,7 +130,7 @@ fn a_click_on_the_close_region_closes() {
     let rows = pane::layout(5, 400.0, 0.0);
     let (close_x, _) = rows[0].close_region();
     assert_eq!(
-        pane::hit_test(&rows, close_x + 2.0, 1.0),
+        pane::hit_test(&rows, close_x + 2.0, HEADER_HEIGHT + 1.0),
         Some(Hit::Close(0))
     );
 }
@@ -125,7 +138,10 @@ fn a_click_on_the_close_region_closes() {
 #[test]
 fn a_click_outside_the_pane_is_not_the_panes() {
     let rows = pane::layout(5, 400.0, 0.0);
-    assert_eq!(pane::hit_test(&rows, PANE_WIDTH + 10.0, 1.0), None);
+    assert_eq!(
+        pane::hit_test(&rows, PANE_WIDTH + 10.0, HEADER_HEIGHT + 1.0),
+        None
+    );
     assert_eq!(
         pane::hit_test(&rows, 20.0, ROW_HEIGHT * 50.0),
         None,
@@ -140,8 +156,14 @@ fn a_click_follows_the_scroll() {
     let unscrolled = pane::layout(50, 400.0, 0.0);
     let scrolled = pane::layout(50, 400.0, ROW_HEIGHT * 10.0);
 
-    assert_eq!(pane::hit_test(&unscrolled, 20.0, 1.0), Some(Hit::Select(0)));
-    assert_eq!(pane::hit_test(&scrolled, 20.0, 1.0), Some(Hit::Select(10)));
+    assert_eq!(
+        pane::hit_test(&unscrolled, 20.0, HEADER_HEIGHT + 1.0),
+        Some(Hit::Select(0))
+    );
+    assert_eq!(
+        pane::hit_test(&scrolled, 20.0, HEADER_HEIGHT + 1.0),
+        Some(Hit::Select(10))
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -249,7 +271,10 @@ fn clicking_a_row_activates_that_file() {
     let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
 
     assert_eq!(editor.workspace().active(), Some(0));
-    editor.click(20.0, mdedit_app::toolbar::HEIGHT + ROW_HEIGHT * 2.0 + 2.0);
+    editor.click(
+        20.0,
+        mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT + ROW_HEIGHT * 2.0 + 2.0,
+    );
     assert_eq!(
         editor.workspace().active(),
         Some(2),
@@ -275,7 +300,7 @@ fn the_pane_scrolls_independently_of_the_document() {
     let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
     // Two pixels into the pane's *first row*, which starts below the formatting bar rather than at
     // the top of the window.
-    editor.click(20.0, mdedit_app::toolbar::HEIGHT + 2.0);
+    editor.click(20.0, mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT + 2.0);
     assert!(
         editor.workspace().active() != Some(0),
         "the top row is no longer the first file"
@@ -506,7 +531,7 @@ fn with_the_icon_font_the_column_holds_the_icon() {
 /// The pane's visible height, as the editor computes it: the window less the status bar and the
 /// formatting bar the pane starts below.
 fn pane_visible_height() -> f32 {
-    HEIGHT - mdedit_app::status::BAR_HEIGHT - mdedit_app::toolbar::HEIGHT
+    HEIGHT - mdedit_app::status::BAR_HEIGHT - mdedit_app::toolbar::HEIGHT - HEADER_HEIGHT
 }
 
 fn row_of(editor: &Editor<Grid>, index: usize) -> Option<pane::RowRect> {
@@ -526,12 +551,16 @@ fn the_active_file_is_scrolled_into_view() {
     let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
 
     let row = row_of(&editor, 35).expect("the active file's row should be laid out");
-    assert!(row.y >= 0.0, "its top is inside the pane: {}", row.y);
     assert!(
-        row.bottom() <= pane_visible_height(),
+        row.y >= HEADER_HEIGHT,
+        "its top is below the header: {}",
+        row.y
+    );
+    assert!(
+        row.bottom() <= HEADER_HEIGHT + pane_visible_height(),
         "its bottom is inside the pane: {} of {}",
         row.bottom(),
-        pane_visible_height()
+        HEADER_HEIGHT + pane_visible_height()
     );
 }
 
@@ -549,7 +578,7 @@ fn showing_the_pane_reveals_the_active_file() {
     let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
 
     let row = row_of(&editor, 35).expect("the active file's row should be laid out");
-    assert!(row.y >= 0.0 && row.bottom() <= pane_visible_height());
+    assert!(row.y >= HEADER_HEIGHT && row.bottom() <= HEADER_HEIGHT + pane_visible_height());
 }
 
 #[test]
@@ -631,6 +660,7 @@ fn the_close_mark_is_centred_in_its_region_at_any_scale() {
             .filter(|quad| {
                 quad.uv != [0.0, 0.0, 1.0, 1.0]
                     && quad.rect[0] >= close_x * scale
+                    && quad.rect[0] < PANE_WIDTH * scale
                     && quad.rect[1] >= top
                     && quad.rect[1] < top + ROW_HEIGHT * scale
             })
@@ -644,4 +674,433 @@ fn the_close_mark_is_centred_in_its_region_at_any_scale() {
             "scale {scale}"
         );
     }
+}
+
+// ---------------------------------------------------------------------------
+// The header, hover and the close cross (MDEDIT-229).
+// ---------------------------------------------------------------------------
+
+/// Glyph quads inside row `index`'s close region, which is where a cross or a dot is drawn.
+fn marks_in_row(quads: &[mdedit_app::gpu::QuadInstance], row: pane::RowRect) -> usize {
+    let (close_x, _) = row.close_region();
+    let top = mdedit_app::toolbar::HEIGHT + row.y;
+    quads
+        .iter()
+        .filter(|quad| {
+            quad.uv != [0.0, 0.0, 1.0, 1.0]
+                && quad.rect[0] >= close_x
+                && quad.rect[0] < PANE_WIDTH
+                && quad.rect[1] >= top
+                && quad.rect[1] < top + ROW_HEIGHT
+        })
+        .count()
+}
+
+fn row_y(row: usize) -> f32 {
+    mdedit_app::toolbar::HEIGHT
+        + HEADER_HEIGHT
+        + ROW_HEIGHT * f32::from(u8::try_from(row).unwrap_or(0))
+        + 2.0
+}
+
+#[test]
+fn a_click_in_the_header_does_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "# One\n\ntext\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.workspace_mut().activate(1).unwrap();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    let left = editor.content_rect().left_edge();
+    let top = editor
+        .content_rect()
+        .to_window(0.0, 0.0, Offset::down(0.0))
+        .1;
+    editor.click_at(
+        left + 3.0 * ADVANCE,
+        top + LINE_HEIGHT * 2.0 + LINE_HEIGHT / 2.0,
+    );
+    let selection = editor.document().selection();
+    assert!(
+        selection.head() != mdedit_offsets::ByteOffset::ZERO,
+        "the caret has to be somewhere a stray click would move it from"
+    );
+
+    for x in [20.0, PANE_WIDTH - 2.0] {
+        let y = mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT / 2.0;
+        assert!(
+            editor.click(x, y),
+            "the header takes the click rather than letting it through"
+        );
+        assert_eq!(editor.workspace().active(), Some(1));
+        assert_eq!(editor.document().selection(), selection);
+    }
+}
+
+#[test]
+fn the_pointer_over_a_row_hovers_it_and_leaving_clears_it() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "# One\n\ntext\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+
+    assert!(editor.hover(20.0, row_y(2)), "a new row owes a redraw");
+    assert_eq!(editor.pane_hover(), Some(2));
+    assert!(
+        !editor.hover(30.0, row_y(2) + 3.0),
+        "moving inside the same row owes none"
+    );
+    assert!(editor.hover(PANE_WIDTH + 50.0, row_y(2)), "off the pane");
+    assert_eq!(editor.pane_hover(), None);
+    assert!(editor.hover(20.0, row_y(1)));
+    assert!(
+        editor.hover(20.0, mdedit_app::toolbar::HEIGHT + 4.0),
+        "the header is on no row"
+    );
+    assert_eq!(editor.pane_hover(), None);
+}
+
+#[test]
+fn the_cross_shows_on_the_hovered_and_active_rows_only() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "# One\n\ntext\n");
+    editor.toggle_chrome();
+    let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    let rows = editor.row_rects().to_vec();
+    assert_eq!(marks_in_row(&quads, rows[0]), 1, "the active row");
+    assert_eq!(marks_in_row(&quads, rows[1]), 0, "an idle row");
+    assert_eq!(marks_in_row(&quads, rows[2]), 0, "an idle row");
+
+    editor.hover(20.0, row_y(2));
+    let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert_eq!(marks_in_row(&quads, rows[1]), 0);
+    assert_eq!(marks_in_row(&quads, rows[2]), 1, "the hovered row");
+}
+
+#[test]
+fn a_click_on_an_idle_rows_hidden_cross_still_closes_it() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "x\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert!(editor.click(PANE_WIDTH - 4.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 2, "the region is there");
+}
+
+#[test]
+fn the_wheel_over_the_header_scrolls_the_list_not_the_document() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 60, "# One\n\ntext\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.move_pointer(20.0, mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT / 2.0);
+    let rows_before = editor.row_rects()[0].index;
+    let document_before = editor.scroll_offset();
+    editor.wheel(winit::event::MouseScrollDelta::LineDelta(0.0, -5.0));
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert!(editor.row_rects()[0].index > rows_before, "the list moved");
+    assert_eq!(editor.scroll_offset(), document_before);
+}
+
+#[test]
+fn closing_a_row_and_scrolling_both_clear_the_hover() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 60, "x\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.hover(20.0, row_y(2));
+    assert_eq!(editor.pane_hover(), Some(2));
+    editor.click(PANE_WIDTH - 4.0, row_y(2));
+    assert_eq!(editor.pane_hover(), None, "the row is gone");
+
+    editor.hover(20.0, row_y(2));
+    assert_eq!(editor.pane_hover(), Some(2));
+    assert!(editor.scroll_pane(ROW_HEIGHT * 3.0));
+    assert_eq!(editor.pane_hover(), None, "the rows moved");
+}
+
+#[test]
+fn the_header_names_the_open_count() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "x\n");
+    editor.toggle_chrome();
+    let three = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    let in_header = |quads: &[mdedit_app::gpu::QuadInstance]| {
+        quads
+            .iter()
+            .filter(|quad| {
+                quad.uv != [0.0, 0.0, 1.0, 1.0]
+                    && quad.rect[0] < PANE_WIDTH
+                    && quad.rect[1] >= mdedit_app::toolbar::HEIGHT
+                    && quad.rect[1] < mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT
+            })
+            .count()
+    };
+    assert!(
+        in_header(&three)
+            >= "OPEN FILES · 3"
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .count(),
+        "the header's text is drawn in its band"
+    );
+}
+
+#[test]
+fn the_pane_draws_a_divider_at_its_right_edge() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "x\n");
+    editor.toggle_chrome();
+    let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    let line = mdedit_app::view::Theme::default().line;
+    let divider = quads.iter().find(|quad| {
+        quad.colour == [line.r, line.g, line.b, line.a]
+            && quad.rect[0] == PANE_WIDTH - 1.0
+            && quad.rect[2] == 1.0
+    });
+    assert!(divider.is_some(), "a 1 px hairline at the right edge");
+}
+
+#[test]
+fn the_active_row_wears_the_accent_bar() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "x\n");
+    editor.toggle_chrome();
+    let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    let accent = mdedit_app::view::Theme::default().tab_modified;
+    let bars: Vec<_> = quads
+        .iter()
+        .filter(|quad| {
+            quad.colour == [accent.r, accent.g, accent.b, accent.a]
+                && quad.rect[2] == pane::ACCENT_WIDTH
+        })
+        .collect();
+    assert_eq!(bars.len(), 1, "one active row, one bar");
+    assert_eq!(bars[0].rect[0], 0.0);
+}
+
+type Quad = mdedit_app::gpu::QuadInstance;
+
+fn rgba(colour: mdedit_app::view::Rgba) -> [f32; 4] {
+    [colour.r, colour.g, colour.b, colour.a]
+}
+
+fn dark_editor(dir: &TempDir, count: usize, contents: &str) -> Editor<Grid> {
+    let mut editor = editor_with_files(dir, count, contents);
+    editor.with_config(mdedit_app::config::Config {
+        theme: mdedit_app::view::ThemeChoice::Dark,
+        ..mdedit_app::config::Config::default()
+    });
+    editor.toggle_chrome();
+    editor
+}
+
+fn has(quads: &[Quad], rect: [f32; 4], colour: mdedit_app::view::Rgba) -> bool {
+    quads
+        .iter()
+        .any(|quad| quad.rect == rect && quad.colour == rgba(colour))
+}
+
+/// Every fill the pane draws, at a scale of two: each is its logical geometry doubled.
+#[test]
+fn the_panes_fills_sit_at_twice_the_logical_geometry() {
+    let scale = 2.0;
+    let dir = TempDir::new().unwrap();
+    let mut editor = dark_editor(&dir, 3, "x\n");
+    let _ = editor.build_frame(WIDTH * scale, HEIGHT * scale, scale);
+    editor.hover(20.0, row_y(2));
+    let quads = editor.build_frame(WIDTH * scale, HEIGHT * scale, scale);
+
+    let theme = mdedit_app::view::Theme::dark();
+    let top = mdedit_app::toolbar::HEIGHT;
+    let pane_height = HEIGHT - mdedit_app::status::BAR_HEIGHT - top;
+    let row = |index: f32, width: f32| {
+        [
+            0.0,
+            (top + HEADER_HEIGHT + ROW_HEIGHT * index) * scale,
+            width * scale,
+            ROW_HEIGHT * scale,
+        ]
+    };
+
+    assert!(has(&quads, row(0.0, PANE_WIDTH), theme.pane_active));
+    assert!(has(
+        &quads,
+        row(0.0, pane::ACCENT_WIDTH),
+        theme.tab_modified
+    ));
+    assert!(has(&quads, row(2.0, PANE_WIDTH), theme.pane_hover));
+    assert!(has(
+        &quads,
+        [0.0, top * scale, PANE_WIDTH * scale, HEADER_HEIGHT * scale],
+        theme.panel
+    ));
+    assert!(has(
+        &quads,
+        [
+            PANE_WIDTH * scale - scale,
+            top * scale,
+            scale,
+            pane_height * scale
+        ],
+        theme.line
+    ));
+    // The title's first glyph: its x is the label inset, its y the header's baseline, both doubled.
+    let title = [14.0 * scale, (top + HEADER_HEIGHT * 0.65) * scale - 1.0];
+    assert!(
+        quads
+            .iter()
+            .any(|quad| quad.rect[0] == title[0] && (quad.rect[1] - title[1]).abs() < 0.001),
+        "the title sits on the header's baseline at {title:?}"
+    );
+}
+
+/// Active and hovered rows are two different fills, an idle row has neither.
+#[test]
+fn the_active_and_hovered_rows_are_drawn_differently() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = dark_editor(&dir, 3, "x\n");
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.hover(20.0, row_y(2));
+    let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
+
+    let theme = mdedit_app::view::Theme::dark();
+    let fill = |index: f32| {
+        let y = mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT + ROW_HEIGHT * index;
+        quads
+            .iter()
+            .filter(|quad| quad.rect == [0.0, y, PANE_WIDTH, ROW_HEIGHT])
+            .map(|quad| quad.colour)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(fill(0.0), [rgba(theme.pane_active)]);
+    assert!(fill(1.0).is_empty());
+    assert_eq!(fill(2.0), [rgba(theme.pane_hover)]);
+}
+
+#[test]
+fn an_unsaved_row_wears_a_dot_and_a_saved_one_a_cross() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = dark_editor(&dir, 2, "x\n");
+    let theme = mdedit_app::view::Theme::dark();
+    let colours = |quads: &[Quad], row: pane::RowRect| {
+        let (close_x, _) = row.close_region();
+        let top = mdedit_app::toolbar::HEIGHT + row.y;
+        quads
+            .iter()
+            .filter(|quad| {
+                quad.uv != [0.0, 0.0, 1.0, 1.0]
+                    && quad.rect[0] >= close_x
+                    && quad.rect[0] < PANE_WIDTH
+                    && quad.rect[1] >= top
+                    && quad.rect[1] < top + ROW_HEIGHT
+            })
+            .map(|quad| quad.colour)
+            .collect::<Vec<_>>()
+    };
+    let drew = |editor: &Editor<Grid>, text: &str| {
+        editor
+            .text_backend()
+            .texts()
+            .iter()
+            // At a row's size: the toolbar's list button is a bullet too, set smaller.
+            .any(|(laid, size)| laid == text && *size > 12.0)
+    };
+
+    let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    let row = editor.row_rects()[0];
+    assert_eq!(colours(&quads, row), [rgba(theme.marker)]);
+    assert!(drew(&editor, "×") && !drew(&editor, "•"));
+
+    editor.insert_text("y");
+    let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert_eq!(colours(&quads, row), [rgba(theme.tab_modified)]);
+    assert!(drew(&editor, "•"));
+}
+
+#[test]
+fn the_header_is_set_smaller_than_the_names() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = dark_editor(&dir, 2, "x\n");
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    let size = |text: &str| {
+        editor
+            .text_backend()
+            .texts()
+            .iter()
+            .find(|(laid, _)| laid == text)
+            .map(|(_, size)| *size)
+            .unwrap()
+    };
+    assert!(size("OPEN FILES · 2") < size("file-0.md"));
+}
+
+/// With the strip showing there is no header band to claim the wheel.
+#[test]
+fn the_wheel_where_the_header_would_be_scrolls_the_document_under_the_strip() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 1, &"line\n\n".repeat(200));
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.move_pointer(20.0, mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT / 2.0);
+    let before = editor.scroll_offset();
+    editor.wheel(winit::event::MouseScrollDelta::LineDelta(0.0, -5.0));
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert!(editor.scroll_offset() > before);
+}
+
+/// The wheel's clamp is the frame's: it reaches the last row and stops there.
+#[test]
+fn scrolling_to_the_end_shows_the_last_row_whole_and_moves_no_further() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 40, "x\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert!(editor.scroll_pane(100_000.0));
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+
+    let last = row_of(&editor, 39).expect("the last row");
+    assert_eq!(last.bottom(), HEADER_HEIGHT + pane_visible_height());
+    assert!(!editor.scroll_pane(1.0), "already at the end");
+}
+
+/// A menu opened while a row is hovered: the first move over it changes both, and owes a redraw.
+#[test]
+fn moving_into_a_menu_from_a_hovered_row_redraws() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "x\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.hover(20.0, row_y(1));
+
+    let button = editor
+        .toolbar_buttons()
+        .iter()
+        .find(|button| button.action == mdedit_app::toolbar::Action::Headings)
+        .copied()
+        .expect("the headings button");
+    editor.click(
+        button.x + button.width / 2.0,
+        mdedit_app::toolbar::HEIGHT / 2.0,
+    );
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert_eq!(editor.pane_hover(), Some(1), "a click does not clear it");
+
+    let (x, y) = editor.menu_at().expect("the menu is open");
+    assert!(editor.hover(
+        x + 4.0,
+        y + mdedit_app::popup::MARGIN + mdedit_app::popup::ROW_HEIGHT / 2.0
+    ));
+}
+
+/// A tooltip showing for one row, and the pointer moves to the next: both change at once.
+#[test]
+fn leaving_a_row_with_its_tooltip_up_redraws() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 3, "x\n");
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.hover(20.0, row_y(1));
+    assert!(editor.on_dwell());
+    assert!(editor.hover(20.0, row_y(2)));
+    assert_eq!(editor.tooltip(), None);
 }

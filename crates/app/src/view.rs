@@ -201,6 +201,15 @@ pub struct Theme {
     pub tab_inactive: Rgba,
     /// The dot marking a tab with unsaved changes.
     pub tab_modified: Rgba,
+    /// Behind the file pane's active row, under its accent bar (MDEDIT-229). Translucent, so it is
+    /// the accent's own tint on whatever the panel is.
+    pub pane_active: Rgba,
+    /// Behind the file pane's row under the pointer (MDEDIT-229). Translucent, and fainter than
+    /// `pane_active`, so hovering the active row does not read as a second selection.
+    pub pane_hover: Rgba,
+    /// An inactive row's name in the file pane: a step up from `marker`, which is scaffolding, and
+    /// a step down from `text`, which is the active row's (MDEDIT-229).
+    pub pane_text: Rgba,
     /// A key in a data language.
     pub token_key: Rgba,
     /// An element name. A step up the same lavender ramp as `token_key`, not a new hue: a tag name
@@ -287,6 +296,9 @@ impl Theme {
             tab_active: Rgba::rgb(0x23, 0x25, 0x32),
             tab_inactive: Rgba::rgb(0x1a, 0x1c, 0x2a),
             tab_modified: Rgba::rgb(0x91, 0x84, 0xd9),
+            pane_active: Rgba::translucent(0x91, 0x84, 0xd9, 0.16),
+            pane_hover: Rgba::translucent(0xe9, 0xe9, 0xed, 0.06),
+            pane_text: Rgba::rgb(0xc4, 0xc6, 0xd4),
             token_key: Rgba::rgb(0xa9, 0x9c, 0xf0),
             token_tag: Rgba::rgb(0xc4, 0xb9, 0xff),
             token_string: Rgba::rgb(0xa8, 0xc9, 0xb6),
@@ -335,6 +347,9 @@ impl Theme {
             tab_active: Rgba::rgb(0xff, 0xff, 0xff),
             tab_inactive: Rgba::rgb(0xe2, 0xe5, 0xf2),
             tab_modified: Rgba::rgb(0x5d, 0x52, 0x94),
+            pane_active: Rgba::translucent(0x5d, 0x52, 0x94, 0.12),
+            pane_hover: Rgba::translucent(0x29, 0x2b, 0x31, 0.06),
+            pane_text: Rgba::rgb(0x3f, 0x42, 0x50),
             token_key: Rgba::rgb(0x5d, 0x52, 0x94),
             token_tag: Rgba::rgb(0x43, 0x36, 0x82),
             token_string: Rgba::rgb(0x3f, 0x6b, 0x52),

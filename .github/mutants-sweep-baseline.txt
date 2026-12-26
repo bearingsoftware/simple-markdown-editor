@@ -504,6 +504,7 @@ MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_find_term
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_matches
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_menu_rows
+MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_pane_header
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_preedit
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_row_selection
 MISSED crates/app/src/editor.rs: replace - with + in Editor<T>::draw_size_picker
@@ -751,11 +752,13 @@ MISSED crates/app/src/editor.rs: replace | with & in Renderer::ensure_image_capa
 MISSED crates/app/src/editor.rs: replace | with & in Renderer::upload_pictures
 MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::handle_key
 MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::hover
+MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::hover
 MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::on_focus
 MISSED crates/app/src/editor.rs: replace | with ^ in Editor<T>::on_focus
 MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::ensure_capacity
 MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::ensure_image_capacity
 MISSED crates/app/src/editor.rs: replace | with ^ in Renderer::upload_pictures
+MISSED crates/app/src/editor.rs: replace || with && in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::dismiss_panels
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::draw_chunks
 MISSED crates/app/src/editor.rs: replace || with && in Editor<T>::draw_dialog_buttons
