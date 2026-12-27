@@ -378,3 +378,90 @@ fn over_the_table_picker_it_is_an_arrow() {
     );
     assert_eq!(pointer_at(&editor, at), Pointer::Arrow);
 }
+
+// ---- the file pane's edge (MDEDIT-232) ----
+
+fn pane_editor(source: &str, width: f32) -> (TempDir, Editor<Grid>) {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("notes.md");
+    std::fs::write(&path, source).unwrap();
+    let mut workspace = Workspace::new();
+    workspace.add(path);
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
+    editor.toggle_chrome();
+    editor.build_frame(width, HEIGHT, 1.0);
+    (dir, editor)
+}
+
+#[test]
+fn on_the_panes_edge_it_is_a_resize() {
+    let (_dir, editor) = pane_editor("prose\n", WIDTH);
+    let bottom = HEIGHT - mdedit_app::status::BAR_HEIGHT;
+    for (x, y, shape) in [
+        (197.9, 300.0, Pointer::Arrow),
+        (198.0, 300.0, Pointer::Resize),
+        (202.9, 300.0, Pointer::Resize),
+        (203.0, 300.0, Pointer::Arrow),
+        (200.0, toolbar::HEIGHT - 0.5, Pointer::Arrow),
+        (200.0, toolbar::HEIGHT, Pointer::Resize),
+        (200.0, bottom - 0.5, Pointer::Resize),
+        (200.0, bottom, Pointer::Arrow),
+    ] {
+        assert_eq!(editor.pointer_at(x, y), shape, "({x}, {y})");
+    }
+}
+
+#[test]
+fn a_held_edge_keeps_the_resize_shape_everywhere() {
+    let (_dir, mut editor) = pane_editor("prose\n", WIDTH);
+    editor.click(200.0, 300.0);
+    for at in [(600.0, 100.0), (10.0, 5.0), (400.0, HEIGHT - 2.0)] {
+        assert_eq!(pointer_at(&editor, at), Pointer::Resize, "{at:?}");
+    }
+    editor.move_pointer(200.0, 300.0);
+    editor.move_pointer(600.0, 100.0);
+    editor.release_left();
+    assert_eq!(editor.pointer(), Pointer::Text, "given back on release");
+}
+
+#[test]
+fn a_dialog_and_a_menu_cover_the_panes_edge() {
+    let (_dir, mut editor) = pane_editor("prose\n", WIDTH);
+    editor.perform(toolbar::Action::Link);
+    editor.build_frame(WIDTH, HEIGHT, 1.0);
+    assert_eq!(editor.pointer_at(200.0, 500.0), Pointer::Arrow);
+    editor.click(200.0, 500.0);
+    assert_ne!(editor.pointer_at(600.0, 100.0), Pointer::Resize, "no drag");
+
+    let (_dir, mut editor) = pane_editor("prose\n", WIDE);
+    let button = *editor
+        .toolbar_buttons()
+        .iter()
+        .find(|button| button.action == toolbar::Action::Headings)
+        .unwrap();
+    editor.click(button.x + 1.0, toolbar::HEIGHT / 2.0);
+    assert!(editor.menu_at().is_some());
+    assert_eq!(editor.pointer_at(200.0, 300.0), Pointer::Arrow);
+    editor.click(200.0, 300.0);
+    assert_ne!(editor.pointer_at(600.0, 100.0), Pointer::Resize, "no drag");
+}
+
+#[test]
+fn the_scrollbar_covers_the_panes_edge() {
+    let (_dir, mut editor) = pane_editor(&"a line of prose\n".repeat(200), 20.0);
+    let bar = editor.scrollbar().expect("a long document has a scrollbar");
+    let at = (10.0, 500.0);
+    assert!(mdedit_app::scrollbar::hit_test(Some(bar), at.0, at.1).is_some());
+    assert_ne!(pointer_at(&editor, at), Pointer::Resize);
+    editor.click(at.0, at.1);
+    assert_ne!(editor.pointer_at(10.0, 5.0), Pointer::Resize);
+}
+
+#[test]
+fn with_the_strip_showing_there_is_no_edge() {
+    let editor = editor("prose\n");
+    for x in [0.0, 1.0, 200.0] {
+        assert_ne!(editor.pointer_at(x, 300.0), Pointer::Resize, "{x}");
+    }
+}

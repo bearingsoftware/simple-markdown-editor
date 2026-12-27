@@ -101,6 +101,7 @@ MISSED crates/app/src/editor.rs: delete match arm Some(BlockKind::Heading(level)
 MISSED crates/app/src/editor.rs: delete match arm WindowEvent::CloseRequested in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm WindowEvent::CursorLeft{..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm WindowEvent::CursorMoved{position, ..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
+MISSED crates/app/src/editor.rs: delete match arm WindowEvent::Focused(false) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm WindowEvent::Focused(true) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm WindowEvent::Ime(ime) in <impl ApplicationHandler<Wake> for Editor<T>>::window_event
 MISSED crates/app/src/editor.rs: delete match arm WindowEvent::KeyboardInput{event, ..} in <impl ApplicationHandler<Wake> for Editor<T>>::window_event

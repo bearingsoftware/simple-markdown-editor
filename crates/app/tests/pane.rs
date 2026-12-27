@@ -16,9 +16,11 @@
     clippy::float_cmp
 )]
 
+use mdedit_app::clicks::SLOP;
 use mdedit_app::content::Offset;
 use mdedit_app::editor::Editor;
-use mdedit_app::pane::{self, HEADER_HEIGHT, Hit, PANE_WIDTH, ROW_HEIGHT};
+use mdedit_app::pane::{self, DEFAULT_WIDTH, HEADER_HEIGHT, Hit, ROW_HEIGHT};
+use mdedit_app::pointer::Pointer;
 use mdedit_app::view::Chrome;
 use mdedit_session::Workspace;
 use tempfile::TempDir;
@@ -53,7 +55,7 @@ fn editor_with_files_on(dir: &TempDir, count: usize, contents: &str, grid: Grid)
 
 #[test]
 fn rows_stack_downwards_one_height_apart() {
-    let rows = pane::layout(3, 400.0, 0.0);
+    let rows = pane::layout(3, 400.0, 0.0, DEFAULT_WIDTH);
     assert_eq!(rows.len(), 3);
     assert_eq!(
         rows[0].y, HEADER_HEIGHT,
@@ -67,7 +69,7 @@ fn rows_stack_downwards_one_height_apart() {
 /// the renderer already avoids with document blocks.
 #[test]
 fn only_the_visible_rows_are_laid_out() {
-    let rows = pane::layout(200, ROW_HEIGHT * 5.0, 0.0);
+    let rows = pane::layout(200, ROW_HEIGHT * 5.0, 0.0, DEFAULT_WIDTH);
     assert!(
         rows.len() <= 6,
         "a 200-file workspace should not lay out 200 rows to fill five: {}",
@@ -77,8 +79,8 @@ fn only_the_visible_rows_are_laid_out() {
 
 #[test]
 fn scrolling_moves_which_rows_are_laid_out() {
-    let unscrolled = pane::layout(50, ROW_HEIGHT * 4.0, 0.0);
-    let scrolled = pane::layout(50, ROW_HEIGHT * 4.0, ROW_HEIGHT * 10.0);
+    let unscrolled = pane::layout(50, ROW_HEIGHT * 4.0, 0.0, DEFAULT_WIDTH);
+    let scrolled = pane::layout(50, ROW_HEIGHT * 4.0, ROW_HEIGHT * 10.0, DEFAULT_WIDTH);
 
     assert_eq!(unscrolled[0].index, 0);
     assert_eq!(scrolled[0].index, 10, "ten rows down");
@@ -92,7 +94,7 @@ fn scrolling_moves_which_rows_are_laid_out() {
 /// continuous rather than jumping a row at a time.
 #[test]
 fn a_half_scrolled_row_still_lays_out() {
-    let rows = pane::layout(50, ROW_HEIGHT * 4.0, ROW_HEIGHT * 2.5);
+    let rows = pane::layout(50, ROW_HEIGHT * 4.0, ROW_HEIGHT * 2.5, DEFAULT_WIDTH);
     assert_eq!(rows[0].index, 2);
     assert_eq!(
         rows[0].y,
@@ -113,7 +115,7 @@ fn a_list_that_fits_cannot_scroll() {
 
 #[test]
 fn a_click_selects_the_row_it_lands_in() {
-    let rows = pane::layout(5, 400.0, 0.0);
+    let rows = pane::layout(5, 400.0, 0.0, DEFAULT_WIDTH);
     assert_eq!(
         pane::hit_test(&rows, 20.0, HEADER_HEIGHT + 1.0),
         Some(Hit::Select(0))
@@ -127,7 +129,7 @@ fn a_click_selects_the_row_it_lands_in() {
 /// The close region sits inside the row, so it has to be checked first or the body swallows it.
 #[test]
 fn a_click_on_the_close_region_closes() {
-    let rows = pane::layout(5, 400.0, 0.0);
+    let rows = pane::layout(5, 400.0, 0.0, DEFAULT_WIDTH);
     let (close_x, _) = rows[0].close_region();
     assert_eq!(
         pane::hit_test(&rows, close_x + 2.0, HEADER_HEIGHT + 1.0),
@@ -137,9 +139,9 @@ fn a_click_on_the_close_region_closes() {
 
 #[test]
 fn a_click_outside_the_pane_is_not_the_panes() {
-    let rows = pane::layout(5, 400.0, 0.0);
+    let rows = pane::layout(5, 400.0, 0.0, DEFAULT_WIDTH);
     assert_eq!(
-        pane::hit_test(&rows, PANE_WIDTH + 10.0, HEADER_HEIGHT + 1.0),
+        pane::hit_test(&rows, DEFAULT_WIDTH + 10.0, HEADER_HEIGHT + 1.0),
         None
     );
     assert_eq!(
@@ -153,8 +155,8 @@ fn a_click_outside_the_pane_is_not_the_panes() {
 /// list has moved under it.
 #[test]
 fn a_click_follows_the_scroll() {
-    let unscrolled = pane::layout(50, 400.0, 0.0);
-    let scrolled = pane::layout(50, 400.0, ROW_HEIGHT * 10.0);
+    let unscrolled = pane::layout(50, 400.0, 0.0, DEFAULT_WIDTH);
+    let scrolled = pane::layout(50, 400.0, ROW_HEIGHT * 10.0, DEFAULT_WIDTH);
 
     assert_eq!(
         pane::hit_test(&unscrolled, 20.0, HEADER_HEIGHT + 1.0),
@@ -192,7 +194,7 @@ fn the_two_presentations_are_exclusive() {
     );
     assert_eq!(
         pane_left - strip_left,
-        PANE_WIDTH,
+        DEFAULT_WIDTH,
         "exactly the pane's width, and nothing else moved"
     );
 
@@ -439,11 +441,11 @@ fn the_icons_are_told_apart() {
 /// MDEDIT-121's truncation then measures against.
 #[test]
 fn the_name_starts_after_the_icon() {
-    let row = pane::layout(1, 400.0, 0.0)[0];
+    let row = pane::layout(1, 400.0, 0.0, DEFAULT_WIDTH)[0];
     assert_eq!(row.label_x(), row.icon_x() + pane::ICON_WIDTH);
     assert_eq!(
         row.label_width(),
-        PANE_WIDTH - row.label_x() - (PANE_WIDTH - row.close_region().0),
+        DEFAULT_WIDTH - row.label_x() - (DEFAULT_WIDTH - row.close_region().0),
         "the name runs from past the icon to the close region",
     );
 }
@@ -454,7 +456,7 @@ fn the_name_starts_after_the_icon() {
 fn a_click_on_the_icon_selects_the_row() {
     let dir = TempDir::new().unwrap();
     let editor = editor_with_files(&dir, 3, "prose\n");
-    let rows = pane::layout(3, 400.0, 0.0);
+    let rows = pane::layout(3, 400.0, 0.0, DEFAULT_WIDTH);
     let second = rows[1];
 
     let at = second.icon_x() + pane::ICON_WIDTH / 2.0;
@@ -475,7 +477,7 @@ fn a_missing_glyph_falls_back_to_something_visible() {
     editor.toggle_chrome();
     let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
 
-    let row = pane::layout(2, 400.0, 0.0)[0];
+    let row = pane::layout(2, 400.0, 0.0, DEFAULT_WIDTH)[0];
     let top = mdedit_app::toolbar::HEIGHT;
     let in_the_icon_column = |quad: &&mdedit_app::gpu::QuadInstance| {
         // A glyph, not one of the panel or row fills: those carry the whole-texture uv.
@@ -507,7 +509,7 @@ fn with_the_icon_font_the_column_holds_the_icon() {
     editor.toggle_chrome();
     let quads = editor.build_frame(WIDTH, HEIGHT, 1.0);
 
-    let row = pane::layout(2, 400.0, 0.0)[0];
+    let row = pane::layout(2, 400.0, 0.0, DEFAULT_WIDTH)[0];
     let top = mdedit_app::toolbar::HEIGHT;
     let in_the_icon_column = |quad: &&mdedit_app::gpu::QuadInstance| {
         quad.uv != [0.0, 0.0, 1.0, 1.0]
@@ -625,7 +627,7 @@ fn the_pane_runs_down_to_the_status_bar_at_any_scale() {
         let pane = quads
             .iter()
             .find(|quad| {
-                quad.colour == panel && quad.rect[0] == 0.0 && quad.rect[2] == PANE_WIDTH * scale
+                quad.colour == panel && quad.rect[0] == 0.0 && quad.rect[2] == DEFAULT_WIDTH * scale
             })
             .unwrap_or_else(|| panic!("a pane at scale {scale}"));
 
@@ -660,7 +662,7 @@ fn the_close_mark_is_centred_in_its_region_at_any_scale() {
             .filter(|quad| {
                 quad.uv != [0.0, 0.0, 1.0, 1.0]
                     && quad.rect[0] >= close_x * scale
-                    && quad.rect[0] < PANE_WIDTH * scale
+                    && quad.rect[0] < DEFAULT_WIDTH * scale
                     && quad.rect[1] >= top
                     && quad.rect[1] < top + ROW_HEIGHT * scale
             })
@@ -689,7 +691,7 @@ fn marks_in_row(quads: &[mdedit_app::gpu::QuadInstance], row: pane::RowRect) -> 
         .filter(|quad| {
             quad.uv != [0.0, 0.0, 1.0, 1.0]
                 && quad.rect[0] >= close_x
-                && quad.rect[0] < PANE_WIDTH
+                && quad.rect[0] < DEFAULT_WIDTH
                 && quad.rect[1] >= top
                 && quad.rect[1] < top + ROW_HEIGHT
         })
@@ -726,7 +728,7 @@ fn a_click_in_the_header_does_nothing() {
         "the caret has to be somewhere a stray click would move it from"
     );
 
-    for x in [20.0, PANE_WIDTH - 2.0] {
+    for x in [20.0, DEFAULT_WIDTH - 2.0] {
         let y = mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT / 2.0;
         assert!(
             editor.click(x, y),
@@ -750,7 +752,7 @@ fn the_pointer_over_a_row_hovers_it_and_leaving_clears_it() {
         !editor.hover(30.0, row_y(2) + 3.0),
         "moving inside the same row owes none"
     );
-    assert!(editor.hover(PANE_WIDTH + 50.0, row_y(2)), "off the pane");
+    assert!(editor.hover(DEFAULT_WIDTH + 50.0, row_y(2)), "off the pane");
     assert_eq!(editor.pane_hover(), None);
     assert!(editor.hover(20.0, row_y(1)));
     assert!(
@@ -783,7 +785,7 @@ fn a_click_on_an_idle_rows_hidden_cross_still_closes_it() {
     let mut editor = editor_with_files(&dir, 3, "x\n");
     editor.toggle_chrome();
     let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
-    assert!(editor.click(PANE_WIDTH - 4.0, row_y(1)));
+    assert!(editor.click(DEFAULT_WIDTH - 4.0, row_y(1)));
     assert_eq!(editor.workspace().tabs().len(), 2, "the region is there");
 }
 
@@ -810,7 +812,7 @@ fn closing_a_row_and_scrolling_both_clear_the_hover() {
     let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
     editor.hover(20.0, row_y(2));
     assert_eq!(editor.pane_hover(), Some(2));
-    editor.click(PANE_WIDTH - 4.0, row_y(2));
+    editor.click(DEFAULT_WIDTH - 4.0, row_y(2));
     assert_eq!(editor.pane_hover(), None, "the row is gone");
 
     editor.hover(20.0, row_y(2));
@@ -830,7 +832,7 @@ fn the_header_names_the_open_count() {
             .iter()
             .filter(|quad| {
                 quad.uv != [0.0, 0.0, 1.0, 1.0]
-                    && quad.rect[0] < PANE_WIDTH
+                    && quad.rect[0] < DEFAULT_WIDTH
                     && quad.rect[1] >= mdedit_app::toolbar::HEIGHT
                     && quad.rect[1] < mdedit_app::toolbar::HEIGHT + HEADER_HEIGHT
             })
@@ -855,7 +857,7 @@ fn the_pane_draws_a_divider_at_its_right_edge() {
     let line = mdedit_app::view::Theme::default().line;
     let divider = quads.iter().find(|quad| {
         quad.colour == [line.r, line.g, line.b, line.a]
-            && quad.rect[0] == PANE_WIDTH - 1.0
+            && quad.rect[0] == DEFAULT_WIDTH - 1.0
             && quad.rect[2] == 1.0
     });
     assert!(divider.is_some(), "a 1 px hairline at the right edge");
@@ -900,7 +902,7 @@ fn pill(y: f32, scale: f32) -> [f32; 4] {
     [
         pane::PILL_INSET_X * scale,
         (y + pane::PILL_INSET_Y) * scale,
-        (PANE_WIDTH - pane::PILL_INSET_X * 2.0) * scale,
+        (DEFAULT_WIDTH - pane::PILL_INSET_X * 2.0) * scale,
         (ROW_HEIGHT - pane::PILL_INSET_Y * 2.0) * scale,
     ]
 }
@@ -983,13 +985,18 @@ fn the_panes_fills_sit_at_twice_the_logical_geometry() {
     assert!(has(&quads, pill(row(2.0), scale), theme.pane_hover));
     assert!(has(
         &quads,
-        [0.0, top * scale, PANE_WIDTH * scale, HEADER_HEIGHT * scale],
+        [
+            0.0,
+            top * scale,
+            DEFAULT_WIDTH * scale,
+            HEADER_HEIGHT * scale
+        ],
         theme.panel
     ));
     assert!(has(
         &quads,
         [
-            PANE_WIDTH * scale - scale,
+            DEFAULT_WIDTH * scale - scale,
             top * scale,
             scale,
             pane_height * scale
@@ -1042,7 +1049,7 @@ fn an_unsaved_row_wears_a_dot_and_a_saved_one_a_cross() {
             .filter(|quad| {
                 quad.uv != [0.0, 0.0, 1.0, 1.0]
                     && quad.rect[0] >= close_x
-                    && quad.rect[0] < PANE_WIDTH
+                    && quad.rect[0] < DEFAULT_WIDTH
                     && quad.rect[1] >= top
                     && quad.rect[1] < top + ROW_HEIGHT
             })
@@ -1208,7 +1215,7 @@ fn dark(mut editor: Editor<Grid>) -> Editor<Grid> {
 
 /// Where `count` folder glyphs sit after a name of `name` characters, the gap included.
 fn after_a_name_of(name: usize, count: usize, scale: f32) -> Vec<f32> {
-    let row = pane::layout(1, 400.0, 0.0)[0];
+    let row = pane::layout(1, 400.0, 0.0, DEFAULT_WIDTH)[0];
     #[allow(clippy::cast_precision_loss)]
     (0..count)
         .map(|n| (row.label_x() + ADVANCE * (name + n) as f32 + 6.0) * scale)
@@ -1283,4 +1290,494 @@ fn a_long_folder_is_cut_before_the_close_region() {
         let row = row_of(&editor, 0).expect("the row");
         assert!(drawn[12] + ADVANCE * scale <= row.close_region().0 * scale);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Resizing by the edge (MDEDIT-232).
+// ---------------------------------------------------------------------------
+
+/// Wide enough that half of it is past the widest the pane goes.
+const WIDE: f32 = 1200.0;
+
+/// A height in the pane below three rows, where only the edge is under the pointer.
+const EDGE_Y: f32 = 250.0;
+
+fn move_to(editor: &mut Editor<Grid>, x: f32, y: f32) {
+    let _ = editor.move_pointer(x, y);
+    editor.on_pointer_moved((x, y));
+}
+
+fn drag(editor: &mut Editor<Grid>, from: f32, to: f32) {
+    assert!(editor.click(from, EDGE_Y));
+    move_to(editor, to, EDGE_Y);
+    editor.release_left();
+}
+
+fn saved(editor: &Editor<Grid>) -> f32 {
+    editor.settings().config().pane_width
+}
+
+/// The pane's drawn width, as the document's left edge sees it.
+fn drawn(editor: &mut Editor<Grid>, window: f32) -> f32 {
+    let _ = editor.build_frame(window, HEIGHT, 1.0);
+    editor.content_rect().left_edge() - MARGIN
+}
+
+/// A pane editor over a settings file holding `json`.
+fn editor_with_settings(dir: &TempDir, json: &str, window: f32) -> Editor<Grid> {
+    let file = dir.path().join("config.json");
+    std::fs::write(&file, json).unwrap();
+    let mut editor = editor_with_files(dir, 3, "one two three\n");
+    editor.with_settings(mdedit_app::config::Settings::at(file));
+    let _ = editor.build_frame(window, HEIGHT, 1.0);
+    editor
+}
+
+fn paned(dir: &TempDir) -> Editor<Grid> {
+    editor_with_settings(dir, r#"{"chrome":"pane","theme":"dark"}"#, WIDE)
+}
+
+/// Everything the pane draws at `width`, in physical pixels.
+fn assert_drawn_at(editor: &mut Editor<Grid>, width: f32, scale: f32) {
+    let _ = editor.build_frame(WIDE * scale, HEIGHT * scale, scale);
+    editor.hover(20.0, row_y(2));
+    let quads = editor.build_frame(WIDE * scale, HEIGHT * scale, scale);
+    let theme = mdedit_app::view::Theme::dark();
+    let top = mdedit_app::toolbar::HEIGHT;
+    let height = HEIGHT - mdedit_app::status::BAR_HEIGHT - top;
+    let at = format!("width {width} at scale {scale}");
+
+    assert_eq!(editor.content_rect().left_edge(), width + MARGIN, "{at}");
+    for (rect, colour) in [
+        ([0.0, top, width, height], theme.panel),
+        ([0.0, top, width, HEADER_HEIGHT], theme.panel),
+        ([width - 1.0, top, 1.0, height], theme.line),
+    ] {
+        let rect = rect.map(|side| side * scale);
+        assert!(has(&quads, rect, colour), "{rect:?}: {at}");
+    }
+    let pill_width = (width - pane::PILL_INSET_X * 2.0) * scale;
+    for (index, colour) in [(0.0, theme.pane_active), (2.0, theme.pane_hover)] {
+        let mut rect = pill(top + HEADER_HEIGHT + ROW_HEIGHT * index, scale);
+        rect[2] = pill_width;
+        assert!(has(&quads, rect, colour), "{rect:?}: {at}");
+    }
+    let row = editor.row_rects()[0];
+    assert_eq!(row.width, width, "{at}");
+    assert_eq!(row.close_region(), (width - 24.0, 24.0), "{at}");
+    let row_top = (top + row.y) * scale;
+    assert!(
+        quads.iter().any(|quad| {
+            quad.uv != [0.0, 0.0, 1.0, 1.0]
+                && quad.rect[0] + ADVANCE * scale / 2.0 == (width - 12.0) * scale
+                && quad.rect[1] >= row_top
+                && quad.rect[1] < row_top + ROW_HEIGHT * scale
+        }),
+        "the cross follows the edge: {at}"
+    );
+}
+
+#[test]
+fn dragging_the_edge_moves_everything_the_pane_draws() {
+    for scale in [1.0, 2.0] {
+        let dir = TempDir::new().unwrap();
+        let mut editor = paned(&dir);
+        let _ = editor.build_frame(WIDE * scale, HEIGHT * scale, scale);
+
+        drag(&mut editor, 201.0, 301.0);
+        assert_eq!(saved(&editor), 300.0, "the grab offset is kept");
+        assert_drawn_at(&mut editor, 300.0, scale);
+
+        drag(&mut editor, 299.0, 149.0);
+        assert_eq!(saved(&editor), 150.0);
+        assert_drawn_at(&mut editor, 150.0, scale);
+    }
+}
+
+#[test]
+fn the_width_is_drawn_while_the_button_is_still_down_and_saved_on_release() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(199.0, EDGE_Y));
+    move_to(&mut editor, 259.0, EDGE_Y);
+    assert_eq!(drawn(&mut editor, WIDE), 260.0);
+    assert_eq!(saved(&editor), 200.0, "not until the release");
+    assert!(!editor.settings().is_dirty());
+
+    editor.release_left();
+    assert_eq!(saved(&editor), 260.0);
+    move_to(&mut editor, 400.0, EDGE_Y);
+    assert_eq!(drawn(&mut editor, WIDE), 260.0, "the release let go");
+}
+
+#[test]
+fn the_drag_stops_at_both_limits() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    drag(&mut editor, 200.0, 900.0);
+    assert_eq!(saved(&editor), pane::MAX_WIDTH);
+    assert_eq!(drawn(&mut editor, WIDE), 480.0);
+    drag(&mut editor, 480.0, 5.0);
+    assert_eq!(saved(&editor), pane::MIN_WIDTH);
+    assert_eq!(drawn(&mut editor, WIDE), 140.0);
+}
+
+#[test]
+fn the_half_window_cap_leaves_the_saved_width_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":400}"#, WIDTH);
+    assert_eq!(drawn(&mut editor, WIDTH), 350.0);
+    assert_eq!(saved(&editor), 400.0);
+
+    assert!(editor.click(350.0, EDGE_Y), "the edge is where it is drawn");
+    move_to(&mut editor, 350.0, EDGE_Y + 30.0);
+    editor.release_left();
+    assert_eq!(saved(&editor), 400.0);
+    assert!(!editor.settings().is_dirty(), "nothing moved along x");
+    assert_eq!(drawn(&mut editor, WIDE), 400.0, "a wider window shows it");
+}
+
+#[test]
+fn a_press_and_release_leaves_the_settings_clean() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(202.0, EDGE_Y));
+    editor.release_left();
+    assert!(!editor.settings().is_dirty());
+    assert_eq!(saved(&editor), 200.0);
+}
+
+#[test]
+fn a_tiny_window_caps_below_the_minimum_without_panicking() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert_eq!(drawn(&mut editor, 100.0), 50.0);
+    drag(&mut editor, 50.0, 60.0);
+    assert_eq!(saved(&editor), 200.0);
+    // Half of this window is exactly the narrowest, so there is still nothing to choose.
+    assert_eq!(drawn(&mut editor, 280.0), 140.0);
+    drag(&mut editor, 140.0, 100.0);
+    assert_eq!(saved(&editor), 200.0);
+    for window in [2.0, 0.0] {
+        let _ = editor.build_frame(window, window, 1.0);
+    }
+    assert!(!editor.settings().is_dirty());
+}
+
+#[test]
+fn the_drawn_width_is_half_the_window_at_most() {
+    assert_eq!(pane::drawn_width(200.0, 1000.0), 200.0);
+    assert_eq!(pane::drawn_width(480.0, 700.0), 350.0);
+    assert_eq!(pane::drawn_width(200.0, 100.0), 50.0);
+    assert_eq!(pane::drawn_width(200.0, -10.0), 0.0);
+}
+
+#[test]
+fn the_grab_zone_is_two_inside_and_three_outside() {
+    for (x, y, on) in [
+        (197.9, 10.0, false),
+        (198.0, 10.0, true),
+        (202.9, 10.0, true),
+        (203.0, 10.0, false),
+        (200.0, -0.1, false),
+        (200.0, 0.0, true),
+        (200.0, 99.9, true),
+        (200.0, 100.0, false),
+    ] {
+        assert_eq!(pane::on_edge(x, y, 200.0, 100.0), on, "({x}, {y})");
+    }
+}
+
+#[test]
+fn the_cross_still_closes_beside_the_edge_of_a_wider_pane() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":300}"#, WIDE);
+    assert!(editor.click(296.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 2);
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+    assert!(editor.click(297.9, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 1);
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+    assert!(editor.click(298.0, row_y(0)));
+    assert_eq!(editor.workspace().tabs().len(), 1, "that is the edge");
+}
+
+#[test]
+fn a_double_click_on_the_edge_resets_the_width() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":300}"#, WIDE);
+    for _ in 0..2 {
+        assert!(editor.click(300.0, EDGE_Y));
+        editor.release_left();
+    }
+    assert_eq!(saved(&editor), pane::DEFAULT_WIDTH);
+    assert_eq!(drawn(&mut editor, WIDE), 200.0);
+
+    // The run is over, so the next press holds the edge again rather than counting on.
+    drag(&mut editor, 200.0, 250.0);
+    assert_eq!(saved(&editor), 250.0);
+}
+
+#[test]
+fn a_drag_between_two_presses_is_not_a_double_click() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(200.0, EDGE_Y));
+    move_to(&mut editor, 210.0, EDGE_Y);
+    move_to(&mut editor, 203.0, EDGE_Y);
+    editor.release_left();
+    assert!(editor.click(203.0, EDGE_Y));
+    editor.release_left();
+    assert_eq!(saved(&editor), 203.0);
+}
+
+#[test]
+fn a_press_elsewhere_between_two_presses_is_not_a_double_click() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":300}"#, WIDE);
+    assert!(editor.click(300.0, EDGE_Y));
+    editor.release_left();
+    editor.click(500.0, EDGE_Y);
+    editor.release_left();
+    assert!(editor.click(300.0, EDGE_Y));
+    editor.release_left();
+    assert_eq!(saved(&editor), 300.0);
+}
+
+#[test]
+fn the_edge_counts_with_the_systems_double_click_time() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":300}"#, WIDE);
+    editor.with_double_click_interval(std::time::Duration::ZERO);
+    for _ in 0..2 {
+        assert!(editor.click(300.0, EDGE_Y));
+        editor.release_left();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert_eq!(saved(&editor), 300.0);
+}
+
+#[test]
+fn a_press_on_the_edge_ends_the_documents_click_run() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    let at = editor.content_rect().to_window(8.0, 8.0, Offset::down(0.0));
+    editor.click(at.0, at.1);
+    editor.release_left();
+    editor.click(200.0, EDGE_Y);
+    editor.release_left();
+    editor.click(at.0, at.1);
+    assert!(editor.document().selection().is_collapsed());
+}
+
+#[test]
+fn a_drag_over_the_document_selects_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    let selection = editor.document().selection();
+    assert!(editor.click(200.0, EDGE_Y));
+    assert!(!editor.dragging());
+    let at = editor
+        .content_rect()
+        .to_window(80.0, 8.0, Offset::down(0.0));
+    move_to(&mut editor, at.0, at.1);
+    editor.release_left();
+    assert_eq!(editor.document().selection(), selection);
+}
+
+#[test]
+fn nothing_is_hovered_on_the_edge_or_while_it_is_held() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    editor.hover(197.0, row_y(1));
+    assert_eq!(editor.pane_hover(), Some(1), "just inside the zone's side");
+    assert!(
+        editor.next_wake().is_some(),
+        "a row with a file arms the dwell"
+    );
+    editor.hover(199.0, row_y(1));
+    assert_eq!(editor.pane_hover(), None);
+    assert_eq!(editor.next_wake(), None, "no dwell is armed");
+
+    editor.hover(100.0, row_y(1));
+    assert!(editor.click(200.0, row_y(1)));
+    assert_eq!(editor.pane_hover(), None, "the press drops it");
+    move_to(&mut editor, 50.0, row_y(1));
+    assert_eq!(editor.pane_hover(), None);
+    assert_eq!(editor.next_wake(), None);
+    assert_eq!(editor.tooltip(), None);
+}
+
+/// A name is cut to what the row leaves it, whatever the pane's width.
+#[test]
+fn a_long_name_is_cut_where_the_pane_now_ends() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join(format!("{}.md", "n".repeat(80)));
+    std::fs::write(&path, "x\n").unwrap();
+    let mut workspace = Workspace::new();
+    workspace.add(path);
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
+    editor.toggle_chrome();
+
+    let glyphs = |editor: &mut Editor<Grid>| {
+        let quads = editor.build_frame(WIDE, HEIGHT, 1.0);
+        let row = editor.row_rects()[0];
+        let top = mdedit_app::toolbar::HEIGHT + row.y;
+        quads
+            .iter()
+            .filter(|quad| {
+                quad.uv != [0.0, 0.0, 1.0, 1.0]
+                    && quad.rect[0] >= row.label_x()
+                    && quad.rect[0] < row.close_region().0
+                    && quad.rect[1] >= top
+                    && quad.rect[1] < top + ROW_HEIGHT
+            })
+            .count()
+    };
+    let narrow = glyphs(&mut editor);
+    drag(&mut editor, 200.0, 400.0);
+    let wide = glyphs(&mut editor);
+    // 200 more pixels at eight a glyph.
+    assert_eq!(wide - narrow, 25);
+}
+
+#[test]
+fn dragging_past_half_the_window_saves_what_was_drawn() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane"}"#, WIDTH);
+    drag(&mut editor, 200.0, 460.0);
+    assert_eq!(saved(&editor), 350.0);
+}
+
+#[test]
+fn a_capped_pane_keeps_its_wider_width_unless_dragged_narrower() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":400}"#, WIDTH);
+    drag(&mut editor, 350.0, 360.0);
+    assert_eq!(saved(&editor), 400.0);
+
+    // Out and back to exactly half the window.
+    assert!(editor.click(352.0, EDGE_Y));
+    move_to(&mut editor, 360.0, EDGE_Y);
+    move_to(&mut editor, 352.0, EDGE_Y);
+    editor.release_left();
+    assert_eq!(saved(&editor), 400.0);
+
+    drag(&mut editor, 350.0, 300.0);
+    assert_eq!(saved(&editor), 300.0);
+}
+
+#[test]
+fn a_press_that_moves_no_more_than_the_slop_is_still_a_click() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":300}"#, WIDE);
+    drag(&mut editor, 300.0, 300.0 + SLOP);
+    assert_eq!(drawn(&mut editor, WIDE), 300.0);
+    assert!(!editor.settings().is_dirty());
+
+    assert!(editor.click(300.0, EDGE_Y));
+    assert_eq!(saved(&editor), 200.0, "the second of a double-click");
+}
+
+#[test]
+fn past_the_slop_the_edge_follows_with_the_grab_offset() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":300}"#, WIDE);
+    drag(&mut editor, 301.0, 301.0 + SLOP + 0.5);
+    assert_eq!(saved(&editor), 300.0 + SLOP + 0.5);
+}
+
+#[test]
+fn a_held_edge_ignores_the_other_buttons() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    let at = editor.content_rect().to_window(8.0, 8.0, Offset::down(0.0));
+    assert!(editor.right_click_at(at.0, at.1), "before it is held");
+    let selection = editor.document().selection();
+    assert!(editor.click(200.0, EDGE_Y));
+    assert!(!editor.right_click_at(at.0 + 40.0, at.1));
+    assert_eq!(editor.document().selection(), selection);
+    assert!(!editor.middle_click(20.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 3);
+}
+
+#[test]
+fn a_middle_click_on_the_edge_closes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(!editor.middle_click(199.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 3);
+    assert!(editor.middle_click(197.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 2);
+}
+
+#[test]
+fn hiding_the_pane_lets_go_of_its_edge() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(200.0, EDGE_Y));
+    move_to(&mut editor, 300.0, EDGE_Y);
+    editor.toggle_chrome();
+    assert_eq!(saved(&editor), 300.0, "what was reached is kept");
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+    move_to(&mut editor, 400.0, EDGE_Y);
+    editor.release_left();
+    assert_eq!(saved(&editor), 300.0);
+    editor.toggle_chrome();
+    assert_eq!(drawn(&mut editor, WIDE), 300.0);
+}
+
+#[test]
+fn closing_the_last_tab_lets_go_of_the_edge() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(200.0, EDGE_Y));
+    move_to(&mut editor, 300.0, EDGE_Y);
+    for left in [2, 1] {
+        editor.apply_chord("w", false);
+        assert_eq!(editor.workspace().tabs().len(), left);
+        assert_eq!(editor.pointer_at(600.0, 100.0), Pointer::Resize);
+    }
+    editor.apply_chord("w", false);
+    assert!(editor.workspace().tabs().is_empty());
+    assert_eq!(saved(&editor), 300.0);
+    move_to(&mut editor, 400.0, EDGE_Y);
+    editor.release_left();
+    assert_eq!(saved(&editor), 300.0);
+}
+
+#[test]
+fn losing_focus_lets_go_of_the_edge_and_saves() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(200.0, EDGE_Y));
+    move_to(&mut editor, 300.0, EDGE_Y);
+    editor.on_focus_lost();
+    assert_eq!(saved(&editor), 300.0);
+    move_to(&mut editor, 400.0, EDGE_Y);
+    assert_eq!(drawn(&mut editor, WIDE), 300.0);
+}
+
+#[test]
+fn a_drag_keeps_the_reading_position() {
+    // Every paragraph is the same length, so the byte at the top names one.
+    let paragraph = format!("{}\n\n", "word ".repeat(60));
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 1, &paragraph.repeat(200));
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+    editor.scroll_by(3000.0);
+
+    let top_paragraph = |editor: &mut Editor<Grid>| {
+        let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+        let at = editor.content_rect().to_window(1.0, 1.0, Offset::down(0.0));
+        editor.click_at(at.0, at.1);
+        editor.release_left();
+        editor.document().selection().head().get() / paragraph.len()
+    };
+    let before = top_paragraph(&mut editor);
+    assert!(before > 5, "scrolled well in: {before}");
+    drag(&mut editor, 200.0, 480.0);
+    assert_eq!(top_paragraph(&mut editor), before);
 }

@@ -48,6 +48,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::pane;
 use crate::view::{Chrome, ThemeChoice};
 
 /// Largest config file that will be read, in bytes. Generous for something with one key in it.
@@ -89,6 +90,10 @@ pub struct Config {
     /// body would flatten the ramp. Clamped on read: a file saying `0` or `-3` must not produce an
     /// editor that draws nothing.
     pub zoom: f32,
+
+    /// How wide the file pane was last dragged (MDEDIT-232). Clamped on read, and drawn no wider
+    /// than half the window without this changing.
+    pub pane_width: f32,
 }
 
 /// Narrowest and widest the text may be scaled.
@@ -107,6 +112,7 @@ impl Default for Config {
             chrome: Chrome::default(),
             theme: ThemeChoice::default(),
             zoom: 1.0,
+            pane_width: pane::DEFAULT_WIDTH,
         }
     }
 }
@@ -164,6 +170,10 @@ impl Config {
             self.zoom = 1.0;
         }
         self.zoom = self.zoom.clamp(MIN_ZOOM, MAX_ZOOM);
+        if !self.pane_width.is_finite() {
+            self.pane_width = pane::DEFAULT_WIDTH;
+        }
+        self.pane_width = self.pane_width.clamp(pane::MIN_WIDTH, pane::MAX_WIDTH);
         self
     }
 }

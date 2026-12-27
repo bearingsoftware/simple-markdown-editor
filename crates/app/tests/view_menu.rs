@@ -226,3 +226,36 @@ fn stored_view_choices_are_applied_on_open() {
     assert_eq!(editor.chrome(), Chrome::Pane);
     assert!(editor.config().line_numbers);
 }
+
+/// MDEDIT-232: a release is not a keystroke either, and it has to arm the beat itself.
+#[test]
+fn a_dragged_pane_width_is_written_and_opened_with() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let file = dir.path().join("config.json");
+    std::fs::write(&file, r#"{"chrome":"pane"}"#).unwrap();
+    let workspace = || {
+        let path = dir.path().join("notes.md");
+        std::fs::write(&path, "x\n").unwrap();
+        let mut workspace = mdedit_session::Workspace::new();
+        workspace.add(path);
+        let mut editor = Editor::with_workspace(workspace, Grid::new());
+        editor.activate_saved_tab();
+        editor.with_settings(Settings::at(file.clone()));
+        editor.build_frame(900.0, 600.0, 1.0);
+        editor
+    };
+
+    let mut editor = workspace();
+    editor.click(200.0, 300.0);
+    editor.move_pointer(320.0, 300.0);
+    editor.on_pointer_moved((320.0, 300.0));
+    assert!(editor.next_wake().is_none(), "nothing to write mid-drag");
+    editor.release_left();
+    let due = editor.next_wake().expect("the release arms the idle beat");
+    editor.fire_due(due + std::time::Duration::from_secs(1));
+
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert!(written.contains("\"pane_width\": 320.0"), "{written}");
+    let next = workspace();
+    assert_eq!(next.row_rects()[0].width, 320.0);
+}
