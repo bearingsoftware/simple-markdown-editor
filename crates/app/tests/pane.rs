@@ -16,9 +16,11 @@
     clippy::float_cmp
 )]
 
+use mdedit_app::clicks::SLOP;
 use mdedit_app::content::Offset;
 use mdedit_app::editor::Editor;
 use mdedit_app::pane::{self, DEFAULT_WIDTH, HEADER_HEIGHT, Hit, ROW_HEIGHT};
+use mdedit_app::pointer::Pointer;
 use mdedit_app::view::Chrome;
 use mdedit_session::Workspace;
 use tempfile::TempDir;
@@ -1451,11 +1453,15 @@ fn a_tiny_window_caps_below_the_minimum_without_panicking() {
     let mut editor = paned(&dir);
     assert_eq!(drawn(&mut editor, 100.0), 50.0);
     drag(&mut editor, 50.0, 60.0);
-    assert_eq!(saved(&editor), pane::MIN_WIDTH);
+    assert_eq!(saved(&editor), 200.0);
+    // Half of this window is exactly the narrowest, so there is still nothing to choose.
+    assert_eq!(drawn(&mut editor, 280.0), 140.0);
+    drag(&mut editor, 140.0, 100.0);
+    assert_eq!(saved(&editor), 200.0);
     for window in [2.0, 0.0] {
         let _ = editor.build_frame(window, window, 1.0);
     }
-    assert_eq!(saved(&editor), pane::MIN_WIDTH);
+    assert!(!editor.settings().is_dirty());
 }
 
 #[test]
@@ -1516,7 +1522,10 @@ fn a_double_click_on_the_edge_resets_the_width() {
 fn a_drag_between_two_presses_is_not_a_double_click() {
     let dir = TempDir::new().unwrap();
     let mut editor = paned(&dir);
-    drag(&mut editor, 200.0, 203.0);
+    assert!(editor.click(200.0, EDGE_Y));
+    move_to(&mut editor, 210.0, EDGE_Y);
+    move_to(&mut editor, 203.0, EDGE_Y);
+    editor.release_left();
     assert!(editor.click(203.0, EDGE_Y));
     editor.release_left();
     assert_eq!(saved(&editor), 203.0);
@@ -1631,4 +1640,144 @@ fn a_long_name_is_cut_where_the_pane_now_ends() {
     let wide = glyphs(&mut editor);
     // 200 more pixels at eight a glyph.
     assert_eq!(wide - narrow, 25);
+}
+
+#[test]
+fn dragging_past_half_the_window_saves_what_was_drawn() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane"}"#, WIDTH);
+    drag(&mut editor, 200.0, 460.0);
+    assert_eq!(saved(&editor), 350.0);
+}
+
+#[test]
+fn a_capped_pane_keeps_its_wider_width_unless_dragged_narrower() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":400}"#, WIDTH);
+    drag(&mut editor, 350.0, 360.0);
+    assert_eq!(saved(&editor), 400.0);
+
+    // Out and back to exactly half the window.
+    assert!(editor.click(352.0, EDGE_Y));
+    move_to(&mut editor, 360.0, EDGE_Y);
+    move_to(&mut editor, 352.0, EDGE_Y);
+    editor.release_left();
+    assert_eq!(saved(&editor), 400.0);
+
+    drag(&mut editor, 350.0, 300.0);
+    assert_eq!(saved(&editor), 300.0);
+}
+
+#[test]
+fn a_press_that_moves_no_more_than_the_slop_is_still_a_click() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":300}"#, WIDE);
+    drag(&mut editor, 300.0, 300.0 + SLOP);
+    assert_eq!(drawn(&mut editor, WIDE), 300.0);
+    assert!(!editor.settings().is_dirty());
+
+    assert!(editor.click(300.0, EDGE_Y));
+    assert_eq!(saved(&editor), 200.0, "the second of a double-click");
+}
+
+#[test]
+fn past_the_slop_the_edge_follows_with_the_grab_offset() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_settings(&dir, r#"{"chrome":"pane","pane_width":300}"#, WIDE);
+    drag(&mut editor, 301.0, 301.0 + SLOP + 0.5);
+    assert_eq!(saved(&editor), 300.0 + SLOP + 0.5);
+}
+
+#[test]
+fn a_held_edge_ignores_the_other_buttons() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    let at = editor.content_rect().to_window(8.0, 8.0, Offset::down(0.0));
+    assert!(editor.right_click_at(at.0, at.1), "before it is held");
+    let selection = editor.document().selection();
+    assert!(editor.click(200.0, EDGE_Y));
+    assert!(!editor.right_click_at(at.0 + 40.0, at.1));
+    assert_eq!(editor.document().selection(), selection);
+    assert!(!editor.middle_click(20.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 3);
+}
+
+#[test]
+fn a_middle_click_on_the_edge_closes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(!editor.middle_click(199.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 3);
+    assert!(editor.middle_click(197.0, row_y(1)));
+    assert_eq!(editor.workspace().tabs().len(), 2);
+}
+
+#[test]
+fn hiding_the_pane_lets_go_of_its_edge() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(200.0, EDGE_Y));
+    move_to(&mut editor, 300.0, EDGE_Y);
+    editor.toggle_chrome();
+    assert_eq!(saved(&editor), 300.0, "what was reached is kept");
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+    move_to(&mut editor, 400.0, EDGE_Y);
+    editor.release_left();
+    assert_eq!(saved(&editor), 300.0);
+    editor.toggle_chrome();
+    assert_eq!(drawn(&mut editor, WIDE), 300.0);
+}
+
+#[test]
+fn closing_the_last_tab_lets_go_of_the_edge() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(200.0, EDGE_Y));
+    move_to(&mut editor, 300.0, EDGE_Y);
+    for left in [2, 1] {
+        editor.apply_chord("w", false);
+        assert_eq!(editor.workspace().tabs().len(), left);
+        assert_eq!(editor.pointer_at(600.0, 100.0), Pointer::Resize);
+    }
+    editor.apply_chord("w", false);
+    assert!(editor.workspace().tabs().is_empty());
+    assert_eq!(saved(&editor), 300.0);
+    move_to(&mut editor, 400.0, EDGE_Y);
+    editor.release_left();
+    assert_eq!(saved(&editor), 300.0);
+}
+
+#[test]
+fn losing_focus_lets_go_of_the_edge_and_saves() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = paned(&dir);
+    assert!(editor.click(200.0, EDGE_Y));
+    move_to(&mut editor, 300.0, EDGE_Y);
+    editor.on_focus_lost();
+    assert_eq!(saved(&editor), 300.0);
+    move_to(&mut editor, 400.0, EDGE_Y);
+    assert_eq!(drawn(&mut editor, WIDE), 300.0);
+}
+
+#[test]
+fn a_drag_keeps_the_reading_position() {
+    // Every paragraph is the same length, so the byte at the top names one.
+    let paragraph = format!("{}\n\n", "word ".repeat(60));
+    let dir = TempDir::new().unwrap();
+    let mut editor = editor_with_files(&dir, 1, &paragraph.repeat(200));
+    editor.toggle_chrome();
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+    editor.scroll_by(3000.0);
+
+    let top_paragraph = |editor: &mut Editor<Grid>| {
+        let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+        let at = editor.content_rect().to_window(1.0, 1.0, Offset::down(0.0));
+        editor.click_at(at.0, at.1);
+        editor.release_left();
+        editor.document().selection().head().get() / paragraph.len()
+    };
+    let before = top_paragraph(&mut editor);
+    assert!(before > 5, "scrolled well in: {before}");
+    drag(&mut editor, 200.0, 480.0);
+    assert_eq!(top_paragraph(&mut editor), before);
 }

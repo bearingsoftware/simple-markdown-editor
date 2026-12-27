@@ -18,8 +18,9 @@ use std::path::Path;
 
 /// Width of the pane until its edge is dragged, and after a double-click on it (MDEDIT-232).
 ///
-/// A width in pixels rather than a share of the window. A pane that grew with the window would make
-/// the wrapping width depend on it twice over, and every cached layout is keyed by that width.
+/// A width in pixels, not a share of the window. In a window narrower than twice the chosen width
+/// the half-window limit of [`drawn_width`] applies, so there the wrapping width, which keys every
+/// cached layout, does depend on the window's width in two ways.
 pub const DEFAULT_WIDTH: f32 = 200.0;
 
 /// Narrowest the edge can be dragged to.

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-use crate::clicks::{Clicks, Granularity};
+use crate::clicks::{Clicks, Granularity, SLOP};
 use crate::decoding::{Decoder, PictureKey, PictureState};
 use crate::highlighting::{self, Highlight, Highlighter, Spans};
 use crate::scrollbar::{self, Bar};
@@ -313,6 +313,9 @@ struct PaneDrag {
     /// How far right of the edge the press landed, so the edge does not jump to the pointer.
     grab: f32,
     pressed_at: f32,
+    /// The chosen width at the press, which may be wider than the half of the window then drawn.
+    saved: f32,
+    /// Whether the pointer has travelled far enough for the press to be a drag.
     moved: bool,
 }
 
@@ -3016,6 +3019,10 @@ impl<T: TextLayout> Editor<T> {
             Ok(_) => {
                 // Rows shift up under a pointer that has not moved.
                 self.pane_hover = None;
+                // With no tab left there is no pane to hold the edge of.
+                if self.workspace.tabs().is_empty() {
+                    self.end_pane_drag();
+                }
                 if let Some(active) = self.workspace.active() {
                     let _ = self.workspace.activate(active);
                 }
@@ -6656,6 +6663,7 @@ impl<T: TextLayout> Editor<T> {
         };
         self.pane_scroll = 0.0;
         self.pane_revealed = None;
+        self.end_pane_drag();
         // Remembered, so the next launch opens on whichever was chosen. Written on the idle timer
         // rather than here — see `crate::config`.
         let chrome = self.chrome;
@@ -6867,6 +6875,10 @@ impl<T: TextLayout> Editor<T> {
         if self.dialog.is_some() || self.open_menu.is_some() {
             return false;
         }
+        // The edge is for resizing, and a held one takes nothing else.
+        if self.pane_drag.is_some() || self.pane_edge_takes(x, y) {
+            return false;
+        }
         match (self.strip_hit(x, y), self.pane_hit(x, y)) {
             (Some(tabs::Hit::Select(index) | tabs::Hit::Close(index)), _)
             | (_, Some(pane::Hit::Select(index) | pane::Hit::Close(index))) => {
@@ -6959,6 +6971,10 @@ impl<T: TextLayout> Editor<T> {
     /// Separate from showing the menu because the menu is a native popup that cannot be driven by a
     /// test, and this rule can be.
     pub fn right_click_at(&mut self, x: f32, y: f32) -> bool {
+        // A menu's modal loop would swallow the release that lets go of the pane's edge.
+        if self.pane_drag.is_some() {
+            return false;
+        }
         // **The find panel first, because it is the one piece of chrome inside the content rect**
         // (MDEDIT-177). While the bar was a band above the document, `contains` below declined a
         // right-click on it for free; a panel that floats is inside the rect, so without this a
@@ -7124,6 +7140,7 @@ impl<T: TextLayout> Editor<T> {
         self.pane_drag = Some(PaneDrag {
             grab: x - self.pane_width(),
             pressed_at: x,
+            saved: self.pane_chosen_width,
             moved: false,
         });
     }
@@ -7133,16 +7150,22 @@ impl<T: TextLayout> Editor<T> {
         let Some(drag) = self.pane_drag.as_mut() else {
             return false;
         };
-        // Until the pointer has moved along x, a capped pane must keep the width it was given.
-        #[allow(
-            clippy::float_cmp,
-            reason = "the same event coordinate, or a different one"
-        )]
-        let still = !drag.moved && x == drag.pressed_at;
-        if !still {
-            drag.moved = true;
-            self.pane_chosen_width = (x - drag.grab).clamp(pane::MIN_WIDTH, pane::MAX_WIDTH);
-            self.pane_clicks.reset();
+        // The same slop a double-click allows, so an unsteady one neither resizes nor breaks.
+        if !drag.moved && (x - drag.pressed_at).abs() <= SLOP {
+            return true;
+        }
+        drag.moved = true;
+        self.pane_clicks.reset();
+        // Never more than is drawn, and a wider width already chosen survives a capped pane.
+        let cap = self.window_width / 2.0;
+        if cap > pane::MIN_WIDTH {
+            let wanted = x - drag.grab;
+            let width = if wanted >= cap {
+                drag.saved.max(cap)
+            } else {
+                wanted
+            };
+            self.pane_chosen_width = width.clamp(pane::MIN_WIDTH, pane::MAX_WIDTH);
         }
         true
     }
@@ -7152,6 +7175,14 @@ impl<T: TextLayout> Editor<T> {
         if self.pane_drag.take().is_some_and(|drag| drag.moved) {
             self.save_pane_width();
         }
+    }
+
+    /// The window has lost focus. A release that happens in another window never arrives, and would
+    /// leave the pane following the pointer.
+    ///
+    /// Public so a test can lose focus as the window does.
+    pub fn on_focus_lost(&mut self) {
+        self.end_pane_drag();
     }
 
     fn save_pane_width(&mut self) {
@@ -11946,9 +11977,7 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
             // Coming back to the window is when an external edit has almost always happened: the
             // user went away, something ran, and they returned. See `check_disk`.
             WindowEvent::Focused(true) => self.on_focus(),
-            // A release that happens in another window never arrives, and would leave the pane
-            // following the pointer.
-            WindowEvent::Focused(false) => self.end_pane_drag(),
+            WindowEvent::Focused(false) => self.on_focus_lost(),
             // The value it carries is deliberately ignored. See `follow_system_appearance`.
             WindowEvent::ThemeChanged(_) => self.follow_system_appearance(),
             WindowEvent::Resized(size) => {
