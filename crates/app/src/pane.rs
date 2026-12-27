@@ -142,9 +142,11 @@ pub fn cut(glyphs: &[(f32, f32)], room: f32, ellipsis: impl FnOnce() -> f32, few
     if glyphs_kept < fewest {
         return Cut::Nothing;
     }
+    // The furthest edge kept, not the last glyph's: a right-to-left run runs its x backwards.
     let ellipsis_at = glyphs[..glyphs_kept]
-        .last()
-        .map_or(0.0, |(x, advance)| x + advance);
+        .iter()
+        .map(|(x, advance)| x + advance)
+        .fold(0.0, f32::max);
     Cut::Ellipsed {
         glyphs: glyphs_kept,
         ellipsis_at,
@@ -427,6 +429,27 @@ mod tests {
             Cut::Ellipsed {
                 glyphs: 3,
                 ellipsis_at: 24.0
+            }
+        );
+    }
+
+    #[test]
+    fn the_ellipsis_follows_the_furthest_glyph_kept_not_the_last() {
+        // A right-to-left run first, its x falling; then left-to-right glyphs, cut inside them.
+        let mixed = [
+            (40.0, 8.0),
+            (32.0, 8.0),
+            (24.0, 8.0),
+            (0.0, 8.0),
+            (8.0, 8.0),
+            (16.0, 8.0),
+            (56.0, 8.0),
+        ];
+        assert_eq!(
+            cut(&mixed, 60.0, || 8.0, 0),
+            Cut::Ellipsed {
+                glyphs: 6,
+                ellipsis_at: 48.0
             }
         );
     }

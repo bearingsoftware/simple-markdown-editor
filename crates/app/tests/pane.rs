@@ -1306,6 +1306,15 @@ fn a_long_folder_is_cut_before_the_close_region() {
 // A name or folder that does not fit ends in an ellipsis (MDEDIT-238).
 // ---------------------------------------------------------------------------
 
+/// Whether the last quad is a different glyph from the first. The stub gives each character its own
+/// glyph, except `…`, which has one of its own, so after a run of one letter only an ellipsis differs.
+fn ends_on_another_glyph(quads: &[mdedit_app::gpu::QuadInstance]) -> bool {
+    quads
+        .last()
+        .zip(quads.first())
+        .is_some_and(|(last, first)| last.uv != first.uv)
+}
+
 /// The quads in row `row`'s label column when the window is `window` wide: the name, the folder and
 /// any ellipsis, or only those drawn in `colour`.
 fn label_quads(
@@ -1363,6 +1372,7 @@ fn a_name_that_does_not_fit_ends_in_an_ellipsis_in_its_own_colour() {
             let quads = label_quads(&mut editor, index, WIDTH, scale, Some(colour));
             assert_eq!(quads.len(), 18, "scale {scale}, row {index}");
             assert_eq!(quads.last().expect("a quad").rect[0], ellipsis_x);
+            assert!(ends_on_another_glyph(&quads), "scale {scale}, row {index}");
         }
     }
 }
@@ -1420,10 +1430,23 @@ fn no_name_or_folder_passes_the_label_column_at_any_pane_width() {
             ));
             let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
             drag(&mut editor, 201.0, width + 1.0);
-            let quads = label_quads(&mut editor, 0, WIDE, scale, None);
-            let (close_x, _) = row_of(&editor, 0).expect("the row").close_region();
-            assert!(!quads.is_empty(), "width {width}, scale {scale}");
-            for quad in quads {
+            let quads = editor.build_frame(WIDE * scale, HEIGHT * scale, scale);
+            let row = row_of(&editor, 0).expect("the row");
+            let top = (mdedit_app::toolbar::HEIGHT + row.y) * scale;
+            let (close_x, close_width) = row.close_region();
+            // The marker is the one thing allowed in the close region, at its own known position.
+            // The document shares the row's band to the right of the pane, so stop at its edge.
+            let marker_x = (close_x + close_width / 2.0 - 4.0) * scale;
+            let pane_right = (close_x + close_width) * scale;
+            let mut seen = 0;
+            for quad in quads.iter().filter(|quad| {
+                quad.uv != [0.0, 0.0, 1.0, 1.0]
+                    && quad.rect[1] >= top
+                    && quad.rect[1] < top + ROW_HEIGHT * scale
+                    && quad.rect[0] < pane_right
+                    && (quad.rect[0] - marker_x).abs() >= 0.5
+            }) {
+                seen += 1;
                 assert!(
                     quad.rect[0] + ADVANCE * scale <= close_x * scale,
                     "width {width}, scale {scale}: a glyph at {} runs past {}",
@@ -1431,6 +1454,7 @@ fn no_name_or_folder_passes_the_label_column_at_any_pane_width() {
                     close_x * scale
                 );
             }
+            assert!(seen > 0, "width {width}, scale {scale}");
         }
     }
 }
@@ -1443,6 +1467,7 @@ fn a_folder_that_does_not_fit_ends_in_an_ellipsis() {
     let theme = mdedit_app::view::Theme::dark();
     let quads = label_quads(&mut editor, 0, WIDTH, 1.0, Some(theme.pane_folder));
     assert_eq!(quads.len(), 13, "12 glyphs and the ellipsis");
+    assert!(ends_on_another_glyph(&quads));
 }
 
 #[test]
