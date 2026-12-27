@@ -6352,6 +6352,7 @@ impl<T: TextLayout> Editor<T> {
     /// A name that was cut, or that filled the column, leaves negative room, so draws no folder. A
     /// folder that does not fit is cut with an ellipsis, or dropped if fewer than
     /// [`pane::FOLDER_MIN_GLYPHS`] would be left.
+    #[allow(clippy::too_many_arguments, reason = "a draw call needs its geometry")]
     fn draw_pane_folder(
         &mut self,
         quads: &mut Vec<QuadInstance>,
@@ -6668,6 +6669,7 @@ impl<T: TextLayout> Editor<T> {
         width
     }
 
+    #[allow(clippy::too_many_arguments, reason = "a draw call needs its geometry")]
     fn push_label_glyphs(
         &mut self,
         quads: &mut Vec<QuadInstance>,
