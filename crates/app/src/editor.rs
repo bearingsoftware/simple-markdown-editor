@@ -327,6 +327,9 @@ struct Label {
     width: f32,
 }
 
+/// What a cut file name or folder ends with (MDEDIT-238).
+const ELLIPSIS: &str = "\u{2026}";
+
 /// A list that is showing: what is in it, and where it landed.
 #[derive(Debug, Clone)]
 struct OpenMenu {
@@ -5421,7 +5424,7 @@ impl<T: TextLayout> Editor<T> {
             return;
         };
         for glyph in &label.glyphs {
-            // Truncated rather than ellipsised, as the strip's and the pane's labels are: an
+            // Truncated rather than ellipsised, as the strip's labels are: an
             // ellipsis needs its own measurement pass. This parameter is the fix for MDEDIT-38 —
             // it existed on `draw_label`, and was lost when this function was written to draw from
             // the cache.
@@ -6323,7 +6326,7 @@ impl<T: TextLayout> Editor<T> {
                 pane::ICON_WIDTH,
             );
 
-            let name_width = self.draw_row_label(
+            let name_width = self.draw_cut_label(
                 quads,
                 &name,
                 style,
@@ -6336,6 +6339,7 @@ impl<T: TextLayout> Editor<T> {
                 },
                 scale,
                 rect.label_width(),
+                0,
             );
             self.draw_pane_folder(quads, rect, name_width, style, baseline, scale);
         }
@@ -6345,8 +6349,9 @@ impl<T: TextLayout> Editor<T> {
 
     /// The folder after a row's name, in whatever the name left of the label (MDEDIT-230).
     ///
-    /// A name that was cut leaves negative room, so draws no folder.
-    #[allow(clippy::too_many_arguments, reason = "a draw call needs its geometry")]
+    /// A name that was cut, or that filled the column, leaves negative room, so draws no folder. A
+    /// folder that does not fit is cut with an ellipsis, or dropped if fewer than
+    /// [`pane::FOLDER_MIN_GLYPHS`] would be left.
     fn draw_pane_folder(
         &mut self,
         quads: &mut Vec<QuadInstance>,
@@ -6365,29 +6370,21 @@ impl<T: TextLayout> Editor<T> {
         else {
             return;
         };
-        let Some(label) = self.take_row_label(&folder, style) else {
-            return;
-        };
-        let spans: Vec<_> = label
-            .glyphs
-            .iter()
-            .map(|glyph| (glyph.pos.x, glyph.advance))
-            .collect();
-        self.row_labels.insert(label.text.clone(), label);
-
         let room = rect.label_width() - name_width - pane::FOLDER_GAP;
-        if let Some(limit) = pane::folder_limit(&spans, room) {
-            self.draw_row_label(
-                quads,
-                &folder,
-                style,
-                rect.label_x() + name_width + pane::FOLDER_GAP,
-                baseline,
-                self.theme.pane_folder,
-                scale,
-                limit,
-            );
+        if room < 0.0 {
+            return;
         }
+        self.draw_cut_label(
+            quads,
+            &folder,
+            style,
+            rect.label_x() + name_width + pane::FOLDER_GAP,
+            baseline,
+            self.theme.pane_folder,
+            scale,
+            room,
+            pane::FOLDER_MIN_GLYPHS,
+        );
     }
 
     /// A row's pill and, on the active one, its accent bar inside the pill's left edge.
@@ -6596,14 +6593,91 @@ impl<T: TextLayout> Editor<T> {
             return 0.0;
         };
 
-        for glyph in &label.glyphs {
-            if glyph.pos.x > max_width {
-                // Truncated rather than ellipsised, as the strip's labels are: file names are longer
-                // than a row is wide, and an ellipsis needs its own measurement pass. Whether it
-                // happened was the answer MDEDIT-121's tooltip wanted; MDEDIT-173 retired that rule,
-                // so nothing asks and nothing is returned.
-                break;
+        // The icon and the marker are a column wide and never get an ellipsis, so they are cut.
+        let kept = label
+            .glyphs
+            .iter()
+            .take_while(|glyph| glyph.pos.x <= max_width)
+            .count();
+        self.push_label_glyphs(quads, &label.glyphs[..kept], x, baseline, colour, scale);
+
+        let width = label.width;
+        self.row_labels.insert(label.text.clone(), label);
+        width
+    }
+
+    /// Draws a name or a folder in the room it has, cut with an ellipsis when it does not fit
+    /// (MDEDIT-238). Returns the label's full width, cut or not: a cut name must still leave a folder
+    /// no room, and `draw_pane_folder` relies on that.
+    #[allow(clippy::too_many_arguments, reason = "a draw call needs its geometry")]
+    fn draw_cut_label(
+        &mut self,
+        quads: &mut Vec<QuadInstance>,
+        text: &str,
+        style: TextStyle,
+        x: f32,
+        baseline: f32,
+        colour: Rgba,
+        scale: f32,
+        room: f32,
+        fewest: usize,
+    ) -> f32 {
+        let Some(label) = self.take_row_label(text, style) else {
+            return 0.0;
+        };
+        let spans: Vec<_> = label
+            .glyphs
+            .iter()
+            .map(|glyph| (glyph.pos.x, glyph.advance))
+            .collect();
+        match pane::cut(&spans, room, || self.ellipsis_width(style), fewest) {
+            pane::Cut::Whole => {
+                self.push_label_glyphs(quads, &label.glyphs, x, baseline, colour, scale);
             }
+            pane::Cut::Ellipsed {
+                glyphs,
+                ellipsis_at,
+            } => {
+                self.push_label_glyphs(quads, &label.glyphs[..glyphs], x, baseline, colour, scale);
+                self.draw_row_label(
+                    quads,
+                    ELLIPSIS,
+                    style,
+                    x + ellipsis_at,
+                    baseline,
+                    colour,
+                    scale,
+                    f32::MAX,
+                );
+            }
+            pane::Cut::Nothing => {}
+        }
+
+        let width = label.width;
+        self.row_labels.insert(label.text.clone(), label);
+        width
+    }
+
+    /// The width of the ellipsis in `style`, laid out once and kept like any row label.
+    fn ellipsis_width(&mut self, style: TextStyle) -> f32 {
+        let Some(label) = self.take_row_label(ELLIPSIS, style) else {
+            return 0.0;
+        };
+        let width = label.width;
+        self.row_labels.insert(label.text.clone(), label);
+        width
+    }
+
+    fn push_label_glyphs(
+        &mut self,
+        quads: &mut Vec<QuadInstance>,
+        glyphs: &[mdedit_text::PositionedGlyph],
+        x: f32,
+        baseline: f32,
+        colour: Rgba,
+        scale: f32,
+    ) {
+        for glyph in glyphs {
             let Some(entry) = self.entry_for(glyph.key, scale) else {
                 continue;
             };
@@ -6619,10 +6693,6 @@ impl<T: TextLayout> Editor<T> {
                 radius: 0.0,
             });
         }
-
-        let width = label.width;
-        self.row_labels.insert(label.text.clone(), label);
-        width
     }
 
     /// Scrolls the file pane's list. Returns whether it moved.

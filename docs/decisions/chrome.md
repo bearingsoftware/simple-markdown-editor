@@ -552,11 +552,19 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   *not modified*, carrying its own text as its record of disk, because a reference document asking to
   be saved on the way out is a nuisance rather than a safeguard. It is never written to the session —
   it can be regenerated, and a stale copy of a reference is worse than none.
-- **A pane row truncates its name; it does not ellipsise it. It says its file's full path on
-  hover.** MDEDIT-28's plan asked for eliding with the full name on hover, and got half: truncation
-  is what the tab strip already does and what this matches, an ellipsis needs its own measurement
-  pass, and a tooltip needed a hover affordance that did not exist. MDEDIT-85 built that affordance
-  and **MDEDIT-121 is the other half**, for tabs as well as rows.
+- **A pane row ends a name or folder that does not fit with an ellipsis, and says its file's full
+  path on hover.** MDEDIT-238 added the ellipsis; MDEDIT-28 had asked for eliding with the full name
+  on hover and got half, because an ellipsis needed its own measurement pass. That pass is now
+  cached, so the cost is paid once. MDEDIT-85 built the hover affordance and **MDEDIT-121 is the other
+  half**, for tabs as well as rows.
+
+  **The cut is one pure rule, `pane::cut`.** It takes the label's glyphs as `(x, advance)`, the room
+  and the ellipsis's width, and draws the whole label when every glyph fits, so an exact fit has no
+  ellipsis. Otherwise the ellipsis goes after the last glyph that fits beside it, and nothing is drawn
+  if the ellipsis itself does not fit. A folder asks for three glyphs before its ellipsis and is
+  dropped below that. A name asks for none, so a very narrow pane still shows `…`. The marker and the
+  icon are never cut with an ellipsis. The name's returned width stays the full one, because a
+  cut name must still leave its folder no room.
 
   **MDEDIT-121's rule was that a name which *fits* says nothing** — a panel repeating a name already
   fully on screen is noise — so whether to offer one depended on a measurement rather than on what

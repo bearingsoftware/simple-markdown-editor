@@ -1258,11 +1258,20 @@ fn an_untitled_row_draws_no_folder() {
     drop(dir);
 }
 
-/// The column holds 18 of the stub's characters. The gap and three of the folder are the least
-/// worth drawing, so a name of 14 has a folder and one of 15 has none.
+/// The label column holds 18 of the stub's characters, so a name of 11 leaves the folder all its 6
+/// glyphs, 12 leaves 4 and an ellipsis, and 13 leaves 3 and one. Fewer than three kept is no folder,
+/// so 14 has none, where it had three glyphs before MDEDIT-238.
 #[test]
 fn the_name_keeps_priority_over_the_folder() {
-    for (name, drawn) in [(14, 3), (15, 0), (18, 0), (30, 0)] {
+    for (name, drawn) in [
+        (11, 6),
+        (12, 5),
+        (13, 4),
+        (14, 0),
+        (15, 0),
+        (18, 0),
+        (30, 0),
+    ] {
         let dir = TempDir::new().unwrap();
         let file = format!("{}.md", "a".repeat(name - 3));
         let mut editor = dark(editor_with_paths(&dir, &[("folder", &file)]));
@@ -1274,7 +1283,7 @@ fn the_name_keeps_priority_over_the_folder() {
     }
 }
 
-/// A long folder stops at the last character that fits whole, short of the cross.
+/// A long folder is cut with an ellipsis, short of the cross.
 #[test]
 fn a_long_folder_is_cut_before_the_close_region() {
     for scale in [1.0, 2.0] {
@@ -1283,13 +1292,173 @@ fn a_long_folder_is_cut_before_the_close_region() {
             &dir,
             &[("a-very-long-folder-name", "a.md")],
         ));
-        // 144 px, less the name's 32 and the gap's 6, holds 13 of 8.
+        // 144 px, less the name's 32 and the gap's 6, is 106: 12 glyphs and the ellipsis, which
+        // starts where the thirteenth would.
         let drawn = folder_glyphs(&mut editor, 0, scale);
         assert_eq!(drawn, after_a_name_of(4, 13, scale), "scale {scale}");
 
         let row = row_of(&editor, 0).expect("the row");
         assert!(drawn[12] + ADVANCE * scale <= row.close_region().0 * scale);
     }
+}
+
+// ---------------------------------------------------------------------------
+// A name or folder that does not fit ends in an ellipsis (MDEDIT-238).
+// ---------------------------------------------------------------------------
+
+/// The quads in row `row`'s label column when the window is `window` wide: the name, the folder and
+/// any ellipsis, or only those drawn in `colour`.
+fn label_quads(
+    editor: &mut Editor<Grid>,
+    row: usize,
+    window: f32,
+    scale: f32,
+    colour: Option<mdedit_app::view::Rgba>,
+) -> Vec<mdedit_app::gpu::QuadInstance> {
+    let quads = editor.build_frame(window * scale, HEIGHT * scale, scale);
+    let rect = row_of(editor, row).expect("the row");
+    let top = (mdedit_app::toolbar::HEIGHT + rect.y) * scale;
+    let (close_x, _) = rect.close_region();
+    let colour = colour.map(rgba);
+    quads
+        .into_iter()
+        .filter(|quad| {
+            quad.uv != [0.0, 0.0, 1.0, 1.0]
+                && colour.is_none_or(|c| quad.colour == c)
+                && quad.rect[0] >= rect.label_x() * scale
+                && quad.rect[0] < close_x * scale
+                && quad.rect[1] >= top
+                && quad.rect[1] < top + ROW_HEIGHT * scale
+        })
+        .collect()
+}
+
+/// Whether the ellipsis was laid out. The stub gives every letter one glyph, so the ellipsis shows
+/// as a quad only by count; its laying out is what says it was asked for.
+fn ellipsis_laid_out(editor: &Editor<Grid>) -> bool {
+    editor
+        .text_backend()
+        .texts()
+        .iter()
+        .any(|(text, _)| text == "\u{2026}")
+}
+
+/// Forty of the stub's characters: 320 px, more than the default pane's 144 px label column.
+fn long_name() -> String {
+    "n".repeat(40)
+}
+
+#[test]
+fn a_name_that_does_not_fit_ends_in_an_ellipsis_in_its_own_colour() {
+    let theme = mdedit_app::view::Theme::dark();
+    for scale in [1.0, 2.0] {
+        let dir = TempDir::new().unwrap();
+        let name = format!("{}.md", "n".repeat(37));
+        let mut editor = dark(editor_with_paths(&dir, &[("one", &name), ("two", &name)]));
+        let row = pane::layout(2, 400.0, 0.0, DEFAULT_WIDTH)[0];
+        // 144 px of label column, and the ellipsis takes 8 of it: 17 glyphs, then the ellipsis.
+        let ellipsis_x = (row.label_x() + ADVANCE * 17.0) * scale;
+
+        for (index, colour) in [(0, theme.text), (1, theme.pane_text)] {
+            let quads = label_quads(&mut editor, index, WIDTH, scale, Some(colour));
+            assert_eq!(quads.len(), 18, "scale {scale}, row {index}");
+            assert_eq!(quads.last().expect("a quad").rect[0], ellipsis_x);
+        }
+    }
+}
+
+#[test]
+fn a_name_that_fits_exactly_has_no_ellipsis_and_one_more_character_does() {
+    for scale in [1.0, 2.0] {
+        let dir = TempDir::new().unwrap();
+        let mut editor = dark(editor_with_paths(&dir, &[("one", &"n".repeat(18))]));
+        let exact = label_quads(&mut editor, 0, WIDTH, scale, None);
+        assert_eq!(exact.len(), 18, "scale {scale}");
+        assert!(!ellipsis_laid_out(&editor), "scale {scale}");
+
+        let dir = TempDir::new().unwrap();
+        let mut editor = dark(editor_with_paths(&dir, &[("one", &"n".repeat(19))]));
+        let one_more = label_quads(&mut editor, 0, WIDTH, scale, None);
+        let row = pane::layout(1, 400.0, 0.0, DEFAULT_WIDTH)[0];
+        assert_eq!(one_more.len(), 18, "scale {scale}");
+        assert_eq!(
+            one_more.last().expect("a quad").rect[0],
+            (row.label_x() + ADVANCE * 17.0) * scale
+        );
+        assert!(ellipsis_laid_out(&editor), "scale {scale}");
+    }
+}
+
+#[test]
+fn dragging_the_edge_wider_brings_the_name_back_and_narrower_cuts_it_again() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = dark(editor_with_paths(&dir, &[("one", &long_name())]));
+    let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+
+    assert_eq!(label_quads(&mut editor, 0, WIDE, 1.0, None).len(), 18);
+
+    drag(&mut editor, 201.0, 401.0);
+    let wide = label_quads(&mut editor, 0, WIDE, 1.0, None);
+    assert_eq!(
+        wide.len(),
+        40,
+        "320 px fits the 344 px the wider pane leaves"
+    );
+
+    drag(&mut editor, 401.0, 201.0);
+    assert_eq!(label_quads(&mut editor, 0, WIDE, 1.0, None).len(), 18);
+}
+
+#[test]
+fn no_name_or_folder_passes_the_label_column_at_any_pane_width() {
+    for scale in [1.0, 2.0] {
+        for width in [140.0, 200.0, 333.0, 480.0] {
+            let dir = TempDir::new().unwrap();
+            let mut editor = dark(editor_with_paths(
+                &dir,
+                &[("a-very-long-folder-name", &long_name())],
+            ));
+            let _ = editor.build_frame(WIDE, HEIGHT, 1.0);
+            drag(&mut editor, 201.0, width + 1.0);
+            let quads = label_quads(&mut editor, 0, WIDE, scale, None);
+            let (close_x, _) = row_of(&editor, 0).expect("the row").close_region();
+            assert!(!quads.is_empty(), "width {width}, scale {scale}");
+            for quad in quads {
+                assert!(
+                    quad.rect[0] + ADVANCE * scale <= close_x * scale,
+                    "width {width}, scale {scale}: a glyph at {} runs past {}",
+                    quad.rect[0],
+                    close_x * scale
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_folder_that_does_not_fit_ends_in_an_ellipsis() {
+    let dir = TempDir::new().unwrap();
+    let folder = "n".repeat(27);
+    let mut editor = dark(editor_with_paths(&dir, &[(&folder, "a.md")]));
+    let theme = mdedit_app::view::Theme::dark();
+    let quads = label_quads(&mut editor, 0, WIDTH, 1.0, Some(theme.pane_folder));
+    assert_eq!(quads.len(), 13, "12 glyphs and the ellipsis");
+}
+
+#[test]
+fn the_ellipsis_is_laid_out_once_however_many_frames_draw_it() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = dark(editor_with_paths(&dir, &[("one", &long_name())]));
+    for _ in 0..5 {
+        let _ = editor.build_frame(WIDTH, HEIGHT, 1.0);
+    }
+    let laid = editor
+        .text_backend()
+        .texts()
+        .iter()
+        .filter(|(text, _)| text == "\u{2026}")
+        .count();
+    assert_eq!(laid, 1);
 }
 
 // ---------------------------------------------------------------------------
