@@ -7966,9 +7966,7 @@ impl<T: TextLayout> Editor<T> {
 
     /// Whether a window position is on the pane's header.
     fn in_pane_header(&self, x: f32, y: f32) -> bool {
-        self.pane_width() > 0.0
-            && (0.0..self.pane_width()).contains(&x)
-            && pane::in_header(y - self.toolbar_height())
+        (0.0..self.pane_width()).contains(&x) && pane::in_header(y - self.toolbar_height())
     }
 
     /// What a window position means to the file pane, if anything.

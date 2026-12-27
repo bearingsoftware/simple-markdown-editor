@@ -1334,7 +1334,7 @@ fn editor_with_settings(dir: &TempDir, json: &str, window: f32) -> Editor<Grid> 
 }
 
 fn paned(dir: &TempDir) -> Editor<Grid> {
-    editor_with_settings(dir, r#"{"chrome":"pane"}"#, WIDE)
+    editor_with_settings(dir, r#"{"chrome":"pane","theme":"dark"}"#, WIDE)
 }
 
 /// Everything the pane draws at `width`, in physical pixels.
@@ -1342,7 +1342,7 @@ fn assert_drawn_at(editor: &mut Editor<Grid>, width: f32, scale: f32) {
     let _ = editor.build_frame(WIDE * scale, HEIGHT * scale, scale);
     editor.hover(20.0, row_y(2));
     let quads = editor.build_frame(WIDE * scale, HEIGHT * scale, scale);
-    let theme = mdedit_app::view::Theme::default();
+    let theme = mdedit_app::view::Theme::dark();
     let top = mdedit_app::toolbar::HEIGHT;
     let height = HEIGHT - mdedit_app::status::BAR_HEIGHT - top;
     let at = format!("width {width} at scale {scale}");
