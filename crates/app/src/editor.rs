@@ -6372,7 +6372,7 @@ impl<T: TextLayout> Editor<T> {
             return;
         };
         let room = rect.label_width() - name_width - pane::FOLDER_GAP;
-        if room < 0.0 {
+        if room <= 0.0 {
             return;
         }
         self.draw_cut_label(
