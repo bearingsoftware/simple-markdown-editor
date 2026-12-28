@@ -690,14 +690,26 @@ GitHub has no setting that keeps the "Merge pull request" title and drops the bo
 On a release, `package.yml` builds `mdedit.exe`, fails unless the embedded manifest declares
 `PerMonitorV2` and does not ask for elevation (MDEDIT-70), then produces
 `mdedit-<version>-windows-x64-portable.zip`, `mdedit-<version>-windows-x64-setup.exe` (Inno Setup
-6.7.4, per-user, no UAC) and `SHA256SUMS.txt`, and uploads them to the draft release. It fails unless the exe's version details match the tag
-(MDEDIT-241), then checks the release holds all three files, adds the code signing policy link to
-the notes once, and publishes the release last. Binaries are unsigned (MDEDIT-138).
+6.7.4, per-user, no UAC) and `SHA256SUMS.txt`, and uploads them to the draft release. It fails
+unless the exe's version details match the tag (MDEDIT-241), then checks the release holds all
+three files, adds the code signing policy link to the notes once, and publishes the release last.
+Binaries are unsigned (MDEDIT-138).
 
 **Recovery (MDEDIT-241).** The tag exists before the files do, so a failed build leaves a draft that
-nobody sees as a release. Fix the cause and use **Re-run failed jobs**, never **Re-run all jobs**:
-the latter reruns release-please, which finds nothing to release, so packaging is skipped. Every
-publish step can run again: the upload clobbers, and the link is added only once.
+nobody sees as a release. Pick the first case that fits:
+
+- A passing fault, such as the network or the runner: **Re-run failed jobs**, within a day, because
+  the built files are kept for one day.
+- Later than that, or release-please failed after making the draft, or the fault was in
+  `package.yml` itself: fix it on `main`, then run the Package workflow by hand from `main` with the
+  tag. It uses main's workflow and the tag's source.
+- A fault in the tagged source: no rerun can help, since the tag's commit is what gets built. Delete
+  the draft and release a new version.
+
+Never use **Re-run all jobs**: release-please would find nothing to release, so packaging is
+skipped.
+If two drafts exist for one tag, delete the empty one first. The publish job refuses a release that
+is no longer a draft, so a finished release's files are never replaced.
 
 **Third-party notices (MDEDIT-200).** `package.yml` runs `cargo about generate` (pinned in the workflow;
 configured by `about.toml` and `about.hbs`) and appends `crates/highlight/NOTICE-syntaxes.txt`, the
