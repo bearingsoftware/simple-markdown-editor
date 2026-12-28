@@ -15,7 +15,7 @@
 # # What it does not pin
 #
 # An explicit `cargo +toolchain` overrides this file, which is what the two jobs that need a
-# different version already use: MSRV checks with `+1.87.0` (`rust-version` in `Cargo.toml`, and the
+# different version already use: MSRV checks with `+1.92.0` (`rust-version` in `Cargo.toml`, and the
 # number this must never silently fall below), and fuzzing needs nightly. Both keep working.
 #
 # # Moving it
