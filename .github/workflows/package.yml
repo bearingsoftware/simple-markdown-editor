@@ -50,8 +50,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Empty on a pull request, so the checkout is the event's commit as before.
-          ref: ${{ inputs.tag }}
+          # Empty on a pull request, so the checkout is the event's commit as before. Spelled out in
+          # full because a branch of the same name would otherwise win over the tag.
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -175,6 +176,10 @@ jobs:
     needs: package
     if: inputs.tag != ''
     runs-on: ubuntu-latest
+    # One at a time per tag, or two runs could both pass the draft check below.
+    concurrency:
+      group: publish-${{ inputs.tag }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:

@@ -698,8 +698,8 @@ Binaries are unsigned (MDEDIT-138).
 **Recovery (MDEDIT-241).** The tag exists before the files do, so a failed build leaves a draft that
 nobody sees as a release. Pick the first case that fits:
 
-- A passing fault, such as the network or the runner: **Re-run failed jobs**, within a day, because
-  the built files are kept for one day.
+- A passing fault in the package or publish job, such as the network or the runner: **Re-run failed
+  jobs**, within a day, because the built files are kept for one day.
 - Later than that, or release-please failed after making the draft, or the fault was in
   `package.yml` itself: fix it on `main`, then run the Package workflow by hand from `main` with the
   tag. It uses main's workflow and the tag's source.
@@ -708,6 +708,7 @@ nobody sees as a release. Pick the first case that fits:
 
 Never use **Re-run all jobs**: release-please would find nothing to release, so packaging is
 skipped.
+
 If two drafts exist for one tag, delete the empty one first. The publish job refuses a release that
 is no longer a draft, so a finished release's files are never replaced.
 
