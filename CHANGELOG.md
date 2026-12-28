@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.6.0](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.4...v0.6.0) (2026-12-28)
+
+
+### Features
+
+* **MDEDIT-229:** give the file pane a header, a divider, hover and an accent ([beed075](https://github.com/bearingsoftware/simple-markdown-editor/commit/beed0750454c38d651086c5ee0f8bc11b7b85377))
+* **MDEDIT-230:** name each file-pane row's folder after the file ([c5c37ae](https://github.com/bearingsoftware/simple-markdown-editor/commit/c5c37ae37ec3d90bf4d8d76f4f51a01c9919f927))
+* **MDEDIT-231:** round the file pane's active and hovered rows ([a6363f5](https://github.com/bearingsoftware/simple-markdown-editor/commit/a6363f5500835c83be04443431b20b11a0db06ab))
+* **MDEDIT-232:** drag the file pane's edge to resize it ([4d8dd68](https://github.com/bearingsoftware/simple-markdown-editor/commit/4d8dd680f04248ad6ef9a2e8e7acbe377384c002))
+* **MDEDIT-238:** end a file pane name or folder that does not fit with an ellipsis ([8809f8e](https://github.com/bearingsoftware/simple-markdown-editor/commit/8809f8e5b2766e9b816ac10fb0dc245ccf9010ed))
+
+
+### Bug Fixes
+
+* **deps:** update rust crate wasm-bindgen to v0.2.131 ([124e960](https://github.com/bearingsoftware/simple-markdown-editor/commit/124e96049e6eabe4db05840a54e55075483664aa))
+* **deps:** update rust crate wasm-bindgen to v0.2.131 ([315dc70](https://github.com/bearingsoftware/simple-markdown-editor/commit/315dc70fb3ae4a78affa9ea7014269ad1bbdcaaa))
+* **deps:** update rust crate wgpu to v31 ([f59a706](https://github.com/bearingsoftware/simple-markdown-editor/commit/f59a7069ca61e53723ca1bbb11d33573c2b4742c))
+* **MDEDIT-228:** arm the idle beat when a setting changes, not only on a keystroke ([b561b69](https://github.com/bearingsoftware/simple-markdown-editor/commit/b561b6927ca92e4b2ac69e90848f38e4d4969c63))
+* **MDEDIT-228:** reschedule the loop after a menu command, so an armed idle beat always wakes ([f260f35](https://github.com/bearingsoftware/simple-markdown-editor/commit/f260f352b6e4e81719c16f8a6a0f5838591ecf5e))
+* **MDEDIT-229:** wheel over the header scrolls the list; clear stale hover ([2df7b3b](https://github.com/bearingsoftware/simple-markdown-editor/commit/2df7b3b17002bf42867eb1c4532fa0ccbc865fa0))
+* **MDEDIT-230:** keep the pane row drawing in draw_pane ([4482a29](https://github.com/bearingsoftware/simple-markdown-editor/commit/4482a29b8ecdb43ce09ead52be6ace7efd96f1cb))
+* **MDEDIT-230:** use a fixed gap between a pane row's name and folder ([5de0667](https://github.com/bearingsoftware/simple-markdown-editor/commit/5de0667a6a318c94232e3164cc830e98a537b14c))
+* **MDEDIT-232:** keep a resize to what was drawn and let go of the edge cleanly ([4737e4b](https://github.com/bearingsoftware/simple-markdown-editor/commit/4737e4b5d48eb6a503f36968c3b9d150bf213b12))
+* **MDEDIT-238:** allow the argument count on the two pane draw helpers, as their neighbours do ([3b59228](https://github.com/bearingsoftware/simple-markdown-editor/commit/3b59228853255c54add0677e6fef56232a6394e6))
+* **MDEDIT-238:** end the ellipsis after the furthest glyph kept, check every glyph inside the pane, and give the ellipsis a glyph of its own in the stub ([0d494cb](https://github.com/bearingsoftware/simple-markdown-editor/commit/0d494cb81258b717bdc307f44f7aa4beabc86e63))
+* **MDEDIT-238:** take zero room as no room for a folder ([15e6e61](https://github.com/bearingsoftware/simple-markdown-editor/commit/15e6e61eb9296fbe412f85dedcb85edff1d092ac))
+
+
+### Documentation
+
+* **MDEDIT-231:** rewrap the pane entry in chrome.md ([e871557](https://github.com/bearingsoftware/simple-markdown-editor/commit/e87155744b4bc4aaf67863a7c152c5f9008a0378))
+
 ## [0.5.4](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.3...v0.5.4) (2026-12-20)
 
 
