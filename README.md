@@ -86,9 +86,12 @@ a WSL run tests the code path that is not broken.
 
 Versions follow [SemVer](https://semver.org) and tags look like `v0.1.0`. Commits use conventional
 prefixes (`feat`, `fix`, ...); `release-please` reads them, keeps a release PR open with the next
-version and changelog, and merging that PR tags the release and publishes it.
+version and changelog, and merging that PR tags the release and creates a draft, which is
+published once its files are attached.
 
-Windows binaries are unsigned for now, so SmartScreen warns on first run.
+## Code signing policy
+
+Windows binaries are not signed yet, so SmartScreen warns on first run. [Code signing policy](docs/code-signing-policy.md)
 
 ## Licence
 

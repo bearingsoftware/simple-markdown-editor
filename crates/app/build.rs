@@ -1,4 +1,4 @@
-//! Embeds the Windows application manifest and the application icon.
+//! Embeds the Windows application manifest, the application icon and the version details.
 //!
 //! `AGENTS.md` requires Per-Monitor DPI v2 be declared in the manifest, and winit deliberately will
 //! not do it — it is a process-wide decision that a library has no business making for its host.
@@ -10,9 +10,10 @@
 //! `embed-manifest` is pure Rust and writes the manifest without a resource compiler, which is what
 //! keeps the DPI declaration free of any toolchain requirement. It does manifests only.
 //!
-//! `embed-resource` compiles `mdedit.rc` for the icon. It needs `rc.exe`, which is **not** an extra
-//! requirement: `rc.exe` ships in the same Windows SDK that provides the `link.exe` and the CRT that
-//! any MSVC-target Rust build already needs. If this crate builds at all, the SDK is there.
+//! `embed-resource` compiles `mdedit.rc` for the icon and version details. It needs `rc.exe`, which
+//! is **not** an extra requirement: `rc.exe` ships in the same Windows SDK that provides the
+//! `link.exe` and the CRT that any MSVC-target Rust build already needs. If this crate builds at
+//! all, the SDK is there.
 //!
 //! They do not collide, because on MSVC `embed-manifest` passes linker options rather than
 //! contributing a resource. Moving the manifest into `mdedit.rc` would work and is the wrong trade:
@@ -45,14 +46,25 @@ fn main() {
             )
             .expect("embedding the application manifest");
 
+            // The version comes from the crate, so release-please's bump of Cargo.toml is the only
+            // edit a release needs.
+            let version = |name: &str| std::env::var(name).expect("cargo sets the package version");
+            let macros = [
+                format!("VER_MAJOR={}", version("CARGO_PKG_VERSION_MAJOR")),
+                format!("VER_MINOR={}", version("CARGO_PKG_VERSION_MINOR")),
+                format!("VER_PATCH={}", version("CARGO_PKG_VERSION_PATCH")),
+                format!("VER_STRING=\"{}\"", version("CARGO_PKG_VERSION")),
+            ];
+
             // The binary only. A test harness linking the library has no use for an icon, and
             // naming the target keeps the resource off everything else in the crate.
-            embed_resource::compile_for("mdedit.rc", ["mdedit"], embed_resource::NONE)
+            embed_resource::compile_for("mdedit.rc", ["mdedit"], &macros)
                 .manifest_required()
-                .expect("embedding the application icon");
+                .expect("embedding the application icon and version details");
         }
     }
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=Cargo.toml");
     println!("cargo:rerun-if-changed=mdedit.rc");
     println!("cargo:rerun-if-changed=../../assets/icons/mdedit.ico");
 }
