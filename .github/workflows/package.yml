@@ -19,6 +19,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/package.yml"
+      - "crates/app/build.rs"
+      - "crates/app/mdedit.rc"
       - "crates/app/resources/windows/**"
       - "about.toml"
       - "about.hbs"
@@ -40,6 +42,9 @@ jobs:
       INNO_SHA256: A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Empty on a pull request, so the checkout is the event's commit as before.
+          ref: ${{ inputs.tag }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -50,6 +55,32 @@ jobs:
 
       - name: Build
         run: cargo build --release --locked -p mdedit-app --bin mdedit
+
+      # MDEDIT-241. Explorer and the installer show these fields, so a release whose exe carries the
+      # wrong version fails here rather than shipping.
+      - name: Check the exe's version details
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ($env:TAG) {
+            $expected = $env:TAG -replace '^v', ''
+          } else {
+            $expected = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
+              Where-Object name -eq 'mdedit-app' | Select-Object -ExpandProperty version
+          }
+          $info = (Get-Item target\release\mdedit.exe).VersionInfo
+          $want = [ordered]@{
+            ProductName = 'Simple Markdown Editor'
+            CompanyName = 'Bearing Software'
+            ProductVersion = $expected
+            FileVersion = $expected
+          }
+          foreach ($field in $want.Keys) {
+            $actual = $info.$field
+            if ($actual -cne $want[$field]) { throw "$field is '$actual', expected '$($want[$field])'" }
+          }
+          "exe version details are $expected"
 
       # The manifest is what declares Per-Monitor DPI v2 and keeps the exe from asking for elevation
       # (MDEDIT-70). `embed-manifest`'s `new_manifest` emits `asInvoker` by default.
@@ -151,6 +182,48 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" dist/* --clobber
+
+      # The release is still a draft here, so a missing file keeps the public from seeing a partial one.
+      - name: Check the release holds every file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for name in "mdedit-$version-windows-x64-portable.zip" "mdedit-$version-windows-x64-setup.exe" SHA256SUMS.txt; do
+            if ! grep -Fxq "$name" <<< "$assets"; then
+              echo "release $TAG has no asset named $name" >&2
+              exit 1
+            fi
+          done
+
+      # Once only: a rerun finds the link already in the notes and leaves them alone.
+      - name: Link the code signing policy in the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          link='[Code signing policy](https://github.com/bearingsoftware/simple-markdown-editor/blob/main/docs/code-signing-policy.md)'
+          gh release view "$TAG" --json body --jq '.body' > notes.md
+          if grep -Fq "$link" notes.md; then
+            echo "the policy link is already in the notes"
+            exit 0
+          fi
+          printf '\n%s\n' "$link" >> notes.md
+          gh release edit "$TAG" --notes-file notes.md
+
+      # Last, so the release goes public only once every file and the link are in place.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh release edit "$TAG" --draft=false
 
   # MDEDIT-139. Opens one PR on microsoft/winget-pkgs per release; stays off until the repository
   # variable WINGET_ENABLED is 'true'. It can only update a package that is already there. Komac is
