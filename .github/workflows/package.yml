@@ -1,10 +1,17 @@
 name: Package
 
-# Builds the Windows portable zip and the per-user installer (MDEDIT-137). Called by release-please.yml
-# with the release tag, which uploads the files to that release. A pull request that changes the
-# packaging builds the same files and keeps them as an artifact for a week, publishing nothing.
+# Builds the Windows portable zip and the per-user installer (MDEDIT-137). Three ways in: release-please.yml
+# calls it with the release tag and uploads the files to that draft release; a pull request that changes
+# the packaging builds the same files and keeps them as an artifact for a week, publishing nothing; and a
+# person can run it by hand from main with a tag (workflow_dispatch) to supply a draft's missing files.
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose draft needs its files, e.g. v0.7.0
+        type: string
+        required: true
   workflow_call:
     inputs:
       tag:
@@ -171,6 +178,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      # MDEDIT-241. Uploading with --clobber would replace the files of a published release.
+      - name: Check the release is still a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          if [[ "$draft" != "true" ]]; then
+            echo "release $TAG is not a draft; its files are not replaced" >&2
+            exit 1
+          fi
+
       - uses: actions/download-artifact@v8
         with:
           name: windows-packages
