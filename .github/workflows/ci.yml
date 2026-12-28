@@ -138,11 +138,16 @@ jobs:
         run: cargo doc --no-deps --all-features
 
   msrv:
-    name: MSRV
-    runs-on: ubuntu-latest
+    name: MSRV (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # Both, because `muda` and `rfd` are built only on Windows and set the floor there (MDEDIT-240).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: dtolnay/rust-toolchain@1.92.0
       # Saved on `main` only and registry-only, for the reasons on the `check` job above. This one
       # runs a bare `cargo check`, so it had the least to gain from a `target/` cache and was still
       # paying 158 MB for it.
@@ -150,13 +155,13 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-targets: false
-      # **`+1.90.0` explicitly, and that is load-bearing since `rust-toolchain.toml` exists.** The
+      # **`+1.92.0` explicitly, and that is load-bearing since `rust-toolchain.toml` exists.** The
       # file pins the repository to stable, and a bare `cargo` here would obey it — so this job would
-      # have installed 1.90.0, ignored it, checked against stable and passed. An MSRV job that
+      # have installed 1.92.0, ignored it, checked against stable and passed. An MSRV job that
       # silently stops checking the MSRV is worse than no MSRV job, because the badge still says it
       # is covered. An explicit `+toolchain` overrides the file, which is the whole reason the pin is
       # safe to add.
-      - run: cargo +1.90.0 check --all-features
+      - run: cargo +1.92.0 check --all-features
 
   deny:
     name: cargo-deny

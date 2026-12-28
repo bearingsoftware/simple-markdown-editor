@@ -25,7 +25,7 @@ exclude = ["spikes/*", "fuzz"]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.90"   # raised from 1.87 by muda 0.21. See AGENTS.md.
+rust-version = "1.92"   # raised from 1.90 by muda 0.22 and rfd 0.18, Windows only. See AGENTS.md.
 license = "MIT"
 repository = "https://github.com/bearingsoftware/simple-markdown-editor"
 
