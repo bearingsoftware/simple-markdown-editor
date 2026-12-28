@@ -679,7 +679,7 @@ version matched on `args` and never fired (run 45090484912). The floor was 2 GB 
 
 `release-please.yml` runs on every push to `main`. It keeps a release PR open that carries the next
 version and changelog, taken from the conventional commit prefixes; merging it tags `vX.Y.Z` and
-creates the GitHub release. It authenticates with `secrets.RELEASE_PLEASE_TOKEN` and has no fallback
+creates a draft GitHub release. It authenticates with `secrets.RELEASE_PLEASE_TOKEN` and has no fallback
 to `GITHUB_TOKEN`, which this repository forbids from creating PRs.
 
 **Merge with an empty body:** `gh pr merge --merge --body ""`, or clear the description in the web
@@ -690,8 +690,14 @@ GitHub has no setting that keeps the "Merge pull request" title and drops the bo
 On a release, `package.yml` builds `mdedit.exe`, fails unless the embedded manifest declares
 `PerMonitorV2` and does not ask for elevation (MDEDIT-70), then produces
 `mdedit-<version>-windows-x64-portable.zip`, `mdedit-<version>-windows-x64-setup.exe` (Inno Setup
-6.7.4, per-user, no UAC) and `SHA256SUMS.txt`, and uploads them to the release. Binaries are unsigned
-(MDEDIT-138).
+6.7.4, per-user, no UAC) and `SHA256SUMS.txt`, and uploads them to the draft release. It fails unless the exe's version details match the tag
+(MDEDIT-241), then checks the release holds all three files, adds the code signing policy link to
+the notes once, and publishes the release last. Binaries are unsigned (MDEDIT-138).
+
+**Recovery (MDEDIT-241).** The tag exists before the files do, so a failed build leaves a draft that
+nobody sees as a release. Fix the cause and use **Re-run failed jobs**, never **Re-run all jobs**:
+the latter reruns release-please, which finds nothing to release, so packaging is skipped. Every
+publish step can run again: the upload clobbers, and the link is added only once.
 
 **Third-party notices (MDEDIT-200).** `package.yml` runs `cargo about generate` (pinned in the workflow;
 configured by `about.toml` and `about.hbs`) and appends `crates/highlight/NOTICE-syntaxes.txt`, the
@@ -707,7 +713,8 @@ automated: fork `microsoft/winget-pkgs` first, then submit `packaging/winget/` b
 which upstream merges, median about 1.3 h. It needs `WINGET_TOKEN`, a classic PAT with `public_repo`
 scope. Komac uses the token's own account as the fork owner, so the fork must belong to that account.
 
-A pull request that touches `package.yml` or `crates/app/resources/windows/**` builds the same files
+A pull request that touches `package.yml`, `crates/app/build.rs`, `crates/app/mdedit.rc` or
+`crates/app/resources/windows/**` builds the same files
 and keeps them as a workflow artifact for seven days, publishing nothing. CI cannot install anything
 or open Explorer, so the installer is checked by hand, and the session pairs with the MDEDIT-6,
 MDEDIT-80 and MDEDIT-120 manual sessions:
