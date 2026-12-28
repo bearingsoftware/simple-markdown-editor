@@ -766,9 +766,11 @@ jobs:
           # Baseline entries for the files this slice mutated, that did not reappear. Another slice
           # may own them, so this is a list to read, not a failure. The heavy file is left out: it is
           # spread over several slices, so its entries would read as fixed in every slice but one.
+          # A slice of nothing but that file leaves `grep` no lines, which it reports as a failure
+          # (MDEDIT-239).
           cat /tmp/missed.txt /tmp/timeout.txt /tmp/caught.txt | sed -E 's/^([^:]+):.*/\1/' \
-            | grep -vxF "$MUTANTS_HEAVY_FILE" | LC_ALL=C sort -u > /tmp/slice-files.txt
-          awk 'NR == FNR { f[$0] = 1; next } { p = $0; sub(/^[A-Z]+ /, "", p); sub(/:.*/, "", p); if (p in f) print }' \
+            | { grep -vxF "$MUTANTS_HEAVY_FILE" || true; } | LC_ALL=C sort -u > /tmp/slice-files.txt
+          awk 'FILENAME == ARGV[1] { f[$0] = 1; next } { p = $0; sub(/^[A-Z]+ /, "", p); sub(/:.*/, "", p); if (p in f) print }' \
             /tmp/slice-files.txt /tmp/baseline.txt > /tmp/baseline-slice.txt
           LC_ALL=C comm -23 /tmp/baseline-slice.txt /tmp/current.txt > /tmp/fixed.txt
           fixed=$(grep -c '' /tmp/fixed.txt || true)
