@@ -92,7 +92,7 @@ pub const ICON_WIDTH: f32 = 18.0;
 pub const FOLDER_GAP: f32 = 6.0;
 
 /// The fewest characters of a folder worth drawing, unless the whole name is shorter (MDEDIT-230).
-const FOLDER_MIN_GLYPHS: usize = 3;
+pub const FOLDER_MIN_GLYPHS: usize = 3;
 
 /// What tells apart two rows with one file name: the folder the file is in (MDEDIT-230).
 ///
@@ -103,21 +103,54 @@ pub fn folder_hint(path: &Path) -> Option<String> {
     Some(path.parent()?.file_name()?.to_string_lossy().into_owned())
 }
 
-/// How far a folder may be drawn in the `room` its row's name left, as the position of the last
-/// glyph that fits whole, or `None` if too few do to be worth drawing.
+/// How a label is drawn in the room it has (MDEDIT-238).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Cut {
+    /// Every glyph fits.
+    Whole,
+    /// The first `glyphs` fit with the ellipsis after them.
+    Ellipsed {
+        /// How many glyphs are drawn before the ellipsis.
+        glyphs: usize,
+        /// Where the ellipsis starts, from the label's origin.
+        ellipsis_at: f32,
+    },
+    /// Not enough for the ellipsis, or fewer than `fewest` glyphs would be drawn before it.
+    Nothing,
+}
+
+/// How a label of `glyphs`, each `(x, advance)` in order, is drawn in `room`. `ellipsis` gives the
+/// ellipsis's width, asked for only when something is cut.
 ///
-/// `glyphs` are `(x, advance)` in order. Whole glyphs, unlike a name's truncation, because the cross
-/// starts where the label column ends and a long folder would run under it on every such row.
+/// The ellipsis is only drawn when something is cut, and it goes after the last glyph kept, so the
+/// whole drawn label ends inside `room`. `fewest` is the least that may be kept before it: a folder
+/// needs a few characters to say anything, where a name is cut to whatever there is.
 #[must_use]
-pub fn folder_limit(glyphs: &[(f32, f32)], room: f32) -> Option<f32> {
-    let fitting = glyphs
-        .iter()
-        .take_while(|(x, advance)| x + advance <= room)
-        .count();
-    if fitting < glyphs.len().min(FOLDER_MIN_GLYPHS) {
-        return None;
+pub fn cut(glyphs: &[(f32, f32)], room: f32, ellipsis: impl FnOnce() -> f32, fewest: usize) -> Cut {
+    if glyphs.iter().all(|(x, advance)| x + advance <= room) {
+        return Cut::Whole;
     }
-    glyphs[..fitting].last().map(|(x, _)| *x)
+    let ellipsis = ellipsis();
+    if ellipsis > room {
+        return Cut::Nothing;
+    }
+    let kept = room - ellipsis;
+    let glyphs_kept = glyphs
+        .iter()
+        .take_while(|(x, advance)| x + advance <= kept)
+        .count();
+    if glyphs_kept < fewest {
+        return Cut::Nothing;
+    }
+    // The furthest edge kept, not the last glyph's: a right-to-left run runs its x backwards.
+    let ellipsis_at = glyphs[..glyphs_kept]
+        .iter()
+        .map(|(x, advance)| x + advance)
+        .fold(0.0, f32::max);
+    Cut::Ellipsed {
+        glyphs: glyphs_kept,
+        ellipsis_at,
+    }
 }
 
 /// What the right-hand slot of a row shows (MDEDIT-229).
@@ -323,8 +356,8 @@ mod tests {
     use std::path::Path;
 
     use super::{
-        DEFAULT_WIDTH, HEADER_HEIGHT, Marker, ROW_HEIGHT, folder_hint, folder_limit, in_header,
-        layout, marker, max_scroll, reveal,
+        Cut, DEFAULT_WIDTH, HEADER_HEIGHT, Marker, ROW_HEIGHT, cut, folder_hint, in_header, layout,
+        marker, max_scroll, reveal,
     };
 
     #[test]
@@ -370,22 +403,87 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_is_cut_at_the_last_whole_glyph() {
+    fn a_label_that_fits_exactly_is_whole() {
         let five = [0.0, 8.0, 16.0, 24.0, 32.0].map(|x| (x, 8.0));
-        assert_eq!(folder_limit(&five, 100.0), Some(32.0));
-        assert_eq!(folder_limit(&five, 40.0), Some(32.0));
-        assert_eq!(folder_limit(&five, 39.0), Some(24.0));
-        assert_eq!(folder_limit(&five, 24.0), Some(16.0));
-        assert_eq!(folder_limit(&five, 23.0), None);
-        assert_eq!(folder_limit(&five, -50.0), None);
+        assert_eq!(cut(&five, 40.0, || 8.0, 0), Cut::Whole);
+        assert_eq!(cut(&[], 0.0, || 8.0, 3), Cut::Whole);
     }
 
     #[test]
-    fn a_folder_shorter_than_the_minimum_needs_only_itself() {
-        let two = [(0.0, 8.0), (8.0, 8.0)];
-        assert_eq!(folder_limit(&two, 16.0), Some(8.0));
-        assert_eq!(folder_limit(&two, 15.0), None);
-        assert_eq!(folder_limit(&[], 100.0), None);
+    fn one_glyph_too_many_is_cut_before_the_ellipsis() {
+        let five = [0.0, 8.0, 16.0, 24.0, 32.0].map(|x| (x, 8.0));
+        assert_eq!(
+            cut(&five, 39.0, || 8.0, 0),
+            Cut::Ellipsed {
+                glyphs: 3,
+                ellipsis_at: 24.0
+            }
+        );
+    }
+
+    #[test]
+    fn the_ellipsis_takes_its_own_width_from_the_room() {
+        let five = [0.0, 8.0, 16.0, 24.0, 32.0].map(|x| (x, 8.0));
+        assert_eq!(
+            cut(&five, 32.0, || 8.0, 0),
+            Cut::Ellipsed {
+                glyphs: 3,
+                ellipsis_at: 24.0
+            }
+        );
+    }
+
+    #[test]
+    fn the_ellipsis_follows_the_furthest_glyph_kept_not_the_last() {
+        // A right-to-left run first, its x falling; then left-to-right glyphs, cut inside them.
+        let mixed = [
+            (40.0, 8.0),
+            (32.0, 8.0),
+            (24.0, 8.0),
+            (0.0, 8.0),
+            (8.0, 8.0),
+            (16.0, 8.0),
+            (56.0, 8.0),
+        ];
+        assert_eq!(
+            cut(&mixed, 60.0, || 8.0, 0),
+            Cut::Ellipsed {
+                glyphs: 6,
+                ellipsis_at: 48.0
+            }
+        );
+    }
+
+    #[test]
+    fn with_no_glyph_kept_the_ellipsis_is_at_the_start() {
+        let five = [0.0, 8.0, 16.0, 24.0, 32.0].map(|x| (x, 8.0));
+        assert_eq!(
+            cut(&five, 8.0, || 8.0, 0),
+            Cut::Ellipsed {
+                glyphs: 0,
+                ellipsis_at: 0.0
+            }
+        );
+    }
+
+    #[test]
+    fn a_room_narrower_than_the_ellipsis_draws_nothing() {
+        let five = [0.0, 8.0, 16.0, 24.0, 32.0].map(|x| (x, 8.0));
+        assert_eq!(cut(&five, 7.0, || 8.0, 0), Cut::Nothing);
+        assert_eq!(cut(&five, -50.0, || 8.0, 0), Cut::Nothing);
+    }
+
+    #[test]
+    fn fewer_than_the_fewest_kept_draws_nothing() {
+        let three = [0.0, 8.0, 16.0].map(|x| (x, 8.0));
+        assert_eq!(cut(&three, 20.0, || 8.0, 3), Cut::Nothing);
+        assert_eq!(
+            cut(&three, 20.0, || 8.0, 0),
+            Cut::Ellipsed {
+                glyphs: 1,
+                ellipsis_at: 8.0
+            }
+        );
     }
 
     #[test]

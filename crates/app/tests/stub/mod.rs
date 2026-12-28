@@ -178,6 +178,9 @@ impl TextLayout for Grid {
                             && !(self.icon_font && run.style.family == FontFamily::Icon)
                         {
                             GlyphId::new(0)
+                        } else if character == '\u{2026}' {
+                            // Its own glyph, so a test can tell an ellipsis drawn from a letter drawn.
+                            GlyphId::new(2)
                         } else {
                             GlyphId::new(1)
                         },
