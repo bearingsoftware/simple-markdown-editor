@@ -183,12 +183,13 @@ committed constant, never computed from the run being measured — a derived flo
 and can never be breached. The board turns *actual < floor* into a red dot.
 
 The `coverage` job in `ci.yml` (MDEDIT-233) makes a breach fail the pull request.
-`scripts/check-coverage-floors.sh status.json scripts/coverage-floors.json` prints each breach as
+`scripts/check-coverage-floors.sh` prints each breach as
 `name actual% under floor%` and exits 1. It also exits 1 when a floor has no figure, when the floors
 file sets none, or when either file is missing. So a floored crate that stops producing regions fails
-the job rather than passing. `build-status.sh` copies the floors into `status.json` and does not compare
-them, so it exits 0 on a breach and the status board shows the red dot. Raising a floor after coverage improves is the ratchet, and lowering one
-is meant to be visible in a diff. Only a commit to `coverage-floors.json` changes a floor.
+the job rather than passing. `build-status.sh` prints a breach on stderr but still exits 0, because
+the job that feeds the board runs it and has to report a breach, not stop at one. Raising a floor after
+coverage improves is the ratchet, and lowering one is meant to be visible in a diff. Only a commit to
+`coverage-floors.json` changes a floor.
 
 `menu-win` and `shell-win` carry no floor: on a Linux runner nearly all of both is `cfg`'d out, so
 their percentages describe the Linux slice rather than the crate, and either would move on a `cfg`

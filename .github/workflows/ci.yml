@@ -216,7 +216,7 @@ jobs:
       - name: status.json and coverage bundle
         run: scripts/build-status.sh "$GITHUB_SHA"
       - name: coverage floors
-        run: scripts/check-coverage-floors.sh status.json scripts/coverage-floors.json
+        run: scripts/check-coverage-floors.sh
       - name: upload coverage bundle
         uses: actions/upload-artifact@v7
         with:

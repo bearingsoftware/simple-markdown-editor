@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Fails when a coverage figure in status.json is under its floor in coverage-floors.json (MDEDIT-233).
 #
-# Usage: scripts/check-coverage-floors.sh <status.json> <coverage-floors.json>
+# Usage: scripts/check-coverage-floors.sh [status.json] [coverage-floors.json]
 #
-# Every floor is checked and every breach printed before the exit. build-status.sh prints the figures
-# too, but it does not check the floors, so the status board reports a breach rather than failing.
+# Every floor is checked and every breach printed before the exit. build-status.sh prints breaches
+# too but always exits 0, because the job that feeds the status board has to report one, not stop.
 
 set -euo pipefail
 
-status="${1:?usage: check-coverage-floors.sh <status.json> <coverage-floors.json>}"
-floors="${2:?usage: check-coverage-floors.sh <status.json> <coverage-floors.json>}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+status="${1:-$root/status.json}"
+floors="${2:-$root/scripts/coverage-floors.json}"
 
 for file in "$status" "$floors"; do
   if [ ! -f "$file" ]; then

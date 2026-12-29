@@ -45,7 +45,8 @@ is needed: a bare `cargo` obeys the toolchain pin.
 ## Scans
 
 The security workflow runs gitleaks over the history and osv-scanner over every tracked lockfile. Both
-scans run on Linux only, and need Python 3.11 or newer, git and curl. To run them locally, use a fresh runner temporary directory:
+scans run on Linux only, and need Python 3.11 or newer, git and curl. To run them locally, use a fresh
+runner temporary directory:
 
 ```bash
 RUNNER_TEMP="$(mktemp -d)" bash .github/actions/gitleaks/scan.sh
