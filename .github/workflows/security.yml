@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 
-# A pull request's newer push replaces its older run. Pushes to main and the weekly run always finish,
-# because a secret found in one of them is the result that matters.
+# On a pull request a newer push cancels the older run, even one already running. On main and on the
+# weekly schedule a running scan is never cancelled, though a queued one can be replaced by a newer run.
+# The newest run scans the whole history, so a replaced run loses nothing.
 concurrency:
   group: security-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

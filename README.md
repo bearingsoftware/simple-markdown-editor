@@ -66,7 +66,7 @@ Concatenating the segments reproduces the source **byte for byte** — proven ov
 
 That is what makes decorate-the-source safe: a renderer can conceal every marker span and still be
 holding the user's exact bytes. If it ever fails, the architecture is wrong, and the tests are
-positioned to say so before a renderer exists to throw away.
+positioned to say so as soon as a renderer draws from them.
 
 ## Working on this
 

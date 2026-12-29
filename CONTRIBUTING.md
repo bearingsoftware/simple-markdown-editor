@@ -12,6 +12,7 @@ byte preservation: opening a file and saving it must produce the same bytes.
 2. Install the Visual Studio Build Tools with the "Desktop development with C++" workload, for the MSVC
    linker.
 3. Install the test runner: `cargo install cargo-nextest --locked`.
+4. Install the dependency checker: `cargo install cargo-deny --locked`.
 
 **Linux** runs the headless crates. You can run the tests, the doc tests, clippy and the scans there,
 and CI runs the same on Linux. The app does not run on Linux, and neither does the DirectWrite backend.
@@ -44,7 +45,7 @@ is needed: a bare `cargo` obeys the toolchain pin.
 ## Scans
 
 The security workflow runs gitleaks over the history and osv-scanner over every tracked lockfile. Both
-scans run on Linux only. To run them locally, use a fresh runner temporary directory:
+scans run on Linux only, and need Python 3.11 or newer, git and curl. To run them locally, use a fresh runner temporary directory:
 
 ```bash
 RUNNER_TEMP="$(mktemp -d)" bash .github/actions/gitleaks/scan.sh
