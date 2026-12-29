@@ -27,7 +27,7 @@ known gap. [`AGENTS.md`](AGENTS.md) has the stack and the decisions behind it, a
 | [`mdedit-ini`](crates/ini) | The same for INI and `.cfg` files |
 | [`mdedit-highlight`](crates/highlight) | Highlighting for fenced code, chosen by the info string |
 | [`mdedit-image`](crates/image) | The trust boundary for an image's path, and a PNG decoder behind size caps |
-| [`mdedit-document`](crates/document) | Rope buffer that keeps that partition current across edits, plus selection and the reveal-on-cursor predicate |
+| [`mdedit-document`](crates/document) | Rope buffer that keeps that partition current across edits, plus selection, which markers are concealed, the heading trail, undo and inline formatting toggles |
 | [`mdedit-text`](crates/text) | The text-layout trait — what the editor asks for, independent of who shapes it |
 | [`mdedit-text-dwrite`](crates/text-dwrite) | DirectWrite implementation of that trait. Windows only |
 | [`mdedit-menu-win`](crates/menu-win) | The native menu bar. Windows only |
@@ -97,6 +97,9 @@ see `AGENTS.md`.
 
 Neither this probe nor the DirectWrite backend can be exercised from WSL: `fontique` uses DirectWrite
 on Windows and fontconfig on Linux, so a WSL run tests the code path that is not broken.
+
+**IME** on Windows is still unverified. Injected input never opens an IME, so the check needs a person
+at a Windows keyboard with an IME installed. It is tracked as MDEDIT-6, and CI does not run it.
 
 ## Versions and releases
 
