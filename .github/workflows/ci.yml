@@ -191,3 +191,35 @@ jobs:
         with:
           tool: cargo-about@0.9.3
       - run: cargo about generate --locked --manifest-path crates/app/Cargo.toml about.hbs -o notices.txt
+
+  # MDEDIT-233. A figure under its committed floor fails the pull request, so a regression is caught
+  # before merge rather than on the board. The floors are only raised by a commit: see
+  # scripts/coverage-floors.json. Crates with no floor are not checked here.
+  coverage:
+    name: coverage (unit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      # Registry-only cache, for the reasons on the `check` job above.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-targets: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov,nextest
+      - name: unit tests under coverage
+        run: cargo llvm-cov nextest --no-report --all-features
+      - name: status.json and coverage bundle
+        run: scripts/build-status.sh "$GITHUB_SHA"
+      - name: coverage floors
+        run: scripts/check-coverage-floors.sh status.json scripts/coverage-floors.json
+      - name: upload coverage bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-lcov
+          path: coverage-lcov/
+          retention-days: 7
