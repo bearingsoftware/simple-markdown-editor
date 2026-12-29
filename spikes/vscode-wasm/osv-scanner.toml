@@ -1,0 +1,12 @@
+# Spike lockfile, not part of mdedit.exe. The advisories below have no fixed release; the
+# root osv-scanner.toml gives the reasons, tracked in MDEDIT-199.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0141"
+reason = "spike only, not shipped: bincode 1.x is unmaintained and has no fixed release - tracked in MDEDIT-199"
+effectiveUntil = 2027-03-31
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0320"
+reason = "spike only, not shipped: yaml-rust is unmaintained and has no fixed release - tracked in MDEDIT-199"
+effectiveUntil = 2027-03-31
