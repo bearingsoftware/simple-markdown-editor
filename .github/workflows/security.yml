@@ -1,0 +1,52 @@
+name: Security
+
+# No `paths-ignore`: a secret can sit in a Markdown file, so a documentation-only change is scanned too.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A pull request's newer push replaces its older run. Pushes to main and the weekly run always finish,
+# because a secret found in one of them is the result that matters.
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secrets:
+    name: Secrets scan
+    runs-on: ubuntu-latest
+    steps:
+      # gitleaks scans the history, so the clone has to be complete.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/gitleaks
+
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/osv-scanner
+
+  action-tests:
+    name: Scan action tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: gitleaks action
+        run: bash .github/actions/gitleaks/test.sh
+      - name: osv-scanner action
+        run: bash .github/actions/osv-scanner/test.sh
