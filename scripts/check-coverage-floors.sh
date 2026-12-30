@@ -34,6 +34,7 @@ report="$(jq -r --slurpfile s "$status" --arg status "$status" '
   .unit | to_entries[]
   | (if .key == "merged" then $s[0].coverage.unit.merged else $s[0].coverage.unit.shards[.key] end) as $actual
   | if $actual == null then "error: \($status) has no figure for \(.key)"
+    elif ($actual | type) != "number" then "error: \($status) has a figure for \(.key) that is not a number"
     elif .value > $actual then "\(.key) \($actual)% under \(.value)%"
     else empty end
 ' "$floors")"
