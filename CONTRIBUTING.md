@@ -39,6 +39,10 @@ cargo doc --no-deps --all-features
 cargo deny check
 ```
 
+A new dependency between crates fails `tests/layers.rs` until it is listed there with a reason in the
+PR; editor workflows live in `crates/app/tests/features/`
+([`docs/build-and-test.md`](docs/build-and-test.md#scenarios-mdedit-235)).
+
 CI also runs the MSRV check, `cargo +1.92.0 check --all-features`, on Linux and Windows. The `+1.92.0`
 is needed: a bare `cargo` obeys the toolchain pin.
 
