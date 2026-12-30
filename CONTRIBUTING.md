@@ -42,6 +42,24 @@ cargo deny check
 CI also runs the MSRV check, `cargo +1.92.0 check --all-features`, on Linux and Windows. The `+1.92.0`
 is needed: a bare `cargo` obeys the toolchain pin.
 
+## VS Code extension
+
+The extension is in [`extensions/vscode`](extensions/vscode), and its tests run on Windows and Linux. You
+need [Node.js](https://nodejs.org); CI uses version 26. A change under that folder runs these checks in CI,
+so run them before you push:
+
+```bash
+cd extensions/vscode
+npm ci
+npm run check
+npm test
+npx vsce package
+```
+
+`npx vsce package` writes a `.vsix` file, which git ignores. To try it, run "Extensions: Install from
+VSIX..." from the Command Palette in VS Code. The extension itself only works on Windows, with the editor
+installed.
+
 ## Scans
 
 The security workflow runs gitleaks over the history and osv-scanner over every tracked lockfile. Both
@@ -82,7 +100,15 @@ change would appear twice in the changelog.
 
 ## Releases
 
-release-please keeps a release pull request open with the next version and changelog. Merging it
-tags the release and creates a draft. The draft is published once its files are attached. The full
-process, and what to do when a run fails part way, is in
+Only a maintainer can release. release-please keeps a release pull request open with the next version and
+changelog, taken from the commit prefixes.
+
+1. Check that CI passed on the release pull request and that its changelog reads correctly.
+2. Merge it with an empty body, using its number for `N`: `gh pr merge N --merge --body ""`.
+3. Watch the Release Please run on `main`. It tags the release, creates a draft, builds the files, attaches
+   them and publishes the draft last.
+4. Check the release is published, not a draft, and has three files: the portable zip, the installer and
+   `SHA256SUMS.txt`.
+
+If the run fails, nothing is published. Never use **Re-run all jobs**. Follow Recovery in
 [the Releases section of `docs/build-and-test.md`](docs/build-and-test.md#releases-mdedit-140-mdedit-137).
