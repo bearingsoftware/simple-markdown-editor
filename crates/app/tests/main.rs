@@ -67,6 +67,7 @@ mod italics;
 mod json;
 mod json_typing_cost;
 mod latency;
+mod layers;
 mod list_cost;
 mod lists;
 mod log;
