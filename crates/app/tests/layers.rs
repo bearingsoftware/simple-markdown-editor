@@ -193,7 +193,7 @@ fn the_workspace_keeps_its_layers() {
 type Edge<'a> = (Option<&'a str>, &'a str);
 
 /// `cargo metadata`'s shape, cut down to what is read.
-fn graph(packages: &[(&str, &[Edge])]) -> Value {
+fn graph(packages: &[(&str, &[Edge<'_>])]) -> Value {
     let packages: Vec<Value> = packages
         .iter()
         .map(|(name, edges)| {
