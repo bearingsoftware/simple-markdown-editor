@@ -1,26 +1,15 @@
 //! The layer check (MDEDIT-235): which workspace crate may depend on which.
 //!
 //! Cargo rejects a cycle but accepts any other new edge, so a lexer that starts depending on the
-//! session, or a headless crate that starts depending on `windows`, builds and passes. This compares
-//! what `cargo metadata` says against the list below, exactly: an edge that is not listed fails, and
-//! so does a listed one that is gone.
+//! session, or a headless crate that starts depending on `winapi`, builds and passes. This compares
+//! every direct dependency `cargo metadata` reports with the list below, exactly: one that is not
+//! listed fails, and so does a listed one that is gone. A list of platform crates to look out for
+//! would miss the next one.
 
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The windowing, GPU and platform crates. Watched alongside the workspace's own.
-const PLATFORM: &[&str] = &[
-    "arboard",
-    "muda",
-    "rfd",
-    "wgpu",
-    "windows",
-    "windows-core",
-    "windows-sys",
-    "winit",
-];
-
-/// What one workspace crate may depend on. A crate with an empty list is a leaf.
+/// Everything one workspace crate depends on, the workspace's own crates and everyone else's.
 #[derive(Clone, Copy)]
 struct Allowed {
     name: &'static str,
@@ -29,62 +18,122 @@ struct Allowed {
     dev: &'static [&'static str],
 }
 
-const fn normal(name: &'static str, normal: &'static [&'static str]) -> Allowed {
+/// A lexer: it knows offsets and the language vocabulary, and nothing else.
+const fn lexer(name: &'static str) -> Allowed {
     Allowed {
         name,
-        normal,
+        normal: &["mdedit-language", "mdedit-offsets"],
         build: &[],
-        dev: &[],
+        dev: &["proptest"],
     }
 }
 
-/// A lexer or highlighter: it knows offsets and the language vocabulary, and nothing else.
-const LANGUAGE: &[&str] = &["mdedit-language", "mdedit-offsets"];
-
 /// Bottom layer first.
 const ALLOWED: &[Allowed] = &[
-    normal("mdedit-offsets", &[]),
-    normal("mdedit-image", &[]),
-    normal("mdedit-file", &[]),
-    normal("mdedit-language", &["mdedit-offsets"]),
-    normal("mdedit-text", &["mdedit-offsets"]),
-    normal("mdedit-json", LANGUAGE),
-    normal("mdedit-yaml", LANGUAGE),
-    normal("mdedit-xml", LANGUAGE),
-    normal("mdedit-toml", LANGUAGE),
-    normal("mdedit-ini", LANGUAGE),
-    normal("mdedit-highlight", LANGUAGE),
-    normal("mdedit-markers", LANGUAGE),
+    Allowed {
+        name: "mdedit-offsets",
+        normal: &[],
+        build: &[],
+        dev: &[],
+    },
+    Allowed {
+        name: "mdedit-image",
+        normal: &["png", "thiserror", "zune-core", "zune-jpeg"],
+        build: &[],
+        dev: &["tempfile"],
+    },
+    Allowed {
+        name: "mdedit-file",
+        normal: &["encoding_rs", "thiserror"],
+        build: &[],
+        dev: &["proptest", "tempfile"],
+    },
+    Allowed {
+        name: "mdedit-language",
+        normal: &["mdedit-offsets"],
+        build: &[],
+        dev: &[],
+    },
+    Allowed {
+        name: "mdedit-text",
+        normal: &["mdedit-offsets", "thiserror"],
+        build: &[],
+        dev: &[],
+    },
+    lexer("mdedit-json"),
+    lexer("mdedit-yaml"),
+    lexer("mdedit-xml"),
+    lexer("mdedit-toml"),
+    lexer("mdedit-ini"),
+    Allowed {
+        name: "mdedit-highlight",
+        normal: &["mdedit-language", "mdedit-offsets", "syntect"],
+        build: &["syntect"],
+        dev: &["proptest"],
+    },
+    Allowed {
+        name: "mdedit-markers",
+        normal: &["mdedit-language", "mdedit-offsets", "pulldown-cmark"],
+        build: &[],
+        dev: &["criterion", "proptest", "pulldown-cmark", "serde_json"],
+    },
     Allowed {
         name: "mdedit-document",
-        normal: &["mdedit-language", "mdedit-markers", "mdedit-offsets"],
+        normal: &[
+            "mdedit-language",
+            "mdedit-markers",
+            "mdedit-offsets",
+            "ropey",
+            "thiserror",
+            "unicode-segmentation",
+        ],
         build: &[],
-        dev: &["mdedit-ini", "mdedit-json", "mdedit-toml", "mdedit-yaml"],
+        dev: &[
+            "criterion",
+            "mdedit-ini",
+            "mdedit-json",
+            "mdedit-toml",
+            "mdedit-yaml",
+            "proptest",
+        ],
     },
-    normal(
-        "mdedit-session",
-        &[
+    Allowed {
+        name: "mdedit-session",
+        normal: &[
             "mdedit-document",
             "mdedit-file",
             "mdedit-language",
             "mdedit-offsets",
+            "serde",
+            "serde_json",
+            "thiserror",
         ],
-    ),
-    normal(
-        "mdedit-text-dwrite",
-        &["mdedit-offsets", "mdedit-text", "windows", "windows-core"],
-    ),
-    normal("mdedit-menu-win", &["muda", "windows-sys"]),
+        build: &[],
+        dev: &["proptest", "tempfile"],
+    },
+    Allowed {
+        name: "mdedit-text-dwrite",
+        normal: &["mdedit-offsets", "mdedit-text", "windows", "windows-core"],
+        build: &[],
+        dev: &[],
+    },
+    Allowed {
+        name: "mdedit-menu-win",
+        normal: &["muda", "windows-sys"],
+        build: &[],
+        dev: &[],
+    },
     Allowed {
         name: "mdedit-shell-win",
-        normal: &["windows", "windows-core"],
+        normal: &["thiserror", "windows", "windows-core"],
         build: &[],
         dev: &["windows"],
     },
-    normal(
-        "mdedit-app",
-        &[
+    Allowed {
+        name: "mdedit-app",
+        normal: &[
             "arboard",
+            "bytemuck",
             "mdedit-document",
             "mdedit-file",
             "mdedit-highlight",
@@ -102,11 +151,17 @@ const ALLOWED: &[Allowed] = &[
             "mdedit-toml",
             "mdedit-xml",
             "mdedit-yaml",
+            "pollster",
             "rfd",
+            "serde",
+            "serde_json",
+            "thiserror",
             "wgpu",
             "winit",
         ],
-    ),
+        build: &["embed-manifest", "embed-resource"],
+        dev: &["cucumber", "png", "tempfile"],
+    },
 ];
 
 /// Every difference between the graph in `cargo metadata`'s output and `allowed`, one line each,
@@ -117,9 +172,7 @@ fn violations(metadata: &Value, allowed: &[Allowed]) -> Vec<String> {
         let edges = actual.entry(package["name"].as_str().unwrap()).or_default();
         for dependency in package["dependencies"].as_array().unwrap() {
             let name = dependency["name"].as_str().unwrap();
-            if name.starts_with("mdedit-") || PLATFORM.contains(&name) {
-                edges.insert((dependency["kind"].as_str().unwrap_or("normal"), name));
-            }
+            edges.insert((dependency["kind"].as_str().unwrap_or("normal"), name));
         }
     }
 
@@ -208,8 +261,18 @@ fn graph(packages: &[(&str, &[Edge<'_>])]) -> Value {
 }
 
 const FIXTURE: &[Allowed] = &[
-    normal("mdedit-low", &[]),
-    normal("mdedit-high", &["mdedit-low"]),
+    Allowed {
+        name: "mdedit-low",
+        normal: &["serde"],
+        build: &[],
+        dev: &[],
+    },
+    Allowed {
+        name: "mdedit-high",
+        normal: &["mdedit-low"],
+        build: &[],
+        dev: &[],
+    },
 ];
 
 #[test]
@@ -225,7 +288,7 @@ fn a_graph_that_matches_its_list_has_no_violations() {
 #[test]
 fn an_edge_across_the_layers_is_a_violation() {
     let metadata = graph(&[
-        ("mdedit-low", &[(None, "mdedit-high")]),
+        ("mdedit-low", &[(None, "serde"), (None, "mdedit-high")]),
         ("mdedit-high", &[(None, "mdedit-low")]),
     ]);
 
@@ -238,7 +301,7 @@ fn an_edge_across_the_layers_is_a_violation() {
 #[test]
 fn an_allowed_edge_does_not_allow_the_same_edge_for_tests_or_builds() {
     let metadata = graph(&[
-        ("mdedit-low", &[]),
+        ("mdedit-low", &[(None, "serde")]),
         (
             "mdedit-high",
             &[
@@ -258,24 +321,25 @@ fn an_allowed_edge_does_not_allow_the_same_edge_for_tests_or_builds() {
     );
 }
 
+/// Including ones nobody would have thought to list as platform crates.
 #[test]
-fn a_platform_crate_in_a_headless_crate_is_a_violation() {
-    for platform in PLATFORM {
+fn an_external_crate_nobody_listed_is_a_violation() {
+    for external in ["winapi", "winreg", "raw-window-handle", "windows"] {
         let metadata = graph(&[
-            ("mdedit-low", &[(None, platform)]),
+            ("mdedit-low", &[(None, "serde"), (None, external)]),
             ("mdedit-high", &[(None, "mdedit-low")]),
         ]);
 
         assert_eq!(
             violations(&metadata, FIXTURE),
-            [format!("mdedit-low -> {platform} (normal) is not allowed")]
+            [format!("mdedit-low -> {external} (normal) is not allowed")]
         );
     }
 }
 
 #[test]
 fn a_listed_edge_that_is_gone_is_a_violation() {
-    let metadata = graph(&[("mdedit-low", &[]), ("mdedit-high", &[])]);
+    let metadata = graph(&[("mdedit-low", &[(None, "serde")]), ("mdedit-high", &[])]);
 
     assert_eq!(
         violations(&metadata, FIXTURE),
@@ -285,7 +349,10 @@ fn a_listed_edge_that_is_gone_is_a_violation() {
 
 #[test]
 fn a_crate_missing_from_either_side_is_a_violation() {
-    let metadata = graph(&[("mdedit-low", &[]), ("mdedit-new", &[(None, "mdedit-low")])]);
+    let metadata = graph(&[
+        ("mdedit-low", &[(None, "serde")]),
+        ("mdedit-new", &[(None, "mdedit-low")]),
+    ]);
 
     assert_eq!(
         violations(&metadata, FIXTURE),

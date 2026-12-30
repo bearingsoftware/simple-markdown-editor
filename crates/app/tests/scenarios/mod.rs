@@ -10,11 +10,14 @@ mod steps;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use cucumber::World as _;
+use cucumber::event::ScenarioFinished;
+use cucumber::gherkin;
 use cucumber::writer::Stats as _;
 use mdedit_app::clipboard::Clipboard;
 use mdedit_app::editor::Editor;
@@ -101,6 +104,50 @@ impl Clipboard for Shared {
     }
 }
 
+/// A scripted answer nobody asked for means the question the scenario is about never came up.
+fn every_answer_was_used<'a>(
+    _: &'a gherkin::Feature,
+    _: Option<&'a gherkin::Rule>,
+    _: &'a gherkin::Scenario,
+    _: &'a ScenarioFinished,
+    world: Option<&'a mut Scenario>,
+) -> Pin<Box<dyn Future<Output = ()> + 'a>> {
+    Box::pin(async move {
+        if let Some(world) = world {
+            let unused = world.answers.scripted.borrow();
+            assert!(unused.is_empty(), "scripted but never asked: {unused:?}");
+        }
+    })
+}
+
+/// The outlines in a file that would run nothing. Cucumber expands each into one scenario per row,
+/// so one with no rows disappears without a word, however many other scenarios the file has.
+fn empty_outlines(feature: &Path) -> Vec<String> {
+    // A file that does not parse is counted by the run itself.
+    let Ok(parsed) = gherkin::Feature::parse_path(feature, gherkin::GherkinEnv::default()) else {
+        return Vec::new();
+    };
+    parsed
+        .scenarios
+        .iter()
+        .chain(parsed.rules.iter().flat_map(|rule| &rule.scenarios))
+        .filter(|scenario| {
+            let outline = ["Scenario Outline", "Scenario Template"]
+                .contains(&scenario.keyword.as_str())
+                || !scenario.examples.is_empty();
+            // The first row of a table is its header.
+            let empty = |examples: &gherkin::Examples| {
+                examples
+                    .table
+                    .as_ref()
+                    .is_none_or(|table| table.rows.len() < 2)
+            };
+            outline && (scenario.examples.is_empty() || scenario.examples.iter().any(empty))
+        })
+        .map(|scenario| format!("no examples for the outline {:?}", scenario.name))
+        .collect()
+}
+
 /// Runs every scenario in one file, and says what was wrong if any did not run to a pass.
 ///
 /// Cucumber on its own reports a step with no definition as skipped and succeeds, and succeeds on a
@@ -113,6 +160,7 @@ fn check(feature: &Path) -> Result<(), String> {
             // Without this cucumber reads the process's arguments, which are nextest's.
             .with_default_cli()
             .max_concurrent_scenarios(1)
+            .after(every_answer_was_used)
             .filter_run(feature.to_path_buf(), move |_, _, _| {
                 counted.fetch_add(1, Ordering::Relaxed);
                 true
@@ -129,6 +177,7 @@ fn check(feature: &Path) -> Result<(), String> {
         .filter(|(_, count)| *count > 0)
         .map(|(what, count)| format!("{count} {what}"))
         .collect();
+    wrong.extend(empty_outlines(feature));
     if scenarios.load(Ordering::Relaxed) == 0 {
         wrong.push("no scenarios".to_owned());
     }
@@ -228,4 +277,29 @@ fn a_file_that_does_not_parse_fails_the_run() {
 #[test]
 fn a_feature_with_no_scenarios_fails_the_run() {
     assert_eq!(checked("Feature: f\n"), Err("no scenarios".to_owned()));
+}
+
+#[test]
+fn a_scripted_answer_nobody_asked_for_fails_the_run() {
+    let text =
+        format!("{PASSING}    Given I will answer \"reload\" when asked about a changed file\n");
+    assert_eq!(checked(&text), Err("1 failed hooks".to_owned()));
+}
+
+#[test]
+fn an_outline_with_no_examples_fails_the_run_beside_a_scenario_that_passes() {
+    let outline = "  Scenario Outline: o\n    Given a file \"b.md\" containing:\n      \"\"\"\n      a\n      \"\"\"\n";
+    for examples in ["", "    Examples:\n", "    Examples:\n      | name |\n"] {
+        assert_eq!(
+            checked(&format!("{PASSING}{outline}{examples}")),
+            Err("no examples for the outline \"o\"".to_owned()),
+            "{examples:?}"
+        );
+    }
+    assert_eq!(
+        checked(&format!(
+            "{PASSING}{outline}    Examples:\n      | name |\n      | b |\n"
+        )),
+        Ok(())
+    );
 }

@@ -7,9 +7,12 @@
 )]
 
 use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
 
 use cucumber::gherkin::Step;
 use cucumber::{given, then, when};
+use mdedit_app::SAMPLE;
 use mdedit_app::editor::Editor;
 use mdedit_app::field::Press;
 use mdedit_app::find::Key;
@@ -47,6 +50,50 @@ impl Scenario {
         self.editor = Some(editor);
     }
 
+    /// Starts the editor as `main` does, in its order: the files named, or else the session's tabs,
+    /// or else the sample; then the stored work on top; then the session written.
+    fn launch(&mut self, arguments: &[PathBuf]) {
+        let session = self.session();
+        let editor = if arguments.is_empty() {
+            match Workspace::restore_session(&session) {
+                Ok((workspace, _)) if !workspace.tabs().is_empty() => {
+                    let mut editor = Editor::with_workspace(workspace, Grid::lettered());
+                    editor.activate_saved_tab();
+                    editor
+                }
+                _ => Editor::new(SAMPLE, Grid::lettered()),
+            }
+        } else {
+            let mut workspace = Workspace::new();
+            for path in arguments {
+                workspace.add(path.clone());
+            }
+            let mut editor = Editor::with_workspace(workspace, Grid::lettered());
+            editor.activate_saved_tab();
+            editor
+        };
+        self.start(editor);
+        let ended_cleanly = mdedit_session::last_run_ended_cleanly(&session);
+        self.ended_cleanly.set(Some(ended_cleanly));
+        self.editor().restore_unsaved_work(ended_cleanly);
+        if !self.editor().workspace().tabs().is_empty() {
+            self.editor().save_session(&session);
+        }
+        self.draw();
+    }
+
+    /// A file that was there before the scenario began. Dated long ago, so that any later write of
+    /// it shows.
+    fn put(&mut self, name: &str, encoding: &str, text: &str) {
+        self.write(name, encoding, text);
+        std::fs::File::options()
+            .write(true)
+            .open(self.path(name))
+            .unwrap()
+            .set_modified(long_ago())
+            .unwrap();
+    }
+
     fn write(&mut self, name: &str, encoding: &str, text: &str) {
         let bytes = encode(encoding, text, true);
         std::fs::write(self.path(name), &bytes).unwrap();
@@ -81,6 +128,10 @@ impl Scenario {
         editor.apply_find_key(&Key::Edit(Press::Text(with.to_owned())), false);
         self.draw();
     }
+}
+
+fn long_ago() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000)
 }
 
 /// The bytes `text` is in an encoding, written here rather than asked of the editor.
@@ -129,23 +180,23 @@ fn ending(name: &str) -> &'static str {
 
 #[given(expr = "a file {string} containing:")]
 fn a_file(world: &mut Scenario, name: String, step: &Step) {
-    world.write(&name, "UTF-8", &lines(step, "\n"));
+    world.put(&name, "UTF-8", &lines(step, "\n"));
 }
 
 #[given(expr = "a file {string} with no final line break, containing:")]
 fn an_unterminated_file(world: &mut Scenario, name: String, step: &Step) {
     let text = lines(step, "\n");
-    world.write(&name, "UTF-8", text.strip_suffix('\n').unwrap());
+    world.put(&name, "UTF-8", text.strip_suffix('\n').unwrap());
 }
 
 #[given(expr = "a file {string} with Windows line breaks, containing:")]
 fn a_windows_file(world: &mut Scenario, name: String, step: &Step) {
-    world.write(&name, "UTF-8", &lines(step, "\r\n"));
+    world.put(&name, "UTF-8", &lines(step, "\r\n"));
 }
 
 #[given(expr = "a file {string} saved as {string}, containing:")]
 fn an_encoded_file(world: &mut Scenario, name: String, encoding: String, step: &Step) {
-    world.write(&name, &encoding, &lines(step, "\n"));
+    world.put(&name, &encoding, &lines(step, "\n"));
 }
 
 #[given(expr = "a file {string} with these lines:")]
@@ -157,36 +208,51 @@ fn a_mixed_file(world: &mut Scenario, name: String, step: &Step) {
         .map(|row| row[0].clone() + ending(&row[1]))
         .collect::<Vec<_>>()
         .concat();
-    world.write(&name, "UTF-8", &text);
+    world.put(&name, "UTF-8", &text);
 }
 
 #[when(expr = "another program rewrites {string} as:")]
 fn another_program_writes(world: &mut Scenario, name: String, step: &Step) {
     // The editor tells a change by modification time and length, and timestamps are coarse.
-    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::thread::sleep(Duration::from_millis(20));
     world.write(&name, "UTF-8", &lines(step, "\n"));
 }
 
 // ---- the editor's life ----
 
+/// The first of these in a scenario is a launch naming the file, as from Explorer. A later one is
+/// the Open dialog in the running editor, which does not write the session.
+#[given(expr = "I have launched the editor with {string}")]
 #[given(expr = "I have opened {string}")]
 #[when(expr = "I open {string}")]
 fn open(world: &mut Scenario, name: String) {
-    if world.editor.is_none() {
-        world.start(Editor::new("", Grid::lettered()));
-    }
     let path = world.path(&name);
-    // It answers false for a file that is not UTF-8, which still gets its tab so that it can be
-    // reopened in another encoding.
-    world.editor().open_paths(&[path]);
+    if world.editor.is_none() {
+        let path = mdedit_session::path::from_command_line(&path).unwrap();
+        world.launch(&[path]);
+    } else {
+        // It answers false for a file that is not UTF-8, which still gets its tab.
+        world.editor().open_paths(&[path]);
+        world.draw();
+    }
     let showing = world.editor().workspace().active_path();
     assert_eq!(
         showing.and_then(|path| path.file_name()),
         Some(name.as_ref()),
         "{name} has no tab"
     );
-    let session = world.session();
-    world.editor().save_session(&session);
+}
+
+#[when(expr = "I switch to the tab for {string}")]
+fn switch_tab(world: &mut Scenario, name: String) {
+    let index = world
+        .editor()
+        .workspace()
+        .tabs()
+        .iter()
+        .position(|tab| tab.path().and_then(|path| path.file_name()) == Some(name.as_ref()))
+        .unwrap_or_else(|| panic!("no tab for {name}"));
+    assert!(world.editor().show_tab(index), "could not show {name}");
     world.draw();
 }
 
@@ -205,23 +271,15 @@ fn killed(world: &mut Scenario) {
 fn quit(world: &mut Scenario) {
     let session = world.session();
     assert!(world.editor().may_close());
-    world.editor().save_session_on_exit(&session);
+    if !world.editor().workspace().tabs().is_empty() {
+        world.editor().save_session_on_exit(&session);
+    }
     world.editor = None;
 }
 
-/// The order `main` does it in: the session's tabs, then the stored work on top of them.
 #[when("I start the editor again")]
 fn start_again(world: &mut Scenario) {
-    let session = world.session();
-    let ended_cleanly = mdedit_session::last_run_ended_cleanly(&session);
-    world.ended_cleanly.set(Some(ended_cleanly));
-    let (workspace, _) = Workspace::restore_session(&session).unwrap();
-    let mut editor = Editor::with_workspace(workspace, Grid::lettered());
-    editor.activate_saved_tab();
-    world.start(editor);
-    world.editor().restore_unsaved_work(ended_cleanly);
-    world.editor().save_session(&session);
-    world.draw();
+    world.launch(&[]);
 }
 
 #[when("I return to the editor")]
@@ -406,6 +464,16 @@ fn file_holds(world: &mut Scenario, name: String, step: &Step) {
 fn file_holds_lines(world: &mut Scenario, name: String, step: &Step) {
     let on_disk = String::from_utf8(world.on_disk(&name)).unwrap();
     assert_eq!(on_disk, lines(step, "\n"));
+}
+
+/// The bytes can be the same after a save, so this asks whether there was one.
+#[then(expr = "the editor wrote the file {string}")]
+fn was_written(world: &mut Scenario, name: String) {
+    let modified = std::fs::metadata(world.path(&name))
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert_ne!(modified, long_ago(), "{name} was never written");
 }
 
 // ---- what is in the editor ----

@@ -51,7 +51,10 @@ Feature: Preview, source and tables
       """
     And I have opened "keys.md"
     When I switch between preview and source
-    And I switch between preview and source
-    Then there are no unsaved changes
+    Then the screen shows "# Keys"
+    When I switch between preview and source
+    Then the screen does not show "# Keys"
+    And there are no unsaved changes
     When I save
-    Then the file "keys.md" is byte for byte as it was
+    Then the editor wrote the file "keys.md"
+    And the file "keys.md" is byte for byte as it was

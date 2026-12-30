@@ -13,7 +13,8 @@ Feature: Opening, editing and saving a file
       """
     And I have opened "notes.md"
     When I save
-    Then the file "notes.md" is byte for byte as it was
+    Then the editor wrote the file "notes.md"
+    And the file "notes.md" is byte for byte as it was
 
   Scenario: Typing changes only what was typed
     Given a file "notes.md" containing:
@@ -51,6 +52,7 @@ Feature: Opening, editing and saving a file
     And I have opened "notes.md"
     When I type " more" at the end of line 2
     And I save
-    And I undo
+    Then the only change to "notes.md" is " more" after "two"
+    When I undo
     And I save
     Then the file "notes.md" is byte for byte as it was

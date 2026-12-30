@@ -38,7 +38,12 @@ Feature: Find and replace
     And I press Replace All
     And I close the search bar
     And I save
-    And I undo
+    Then the file "pets.md" now holds, with no final line break:
+      """
+      a __ferret__ and a ferret␣␣
+      another *ferret*
+      """
+    When I undo
     And I save
     Then the file "pets.md" is byte for byte as it was
 
@@ -50,4 +55,5 @@ Feature: Find and replace
     And I close the search bar
     Then there are no unsaved changes
     When I save
-    Then the file "pets.md" is byte for byte as it was
+    Then the editor wrote the file "pets.md"
+    And the file "pets.md" is byte for byte as it was

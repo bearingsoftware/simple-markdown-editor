@@ -7,7 +7,7 @@ Feature: Unsaved work after a crash
       # Notes
       short
       """
-    And I have opened "notes.md"
+    And I have launched the editor with "notes.md"
     When I type " and unsaved" at the end of line 2
     And I pause long enough for the editor to store my work
     And the editor is killed
@@ -22,7 +22,7 @@ Feature: Unsaved work after a crash
       """
       short
       """
-    And I have opened "notes.md"
+    And I have launched the editor with "notes.md"
     When I type " and unsaved" at the end of line 1
     And I quit the editor
     And I start the editor again
@@ -35,10 +35,18 @@ Feature: Unsaved work after a crash
       """
       short
       """
-    And I have opened "notes.md"
+    And a file "draft.md" containing:
+      """
+      draft
+      """
+    And I have launched the editor with "notes.md"
     When I type " saved" at the end of line 1
     And I pause long enough for the editor to store my work
     And I save
+    Then the only change to "notes.md" is " saved" after "short"
+    When I pause long enough for the editor to store my work
+    And I open "draft.md"
+    And I type " still unsaved" at the end of line 1
     And I pause long enough for the editor to store my work
     And the editor is killed
     And another program rewrites "notes.md" as:
@@ -47,7 +55,9 @@ Feature: Unsaved work after a crash
       """
     And I start the editor again
     Then I was not asked anything
-    And the document contains "newer"
+    And the document contains "draft still unsaved"
+    When I switch to the tab for "notes.md"
+    Then the document contains "newer"
     And there are no unsaved changes
 
   Scenario: The file changed after the crash and I keep my work
@@ -55,7 +65,7 @@ Feature: Unsaved work after a crash
       """
       short
       """
-    And I have opened "notes.md"
+    And I have launched the editor with "notes.md"
     And I will answer "keep mine" when asked about a changed file
     When I type " of mine" at the end of line 1
     And I pause long enough for the editor to store my work
@@ -74,7 +84,7 @@ Feature: Unsaved work after a crash
       """
       short
       """
-    And I have opened "notes.md"
+    And I have launched the editor with "notes.md"
     And I will answer "reload" when asked about a changed file
     When I type " of mine" at the end of line 1
     And I pause long enough for the editor to store my work
@@ -84,6 +94,7 @@ Feature: Unsaved work after a crash
       theirs, longer
       """
     And I start the editor again
-    Then the document contains "theirs, longer"
+    Then I was asked about the change on-returning
+    And the document contains "theirs, longer"
     And the document does not contain "of mine"
     And the file "notes.md" is byte for byte as it was

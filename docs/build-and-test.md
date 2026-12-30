@@ -799,8 +799,9 @@ cargo nextest run -p mdedit-app -E 'test(/^scenarios::editing/)'   # one feature
 
 **Adding a step:** write the sentence in a feature file, then a `#[given]`, `#[when]` or `#[then]`
 function for it in `tests/scenarios/steps.rs`. A step is something a person does or can see, so it
-names no method and no pixel. An undefined or skipped step, a file that does not parse and a feature
-with no scenarios all fail the test. **A new feature file is listed in `feature_tests!`** in
+names no method and no pixel. An undefined or skipped step, a file that does not parse, a feature
+with no scenarios, an outline with no examples and a scripted answer nobody asked for all fail the
+test. A scenario that expects nothing to change first shows that the attempt was made. **A new feature file is listed in `feature_tests!`** in
 `tests/scenarios/mod.rs`, and `every_feature_file_is_run_by_a_test` fails on one that is not.
 
 "The screen shows" reads the frame's quads inside the document area back into text, using a stub
@@ -808,10 +809,9 @@ whose glyph ids are characters (`Grid::lettered`), so chrome cannot satisfy it.
 
 ## Layer check (MDEDIT-235)
 
-`crates/app/tests/layers.rs` compares what `cargo metadata` says each workspace crate depends on
-(other `mdedit-*` crates and the windowing, GPU and platform crates; normal, build and dev
-separately) with a list in the file, exactly. A new edge needs a line there and a reason in the PR; a
-removed one comes off.
+`crates/app/tests/layers.rs` compares every direct dependency `cargo metadata` reports for each
+workspace crate (normal, build and dev separately) with a list in the file, exactly. A new one needs a
+line there and a reason in the PR; a removed one comes off.
 
 ## Layer enforcement needs no config
 

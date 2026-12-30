@@ -39,7 +39,7 @@ cargo doc --no-deps --all-features
 cargo deny check
 ```
 
-A new dependency between crates fails `tests/layers.rs` until it is listed there with a reason in the
+A new dependency in any crate fails `tests/layers.rs` until it is listed there with a reason in the
 PR; editor workflows live in `crates/app/tests/features/`
 ([`docs/build-and-test.md`](docs/build-and-test.md#scenarios-mdedit-235)).
 

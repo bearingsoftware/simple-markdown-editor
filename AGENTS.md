@@ -138,7 +138,7 @@ still cannot see is whether the result *looks* right — see `docs/build-and-tes
 **Some tests ask the real font instead of the stub**, all Windows-only: `icons.rs` (MDEDIT-92) for what is in a font, `table_metrics.rs` for column widths, `geometry.rs` (MDEDIT-133) for the frame as a whole, and a test apiece in `quotes.rs`, `images.rs` and `thematic_break.rs`. An assertion goes there **only if real metrics are what answer it**, and it asserts a relation, never a magnitude, because a font update moves every advance in the file.
 
 **`mdedit-app`'s integration tests are one binary**, `crates/app/tests/main.rs` (MDEDIT-182). **A new test file is declared in `main.rs` or it never compiles** — `every_test_file_is_declared_here` fails on one that was forgotten. One file's tests: `cargo nextest run -p mdedit-app -E 'test(/^quotes::/)'`.
-Workflows are Gherkin in `tests/features/`, and `tests/layers.rs` allow-lists crate dependencies (MDEDIT-235).
+Workflows are Gherkin in `tests/features/`, and `tests/layers.rs` allow-lists every crate dependency (MDEDIT-235).
 
 See [`docs/build-and-test.md`](docs/build-and-test.md) for fuzzing, mutation testing, coverage,
 benchmarks and why each job runs where it does.
