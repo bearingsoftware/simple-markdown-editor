@@ -16,10 +16,12 @@ use std::time::{Duration, Instant};
 
 use mdedit_app::editor::Editor;
 use mdedit_app::field::Press;
+use mdedit_app::hit;
 use mdedit_app::view::Theme;
 use mdedit_document::Selection;
-use mdedit_offsets::ByteOffset;
+use mdedit_offsets::{ByteOffset, ByteSpan};
 use mdedit_session::Workspace;
+use mdedit_text::{StyledRun, TextLayout, TextStyle};
 use tempfile::TempDir;
 
 use crate::stub;
@@ -351,4 +353,27 @@ fn find_and_go_to_line_land_outside_a_crlf() {
     editor.press_find(&Press::Text("one".to_owned()), false);
     editor.find_next();
     assert_eq!(ends(&editor), (0, 3));
+}
+
+/// The hit test's own answer, before anything moves a caret out of a pair: a row ends before the
+/// `\r\n` and before a lone `\r`.
+#[test]
+fn a_point_past_a_rows_text_is_before_its_line_ending() {
+    for text in ["one\r\ntwo", "one\rtwo", "one\ntwo"] {
+        let runs = [StyledRun::from_buffer(
+            text,
+            TextStyle::body(16.0),
+            ByteSpan::new(ByteOffset::ZERO, ByteOffset::new(text.len())),
+        )];
+        let layout = Grid::new().layout(&runs, WIDTH).unwrap();
+        let chunk = hit::Chunk {
+            layout: &layout,
+            text,
+            start: ByteOffset::ZERO,
+            base: ByteOffset::ZERO,
+            grid: None,
+        };
+        let (offset, _) = hit::offset_at(&chunk, 2, 1.0, WIDTH);
+        assert_eq!(offset.get(), 3, "{text:?}");
+    }
 }
