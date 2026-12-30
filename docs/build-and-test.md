@@ -259,7 +259,10 @@ checkouts default to `core.autocrlf=true`.
 
 ## The gap none of this closes
 
-**CI cannot open a window**, and it never will. But it took MDEDIT-146 to show how much of "rendering"
+**CI does not open a window.** It could: MDEDIT-236 had a hosted runner install the editor, type into
+its window, save and uninstall, 20 times of 20, with one typing defect found on the way
+([`docs/research/09-driving-a-window-in-ci.md`](research/09-driving-a-window-in-ci.md)). No check does
+this yet, and mouse input was not measured. And it took MDEDIT-146 to show how much of "rendering"
 that sentence was quietly being read to cover, and the answer was too much — see
 [what the window was never needed for](#what-the-window-was-never-needed-for) below.
 
@@ -754,7 +757,7 @@ scope. Komac uses the token's own account as the fork owner, so the fork must be
 
 A pull request that touches `package.yml`, `crates/app/build.rs`, `crates/app/mdedit.rc` or
 `crates/app/resources/windows/**` builds the same files
-and keeps them as a workflow artifact for seven days, publishing nothing. CI cannot install anything
+and keeps them as a workflow artifact for seven days, publishing nothing. CI does not install it
 or open Explorer, so the installer is checked by hand, and the session pairs with the MDEDIT-6,
 MDEDIT-80 and MDEDIT-120 manual sessions:
 

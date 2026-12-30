@@ -125,9 +125,10 @@ cargo check --target x86_64-unknown-linux-gnu --all-features  # Windows-only cod
 the two commands above that mean a different version say `+1.92.0` and `+nightly` outright, because a
 bare `cargo` obeys the pin. See [`docs/build-and-test.md`](docs/build-and-test.md).
 
-Both of the last two are easy to skip and expensive to miss. **CI cannot open a window**, so
+Both of the last two are easy to skip and expensive to miss. **CI does not open a window**, so
 rendering and hit-testing are verified by hand on Windows — which is where this project's defects
-actually come from.
+actually come from. A hosted runner *can* open one, type into it and save (MDEDIT-236,
+[`docs/research/09-driving-a-window-in-ci.md`](docs/research/09-driving-a-window-in-ci.md)).
 
 **But rendering needs a device, not a window** (MDEDIT-123). Read [`docs/research/07-rendering-in-ci.md`](docs/research/07-rendering-in-ci.md) before assuming the sentence above closes the question.
 
