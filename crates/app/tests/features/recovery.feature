@@ -1,0 +1,89 @@
+Feature: Unsaved work after a crash
+  What was typed comes back, and the file is not written behind anyone's back.
+
+  Scenario: Work comes back after the editor is killed
+    Given a file "notes.md" containing:
+      """
+      # Notes
+      short
+      """
+    And I have opened "notes.md"
+    When I type " and unsaved" at the end of line 2
+    And I pause long enough for the editor to store my work
+    And the editor is killed
+    And I start the editor again
+    Then the document contains "short and unsaved"
+    And there are unsaved changes
+    And the editor knows the last run did not end cleanly
+    And the file "notes.md" is byte for byte as it was
+
+  Scenario: Quitting is told apart from a crash
+    Given a file "notes.md" containing:
+      """
+      short
+      """
+    And I have opened "notes.md"
+    When I type " and unsaved" at the end of line 1
+    And I quit the editor
+    And I start the editor again
+    Then the document contains "short and unsaved"
+    And the editor knows the last run ended cleanly
+    And the file "notes.md" is byte for byte as it was
+
+  Scenario: Saved work is not brought back over the file
+    Given a file "notes.md" containing:
+      """
+      short
+      """
+    And I have opened "notes.md"
+    When I type " saved" at the end of line 1
+    And I pause long enough for the editor to store my work
+    And I save
+    And I pause long enough for the editor to store my work
+    And the editor is killed
+    And another program rewrites "notes.md" as:
+      """
+      newer
+      """
+    And I start the editor again
+    Then I was not asked anything
+    And the document contains "newer"
+    And there are no unsaved changes
+
+  Scenario: The file changed after the crash and I keep my work
+    Given a file "notes.md" containing:
+      """
+      short
+      """
+    And I have opened "notes.md"
+    And I will answer "keep mine" when asked about a changed file
+    When I type " of mine" at the end of line 1
+    And I pause long enough for the editor to store my work
+    And the editor is killed
+    And another program rewrites "notes.md" as:
+      """
+      theirs, longer
+      """
+    And I start the editor again
+    Then I was asked about the change on-returning
+    And the document contains "short of mine"
+    And the file "notes.md" is byte for byte as it was
+
+  Scenario: The file changed after the crash and I take the file
+    Given a file "notes.md" containing:
+      """
+      short
+      """
+    And I have opened "notes.md"
+    And I will answer "reload" when asked about a changed file
+    When I type " of mine" at the end of line 1
+    And I pause long enough for the editor to store my work
+    And the editor is killed
+    And another program rewrites "notes.md" as:
+      """
+      theirs, longer
+      """
+    And I start the editor again
+    Then the document contains "theirs, longer"
+    And the document does not contain "of mine"
+    And the file "notes.md" is byte for byte as it was

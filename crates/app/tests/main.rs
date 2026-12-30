@@ -84,6 +84,7 @@ mod quotes;
 mod recovery;
 mod render;
 mod replace;
+mod scenarios;
 mod scroll;
 mod scrollbar;
 mod selection_clicks;
