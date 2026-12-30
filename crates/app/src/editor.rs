@@ -3780,7 +3780,7 @@ impl<T: TextLayout> Editor<T> {
         true
     }
 
-    /// The character boundary before `offset`, or the start of the buffer.
+    /// The character boundary before `offset`, or the start of the buffer. A `\r\n` is one step.
     fn previous_boundary(&self, offset: ByteOffset) -> ByteOffset {
         let text = self.document().to_string();
         let mut index = offset.get().min(text.len());
@@ -3790,7 +3790,8 @@ impl<T: TextLayout> Editor<T> {
             }
             index -= 1;
             if text.is_char_boundary(index) {
-                return ByteOffset::new(index);
+                let crlf = text[..index].ends_with('\r') && text[index..].starts_with('\n');
+                return ByteOffset::new(index - usize::from(crlf));
             }
         }
     }
@@ -3799,6 +3800,12 @@ impl<T: TextLayout> Editor<T> {
     fn next_boundary(&self, offset: ByteOffset) -> ByteOffset {
         let text = self.document().to_string();
         let mut index = offset.get();
+        if text
+            .get(index..)
+            .is_some_and(|rest| rest.starts_with("\r\n"))
+        {
+            return ByteOffset::new(index + 2);
+        }
         loop {
             if index >= text.len() {
                 return ByteOffset::new(text.len());
@@ -12749,7 +12756,8 @@ fn picture_layout(fitted: Fitted, body: &str) -> Layout {
         rules: Vec::new(),
     }];
     let mut baseline = fitted.height;
-    for _ in body.bytes().filter(|byte| *byte == b'\n') {
+    let bytes = body.as_bytes();
+    for _ in (0..bytes.len()).filter(|&index| blocks::ends_line(bytes, index)) {
         baseline += fitted.after;
         lines.push(mdedit_text::LayoutLine {
             baseline,

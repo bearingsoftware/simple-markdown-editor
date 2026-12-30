@@ -1074,3 +1074,23 @@ fn the_device_scale_multiplies_where_the_picture_is_too() {
     assert_eq!(at_two[0], at_one[0] * 2.0, "x");
     assert_eq!(at_two[1], at_one[1] * 2.0, "y");
 }
+
+/// A lone `\r` ends a line under a picture as `\n` does, so the chunk has the same rows (MDEDIT-244).
+#[test]
+fn a_picture_in_a_lone_cr_file_is_as_tall_as_in_an_lf_file() {
+    let dir = TempDir::new().unwrap();
+    write_png(&dir.path().join("cat.png"), 100, 400);
+    let lowest = |source: &str| {
+        let (mut editor, _) = editor_on(&dir, source);
+        once_decoded(&mut editor);
+        editor
+            .build_frame(WIDTH, HEIGHT, 1.0)
+            .iter()
+            .map(|quad| quad.rect[1])
+            .fold(f32::MIN, f32::max)
+    };
+    assert_eq!(
+        lowest("![a cat](cat.png)\r\rAfter.\r"),
+        lowest("![a cat](cat.png)\n\nAfter.\n")
+    );
+}
