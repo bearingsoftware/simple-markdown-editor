@@ -44,8 +44,8 @@ is needed: a bare `cargo` obeys the toolchain pin.
 
 ## VS Code extension
 
-The extension is in [`extensions/vscode`](extensions/vscode), and its tests run on Windows and Linux. You
-need [Node.js](https://nodejs.org); CI uses version 26. A change under that folder runs these checks in CI,
+The extension is in [`extensions/vscode`](extensions/vscode), and its tests run on any platform. You
+need [Node.js](https://nodejs.org); CI uses version 26, on Linux. A change under that folder runs these checks in CI,
 so run them before you push:
 
 ```bash
@@ -110,5 +110,6 @@ changelog, taken from the commit prefixes.
 4. Check the release is published, not a draft, and has three files: the portable zip, the installer and
    `SHA256SUMS.txt`.
 
-If the run fails, nothing is published. Never use **Re-run all jobs**. Follow Recovery in
+If the run fails before the release is published, never use **Re-run all jobs**. Follow Recovery in
 [the Releases section of `docs/build-and-test.md`](docs/build-and-test.md#releases-mdedit-140-mdedit-137).
+The `winget` job runs after publishing, so if only that one fails, the release is still good.
