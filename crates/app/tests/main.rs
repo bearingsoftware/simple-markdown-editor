@@ -68,6 +68,7 @@ mod json;
 mod json_typing_cost;
 mod latency;
 mod layers;
+mod line_ends;
 mod list_cost;
 mod lists;
 mod log;
