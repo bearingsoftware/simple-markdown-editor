@@ -7,22 +7,38 @@ rather than converted, so opening a file and saving it returns the same bytes.
 
 ## State
 
-No renderer yet. What exists is the document core, built and tested headlessly:
+A working editor on Windows. It opens, edits and saves files without changing any byte nobody
+touched. It has a window, a renderer, menus, tabs, a file pane, a scrollbar, a status bar, undo,
+inline formatting, crash recovery and a settings file. It finds, replaces and goes to a line.
+
+It does not run off Windows. There is no portable text-layout backend yet, and that is the first
+known gap. [`AGENTS.md`](AGENTS.md) has the stack and the decisions behind it, and
+[`docs/decisions/`](docs/decisions) has the detail for each area.
 
 | Crate | What it does |
 |---|---|
 | [`mdedit-offsets`](crates/offsets) | Distinct types for the coordinate spaces the editor carries at once |
+| [`mdedit-language`](crates/language) | What the editor needs from a language: spans with a role, block extents, and what is wrong with the syntax |
 | [`mdedit-markers`](crates/markers) | Partitions Markdown source into syntax-marker and content spans |
-| [`mdedit-document`](crates/document) | Rope buffer that keeps that partition current across edits, plus selection and the reveal-on-cursor predicate |
+| [`mdedit-json`](crates/json) | Error-tolerant JSON lexer that produces spans, plus a separate strict check |
+| [`mdedit-yaml`](crates/yaml) | The same for YAML, hand-written |
+| [`mdedit-xml`](crates/xml) | The same for XML |
+| [`mdedit-toml`](crates/toml) | The same for TOML |
+| [`mdedit-ini`](crates/ini) | The same for INI and `.cfg` files |
+| [`mdedit-highlight`](crates/highlight) | Highlighting for fenced code, chosen by the info string |
+| [`mdedit-image`](crates/image) | The trust boundary for an image's path, and a PNG decoder behind size caps |
+| [`mdedit-document`](crates/document) | Rope buffer that keeps that partition current across edits, plus selection, which markers are concealed, the heading trail, undo and inline formatting toggles |
 | [`mdedit-text`](crates/text) | The text-layout trait — what the editor asks for, independent of who shapes it |
 | [`mdedit-text-dwrite`](crates/text-dwrite) | DirectWrite implementation of that trait. Windows only |
+| [`mdedit-menu-win`](crates/menu-win) | The native menu bar. Windows only |
+| [`mdedit-shell-win`](crates/shell-win) | The Explorer verb that opens files in one process, and its COM server. Windows only |
 | [`mdedit-file`](crates/file) | Reads and writes files without changing a byte that was not edited |
-| [`mdedit-session`](crates/session) | Tabs as lightweight handles, and the session file that restores them |
-| [`mdedit-app`](crates/app) | The window: winit + wgpu, the decoration step, and the latency harness |
+| [`mdedit-session`](crates/session) | Tabs as lightweight handles, the session file that restores them, and crash recovery |
+| [`mdedit-app`](crates/app) | The window: winit + wgpu, the glyph atlas, the layout cache, chrome, the find bar and settings. Builds the `mdedit` binary |
 
 ```bash
 cargo run -p mdedit-app --release -- FILE.md   # the editor, Windows only
-cargo test          # 148 tests (10 of them Windows-only)
+cargo test                                     # the test suite, doctests included
 cargo clippy --all-targets --all-features -- -D warnings
 cargo deny check
 cargo bench -p mdedit-markers
@@ -50,23 +66,26 @@ Concatenating the segments reproduces the source **byte for byte** — proven ov
 
 That is what makes decorate-the-source safe: a renderer can conceal every marker span and still be
 holding the user's exact bytes. If it ever fails, the architecture is wrong, and the tests are
-positioned to say so before a renderer exists to throw away.
+positioned to say so as soon as a renderer draws from them.
 
 ## Working on this
 
 Read in order:
 
 1. [`AGENTS.md`](AGENTS.md) — the project guide. Baseline standards, project rules, what blocks review.
-2. [`docs/research/`](docs/research) — seven briefs behind the major decisions. Start with the
+2. [`CONTRIBUTING.md`](CONTRIBUTING.md) — set-up, the checks CI runs, and how to send a change.
+3. [`docs/research/`](docs/research) — seven briefs behind the major decisions. Start with the
    [README](docs/research/README.md); the decisions are evidenced, so don't relitigate them without
    new evidence.
 
 Work is tracked in Jira `MDEDIT`, with plans and findings in the Confluence space of the same key.
 That tracker is private, so `MDEDIT-*` references in commits and docs will not resolve for outside readers.
 
-## Moving to Windows
+## Not portable yet
 
-Everything above is platform-agnostic and runs anywhere. Two things are Windows-only:
+Apart from the three Windows-only crates and the app, the crates are headless and platform-agnostic,
+and CI runs their tests on Linux. The app does not run there, because there is no portable text
+backend yet.
 
 **The font-fallback probe** ([`spikes/font-fallback`](spikes/font-fallback)) — confirmed that
 `fontique` resolves `script = Hani` to a single fallback family and stops, so Simplified-Chinese-only
@@ -76,11 +95,11 @@ characters render as tofu even with SimSun installed
 this probe, but is unmerged and unreleased. Until it ships, **the text layer is DirectWrite-first** —
 see `AGENTS.md`.
 
-**IME verification** (MDEDIT-6) — blocked on a renderer existing to type into. A seven-step manual
-script is in the spike's [README](spikes/font-fallback/README.md).
+Neither this probe nor the DirectWrite backend can be exercised from WSL: `fontique` uses DirectWrite
+on Windows and fontconfig on Linux, so a WSL run tests the code path that is not broken.
 
-Neither can be exercised from WSL: `fontique` uses DirectWrite on Windows and fontconfig on Linux, so
-a WSL run tests the code path that is not broken.
+**IME** on Windows is still unverified. Injected input never opens an IME, so the check needs a person
+at a Windows keyboard with an IME installed. It is tracked as MDEDIT-6, and CI does not run it.
 
 ## Versions and releases
 

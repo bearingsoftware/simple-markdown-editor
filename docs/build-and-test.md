@@ -149,6 +149,25 @@ if it earns it.
 Doing this by hand before opening a PR is worth more than the job is: put the defect back, watch the
 new test fail, put the fix back. Several tests in this repo were vacuous until that was done to them.
 
+## Scans (MDEDIT-233)
+
+`.github/workflows/security.yml` runs on pull requests, on pushes to `main`, weekly and by hand. It has
+three jobs:
+
+- **Secrets scan** runs gitleaks over the whole history (`fetch-depth: 0`).
+- **Dependency audit** runs osv-scanner over every tracked lockfile.
+- **Scan action tests** runs each action's `test.sh`.
+
+Both actions are copied from `bearingsoftware/code-standards` at `f715f9d`. A public repository cannot
+use an action from there, so the copies are checked in and their tests run here.
+
+- **A real secret** is revoked before anything else. Removing it from the history does not make it safe.
+- **A false positive** goes in `.gitleaksignore`, by the fingerprint the scan prints.
+- **An osv-scanner ignore** goes in `osv-scanner.toml` beside the lockfile it applies to, which is why
+  the two spikes that carry `bincode` or `yaml-rust` have their own. Each entry needs an `id`, a
+  `reason` and an `effectiveUntil` date in the future; the scan refuses one without them, so an entry
+  expires instead of staying forever.
+
 ## Coverage
 
 Coverage and status are produced by a scheduled job in a private companion repository, which runs
@@ -161,13 +180,20 @@ worth knowing before concluding the platform layer is untested.
 
 **The floors are what make the number a signal** (MDEDIT-130). `scripts/coverage-floors.json` is a
 committed constant, never computed from the run being measured — a derived floor equals the actual
-and can never be breached. The board turns *actual < floor* into a red dot; the script says the same
-thing on stderr, so a local run does not have to wait for one. Raising a floor after coverage
-improves is the ratchet, and lowering one is meant to be visible in a diff.
+and can never be breached. The board turns *actual < floor* into a red dot.
+
+The `coverage` job in `ci.yml` (MDEDIT-233) makes a breach fail the pull request.
+`scripts/check-coverage-floors.sh` prints each breach as
+`name actual% under floor%` and exits 1. It also exits 1 when a floor has no figure, when the floors
+file sets none, or when either file is missing. So a floored crate that stops producing regions fails
+the job rather than passing. `build-status.sh` prints a breach on stderr but still exits 0, because
+the job that feeds the board runs it and has to report a breach, not stop at one. Raising a floor after
+coverage improves is the ratchet, and lowering one is meant to be visible in a diff. Only a commit to
+`coverage-floors.json` changes a floor.
 
 `menu-win` and `shell-win` carry no floor: on a Linux runner nearly all of both is `cfg`'d out, so
 their percentages describe the Linux slice rather than the crate, and either would move on a `cfg`
-change with no test touched. A floor whose crate produced no regions is inert, not a false breach.
+change with no test touched. A crate with no floor is not checked.
 
 ## Benchmarks and perf assertions
 
