@@ -1,6 +1,6 @@
 # Known vulnerabilities with no fixed release. An entry needs a reason and an end date
 # (checked by .github/actions/osv-scanner/scan.py). The reasons are the ones deny.toml gives
-# for the same advisories, tracked in MDEDIT-199.
+# for the same advisories, each naming the ticket that tracks it.
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2025-0141"
@@ -10,4 +10,9 @@ effectiveUntil = 2027-03-31
 [[IgnoredVulns]]
 id = "RUSTSEC-2024-0320"
 reason = "yaml-rust is unmaintained; it is a build-dependency of mdedit-highlight only, through syntect yaml-load in build.rs, never linked into mdedit.exe, and it only reads the pinned vendored syntaxes in this repo, never user input - tracked in MDEDIT-199 (the syntect upgrade)"
+effectiveUntil = 2027-03-31
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0542"
+reason = "humantime is unmaintained; reached only through cucumber, a dev-dependency of mdedit-app, never linked into mdedit.exe - tracked in MDEDIT-246, review by 2027-03-31"
 effectiveUntil = 2027-03-31
