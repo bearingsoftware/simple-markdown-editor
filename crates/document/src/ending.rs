@@ -49,7 +49,7 @@ impl Document {
         let after_cr = self.byte_before(span.start()) == Some(b'\r');
         let ahead_of_lf = self.byte_at(span.end()) == Some(b'\n');
         let behind_cr = after_cr && text.starts_with('\n');
-        if !behind_cr && !(ahead_of_lf && text.ends_with('\r')) {
+        if !(behind_cr || ahead_of_lf && text.ends_with('\r')) {
             return Cow::Borrowed(text);
         }
         let mut text = text.to_owned();
