@@ -31,6 +31,7 @@ use mdedit_language::BlockKind;
 use mdedit_offsets::{ByteOffset, ByteSpan};
 
 use crate::Document;
+use crate::ending::{line_body, lines_inclusive};
 
 /// The narrowest a column may be written, because `---` is the shortest delimiter GFM accepts.
 const MIN_WIDTH: usize = 3;
@@ -251,15 +252,18 @@ impl Document {
             table.start(),
             ByteOffset::new(table.start().get() + body.len()),
         );
-        let mut endings: Vec<&'static str> = body
-            .split_inclusive('\n')
-            .map(|line| if line.ends_with("\r\n") { "\r\n" } else { "\n" })
+        let mut endings: Vec<&'static str> = lines_inclusive(body)
+            .map(|line| match &line[line_body(line).len()..] {
+                "\r\n" => "\r\n",
+                "\r" => "\r",
+                _ => "\n",
+            })
             .collect();
         if let Some(last) = endings.last_mut() {
             *last = self.ending_after(span.end());
         }
 
-        let mut lines = body.lines();
+        let mut lines = lines_inclusive(body).map(line_body);
         let header = split_row(lines.next()?);
         let alignments: Vec<Alignment> = split_row(lines.next()?)
             .iter()
@@ -337,6 +341,12 @@ impl Document {
             return false;
         };
 
+        // The parser counted the rows. A line it ends and the split above does not would leave
+        // `row` past the end.
+        if row >= table.rows.len() {
+            return false;
+        }
+
         let at = if below || row == 0 { row + 1 } else { row };
         table.rows.insert(at, vec![String::new(); table.columns()]);
         table.add_ending(at, self.ending_at(self.selection().head()));
@@ -351,6 +361,10 @@ impl Document {
         let Some(mut table) = self.table_at(self.selection().head()) else {
             return false;
         };
+
+        if column >= table.columns() {
+            return false;
+        }
 
         let at = if right { column + 1 } else { column };
         for row in &mut table.rows {
@@ -378,6 +392,9 @@ impl Document {
         let Some(mut table) = self.table_at(self.selection().head()) else {
             return false;
         };
+        if row >= table.rows.len() {
+            return false;
+        }
 
         table.rows.remove(row);
         table.remove_ending(row);
@@ -395,7 +412,7 @@ impl Document {
         let Some(mut table) = self.table_at(self.selection().head()) else {
             return false;
         };
-        if table.columns() <= 1 {
+        if table.columns() <= 1 || column >= table.columns() {
             return false;
         }
 
@@ -415,16 +432,12 @@ impl Document {
         let Some(table) = self.table_at(self.selection().head()) else {
             return false;
         };
-        let mut ending = self.ending_after(table.span.end()).len();
-        // A lone `\r` ends the last row too, and goes with it.
-        if ending == 0 && self.rope().bytes_at(table.span.end().get()).next() == Some(b'\r') {
-            ending = 1;
-        }
+        let ending = self.ending_after(table.span.end()).len();
         let end = ByteOffset::new(table.span.end().get() + ending);
         let span = ByteSpan::new(table.span.start(), end);
 
         self.transact(|doc| {
-            let ok = doc.replace(span, "").is_ok();
+            let ok = doc.remove_lines(span);
             if ok {
                 doc.set_selection(crate::Selection::caret(span.start()));
             }
@@ -444,6 +457,7 @@ impl Document {
             table.span.start(),
             ByteOffset::new(table.span.end().get() + following),
         );
+        let rendered = self.fit_endings(span, &rendered);
         let last = table.endings.last().map_or(0, |ending| ending.len());
 
         self.transact(|doc| {
@@ -469,19 +483,19 @@ fn source_row_spans(base: usize, text: &str) -> Vec<ByteSpan> {
     let mut at = 0;
     // A quote's prefix is on every line but the first, which the table's own span starts after. The
     // delimiter row cannot begin with `>` any other way, so its markers give the depth to strip.
-    let depth = text.lines().nth(1).map_or(0, |line| {
+    let depth = lines_inclusive(text).nth(1).map_or(0, |line| {
         line.bytes()
             .take_while(|b| b.is_ascii_whitespace() || *b == b'>')
             .filter(|b| *b == b'>')
             .count()
     });
-    for (index, raw) in text.split_inclusive('\n').enumerate() {
+    for (index, raw) in lines_inclusive(text).enumerate() {
         let line_at = at;
         at += raw.len();
         if index == 1 {
             continue;
         }
-        let bytes = raw.trim_end_matches(['\n', '\r']).as_bytes();
+        let bytes = line_body(raw).as_bytes();
         let mut from = 0;
         if index > 0 {
             for _ in 0..depth {

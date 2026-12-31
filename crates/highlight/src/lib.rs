@@ -22,6 +22,7 @@
 //! rest of the fence draws plain; nothing in here panics on what a file contains. A fence is bounded
 //! by [`MAX_LINE_BYTES`] and by [`MAX_WORK`], and past either the rest draws plain.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
@@ -137,6 +138,29 @@ pub fn highlight(info: &str, code: &str) -> Option<Vec<(ByteSpan, Token)>> {
     highlight_within(info, code, MAX_WORK)
 }
 
+/// `source` with every `\r` that is not half of a `\r\n` written as `\n`. Borrowed when there is
+/// none, so an LF or CRLF file costs no copy.
+fn lone_cr_as_lf(source: &str) -> Cow<'_, str> {
+    let mut copy = String::new();
+    let mut copied = 0;
+    for (at, _) in source.match_indices('\r') {
+        if source.as_bytes().get(at + 1) == Some(&b'\n') {
+            continue;
+        }
+        if copied == 0 {
+            copy.reserve_exact(source.len());
+        }
+        copy.push_str(&source[copied..at]);
+        copy.push('\n');
+        copied = at + 1;
+    }
+    if copied == 0 {
+        return Cow::Borrowed(source);
+    }
+    copy.push_str(&source[copied..]);
+    Cow::Owned(copy)
+}
+
 /// [`highlight`] with the work budget given, so a test can choose it.
 #[doc(hidden)]
 #[must_use]
@@ -169,6 +193,9 @@ pub fn highlight_within(info: &str, code: &str, max_work: u64) -> Option<Vec<(By
     if code.len() > MAX_BODY_BYTES {
         return Some(Vec::new());
     }
+
+    // A lone `\r` ends a line too, and syntect knows only `\n`. Each is one byte, so no span moves.
+    let code = lone_cr_as_lf(code);
 
     let mut state = ParseState::new(syntax);
     let mut stack = ScopeStack::new();
@@ -321,4 +348,37 @@ pub fn language_names() -> Vec<String> {
         .iter()
         .map(|syntax| syntax.name.clone())
         .collect()
+}
+
+#[cfg(test)]
+mod lone_cr_tests {
+    use std::borrow::Cow;
+
+    use super::lone_cr_as_lf;
+
+    #[test]
+    fn a_source_with_no_lone_cr_is_borrowed() {
+        for source in ["", "a\nb\n", "a\r\nb\r\n", "é\r\n汉\n\r\n"] {
+            assert!(
+                matches!(lone_cr_as_lf(source), Cow::Borrowed(same) if same == source),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_lone_cr_is_one_lf_in_a_copy_of_the_same_length() {
+        for (source, wanted) in [
+            ("\r", "\n"),
+            ("a\rb", "a\nb"),
+            ("a\r\r\nb", "a\n\r\nb"),
+            ("a\r\nb\r", "a\r\nb\n"),
+            ("é\r汉\r\n🙂\r\rz", "é\n汉\r\n🙂\n\nz"),
+        ] {
+            let found = lone_cr_as_lf(source);
+            assert!(matches!(found, Cow::Owned(_)), "{source:?}");
+            assert_eq!(found, wanted, "{source:?}");
+            assert_eq!(found.len(), source.len(), "{source:?}");
+        }
+    }
 }

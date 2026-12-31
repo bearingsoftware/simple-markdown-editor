@@ -276,5 +276,5 @@ impl Group {
 
 /// Whether an edit touches a line break, in either direction.
 fn has_newline(edit: &Edit) -> bool {
-    edit.inserted.contains('\n') || edit.removed.contains('\n')
+    edit.inserted.contains(['\n', '\r']) || edit.removed.contains(['\n', '\r'])
 }

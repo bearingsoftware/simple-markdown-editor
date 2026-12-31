@@ -19,7 +19,9 @@ use mdedit_app::field::Press;
 use mdedit_app::find::Key;
 use mdedit_app::prompt::{Conflict, Conflicting};
 use mdedit_app::view::Mode;
+use mdedit_document::Selection;
 use mdedit_menu_win::Command;
+use mdedit_offsets::ByteOffset;
 use mdedit_session::Workspace;
 use mdedit_session::snapshot::Store;
 
@@ -196,6 +198,11 @@ fn a_windows_file(world: &mut Scenario, name: String, step: &Step) {
     world.put(&name, "UTF-8", &lines(step, "\r\n"));
 }
 
+#[given(expr = "a file {string} with old Mac line breaks, containing:")]
+fn an_old_mac_file(world: &mut Scenario, name: String, step: &Step) {
+    world.put(&name, "UTF-8", &lines(step, "\r"));
+}
+
 #[given(expr = "a file {string} saved as {string}, containing:")]
 fn an_encoded_file(world: &mut Scenario, name: String, encoding: String, step: &Step) {
     world.put(&name, &encoding, &lines(step, "\n"));
@@ -326,6 +333,20 @@ fn add_a_line(world: &mut Scenario, text: String, line: usize) {
     world.go_to_end_of(line);
     world.editor().insert_newline();
     world.editor().insert_text(&text);
+    world.draw();
+}
+
+#[when(expr = "I insert a table row below line {int}")]
+fn insert_a_row(world: &mut Scenario, line: usize) {
+    let document = world.editor().document_mut();
+    // Inside the first cell, past the pipe and the space.
+    let at = ByteOffset::new(document.rope().line_to_byte(line - 1) + 2);
+    document.set_selection(Selection::caret(at));
+    assert!(
+        world
+            .editor()
+            .perform(mdedit_app::toolbar::Action::RowBelow)
+    );
     world.draw();
 }
 
@@ -513,6 +534,12 @@ fn file_holds_lines(world: &mut Scenario, name: String, step: &Step) {
 fn file_holds_windows_lines(world: &mut Scenario, name: String, step: &Step) {
     let on_disk = String::from_utf8(world.on_disk(&name)).unwrap();
     assert_eq!(on_disk, lines(step, "\r\n"));
+}
+
+#[then(expr = "the file {string} now holds, with old Mac line breaks:")]
+fn file_holds_old_mac_lines(world: &mut Scenario, name: String, step: &Step) {
+    let on_disk = String::from_utf8(world.on_disk(&name)).unwrap();
+    assert_eq!(on_disk, lines(step, "\r"));
 }
 
 /// The bytes can be the same after a save, so this asks whether there was one.
