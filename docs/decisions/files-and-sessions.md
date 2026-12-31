@@ -83,13 +83,15 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   each launch, so restoring into a fresh one orphaned the old copy and could write one tab over
   another's only copy. Adopting the number moves nothing on disk, so there is no moment without a
   copy. Every number in the manifest or on a `N.snapshot` file is reserved before anything is
-  restored, including when the manifest cannot be read. A restored tab counts as having a copy:
+  restored, including when the manifest cannot be read. An unreadable manifest is replaced by the
+  next write, so its copies stay on disk but are not offered again (MDEDIT-258). A restored tab counts as having a copy:
   saving or closing it removes the copy, and the next beat rewrites it with the tab's path and stamp.
 
   Several copies of one file, which the old numbering left behind, are taken newest first by the
   snapshot file's modification time, a tie going to the later entry. The newest goes into the file's
-  tab and one with different text comes back untitled. **Declining the conflict question, asked once
-  per file, removes every copy of that file**, the different ones included.
+  tab, which is left showing, and one with different text comes back untitled. **Declining the
+  conflict question, asked once per file, removes only the declined copy and any holding the same
+  text**: the user has not seen the others, which come back untitled.
 
   **A skipped entry is kept unless its file is missing.** A refused path, or a file too large or
   unreadable, keeps its file, entry and number: it may be the only record of an edit. An entry with
