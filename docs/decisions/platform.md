@@ -233,7 +233,8 @@ because the real Tab key does nothing there; in find and dialogs it is the Tab k
 other control characters are ignored.
 
 **No test calls the call site** in `window_event`, since a test cannot construct a `KeyEvent`. The
-`typed_key` tests cover the decision; the hosted-runner trial (MDEDIT-236) is what covers the call.
+`typed_key` tests cover the decision. The hosted-runner trial (MDEDIT-236) sends a character, a line
+break and a tab to the document. Nothing covers a tab sent while find or a dialog has focus.
 
 ## A stray Win32 call goes in mdedit-menu-win
 
