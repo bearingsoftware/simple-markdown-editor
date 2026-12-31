@@ -1,11 +1,10 @@
 name: Window trial
 
-# MDEDIT-236: can a hosted Windows runner drive a real editor window? A trial, not a gate: it runs on
-# the spike branch only and is not meant to reach main.
+# MDEDIT-236: can a hosted Windows runner drive a real editor window? A trial, not a gate: it runs only
+# when someone starts it by hand, to repeat docs/research/09-driving-a-window-in-ci.md.
 
 on:
-  push:
-    branches: [spike/mdedit-236-window]
+  workflow_dispatch:
 
 permissions:
   contents: read

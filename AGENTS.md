@@ -83,7 +83,8 @@ assets/icons/         # The app icon and the script that builds `mdedit.ico` wit
 fuzz/                 # A target per span-producing lexer, excluded from the workspace on purpose.
                       #   Linux-only
 spikes/               # MDEDIT-5 font fallback, MDEDIT-19 GPU baseline, MDEDIT-20 startup,
-                      #   MDEDIT-67 clipboard threads, MDEDIT-123 WARP-in-CI. Re-runnable probes
+                      #   MDEDIT-67 clipboard threads, MDEDIT-123 WARP-in-CI, MDEDIT-236 window-ci.
+                      #   Re-runnable probes
 docs/                 # decisions/, research/, build-and-test.md
 ```
 
