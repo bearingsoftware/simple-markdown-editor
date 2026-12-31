@@ -6,7 +6,7 @@
 //! decoding it, sizing it, placing it, and getting the chunk's height right — is correct on its own
 //! and could still be wrong together.
 //!
-//! **What this cannot see is whether the picture looks right**, because CI cannot open a window.
+//! **What this cannot see is whether the picture looks right**, because no CI check looks at the picture.
 //! It can see that the rectangle is where the arithmetic says, which is why `Drawn` is data.
 
 #![allow(
