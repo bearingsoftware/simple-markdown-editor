@@ -336,6 +336,18 @@ fn insert_a_rule(world: &mut Scenario, line: usize) {
     world.draw();
 }
 
+#[when(expr = "I put the caret one character before the end of line {int}")]
+fn caret_before_the_end(world: &mut Scenario, line: usize) {
+    world.go_to_end_of(line);
+    world.editor().press_left(false);
+}
+
+#[when("I press Ctrl+I")]
+fn press_italic(world: &mut Scenario) {
+    world.editor().apply_chord("i", false);
+    world.draw();
+}
+
 #[when(expr = "I select the word {string}")]
 fn select_word(world: &mut Scenario, chosen: String) {
     world.search("f", &chosen);
