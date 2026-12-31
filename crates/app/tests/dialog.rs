@@ -616,12 +616,12 @@ fn ctrl_a_selects_everything_in_the_field() {
 /// not a destination.
 #[test]
 fn ctrl_v_pastes_the_first_line_of_the_clipboard() {
-    for key in ["v", "V"] {
+    for (key, ending) in [("v", "\n"), ("V", "\n"), ("v", "\r\n"), ("v", "\r")] {
         let mut editor = editor("prose\n");
         editor.link();
-        editor.with_clipboard(Box::new(Holding(
-            "https://pasted.example\nsecond line\n".to_owned(),
-        )));
+        editor.with_clipboard(Box::new(Holding(format!(
+            "https://pasted.example{ending}second line{ending}"
+        ))));
         type_into(&mut editor, "x");
 
         editor.hold_control(true);

@@ -3,6 +3,7 @@
 //! Works on a per-byte scratch array rather than by merging ranges, because tiling then holds by
 //! construction: every byte is written at most once per pass and read exactly once at the end.
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 use mdedit_offsets::{BlockId, ByteOffset, ByteSpan};
@@ -188,6 +189,29 @@ fn closes_block(tag: TagEnd) -> bool {
     )
 }
 
+/// `source` with every `\r` that is not half of a `\r\n` written as `\n`. Borrowed when there is
+/// none, so an LF or CRLF file costs no copy.
+fn lone_cr_as_lf(source: &str) -> Cow<'_, str> {
+    let mut copy = String::new();
+    let mut copied = 0;
+    for (at, _) in source.match_indices('\r') {
+        if source.as_bytes().get(at + 1) == Some(&b'\n') {
+            continue;
+        }
+        if copied == 0 {
+            copy.reserve_exact(source.len());
+        }
+        copy.push_str(&source[copied..at]);
+        copy.push('\n');
+        copied = at + 1;
+    }
+    if copied == 0 {
+        return Cow::Borrowed(source);
+    }
+    copy.push_str(&source[copied..]);
+    Cow::Owned(copy)
+}
+
 /// Collects construct ranges and the content ranges that will be subtracted from them.
 fn walk(source: &str, options: Options) -> Walk {
     // Reserving up front matters more than it looks: on a 310 KiB document these reach five figures,
@@ -201,7 +225,12 @@ fn walk(source: &str, options: Options) -> Walk {
     let mut blocks: Vec<Block> = Vec::new();
     let mut depth: u16 = 0;
 
-    for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
+    // pulldown-cmark looks for `\n` alone when it checks a backtick fence's opening line, so a lone
+    // `\r` file's fences read as prose (MDEDIT-249). It is given `\n`s: each is one byte, so every
+    // range still addresses `source`, which is what everything below reads.
+    let parsed = lone_cr_as_lf(source);
+
+    for (event, range) in Parser::new_ext(&parsed, options).into_offset_iter() {
         match event {
             Event::Start(tag) => {
                 if matches!(tag, Tag::Item) {
@@ -592,4 +621,37 @@ fn is_delimiter_run(marker: Option<Marker>) -> bool {
 /// MDEDIT-112 using the Rust predicate.
 fn is_markdown_space(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r')
+}
+
+#[cfg(test)]
+mod lone_cr_tests {
+    use std::borrow::Cow;
+
+    use super::lone_cr_as_lf;
+
+    #[test]
+    fn a_source_with_no_lone_cr_is_borrowed() {
+        for source in ["", "a\nb\n", "a\r\nb\r\n", "é\r\n汉\n\r\n"] {
+            assert!(
+                matches!(lone_cr_as_lf(source), Cow::Borrowed(same) if same == source),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_lone_cr_is_one_lf_in_a_copy_of_the_same_length() {
+        for (source, wanted) in [
+            ("\r", "\n"),
+            ("a\rb", "a\nb"),
+            ("a\r\r\nb", "a\n\r\nb"),
+            ("a\r\nb\r", "a\r\nb\n"),
+            ("é\r汉\r\n🙂\r\rz", "é\n汉\r\n🙂\n\nz"),
+        ] {
+            let found = lone_cr_as_lf(source);
+            assert!(matches!(found, Cow::Owned(_)), "{source:?}");
+            assert_eq!(found, wanted, "{source:?}");
+            assert_eq!(found.len(), source.len(), "{source:?}");
+        }
+    }
 }

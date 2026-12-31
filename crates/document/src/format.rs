@@ -45,7 +45,7 @@
 use mdedit_language::{BlockKind, Marker, Segment, SegmentKind};
 use mdedit_offsets::{ByteOffset, ByteSpan};
 
-use crate::ending::strip_ending;
+use crate::ending::{line_body, lines_inclusive, strip_ending};
 use crate::{Document, Selection};
 
 /// Whether `text` looks enough like a URL to use as a link destination without asking.
@@ -135,7 +135,7 @@ impl Document {
         // fence, so a press that left one there would otherwise be unrepeatable — which is the exact
         // thing the refusal exists to prevent.
         if let Some(pair) = self.empty_pair(what) {
-            let _ = self.replace(pair, "");
+            let _ = self.remove_lines(pair);
             return true;
         }
         // Inside a code *block*, fenced or indented, `**` is not markup either — which this used to
@@ -517,8 +517,7 @@ fn checkbox_len(content: &str) -> Option<usize> {
 
 /// Splits one line's text into [`Parts`].
 fn split_line(line: &str) -> Parts {
-    let line = line.strip_suffix('\n').unwrap_or(line);
-    let line = line.strip_suffix('\r').unwrap_or(line);
+    let line = line_body(line);
 
     let indent: String = line
         .chars()
@@ -820,7 +819,11 @@ impl Document {
                     span.start(),
                     ByteOffset::new(span.start().get() + line_body(span.slice(&text)).len()),
                 );
-                let _ = doc.replace(body, new);
+                if new.is_empty() {
+                    let _ = doc.remove_lines(body);
+                } else {
+                    let _ = doc.replace(body, new);
+                }
             }
 
             // **The selection has to survive**, or "one more invocation clears them all" is a rule
@@ -846,12 +849,6 @@ impl Document {
 fn fence_line(line: &str) -> bool {
     let trimmed = line.trim_start();
     trimmed.starts_with("```") || trimmed.starts_with("~~~")
-}
-
-/// A line without its trailing newline, which block formatting never rewrites.
-fn line_body(line: &str) -> &str {
-    let line = line.strip_suffix('\n').unwrap_or(line);
-    line.strip_suffix('\r').unwrap_or(line)
 }
 
 /// Removes whatever heading or list marker a line has, and any task checkbox with it.
@@ -902,7 +899,7 @@ impl Document {
         // A fence has to start its own line, and the closing one has to end with a newline or the
         // text after it joins the fence.
         let ending = self.ending_at(last.start());
-        let closing = if text[..last.end().get()].ends_with('\n') {
+        let closing = if text[..last.end().get()].ends_with(['\n', '\r']) {
             format!("```{ending}")
         } else {
             format!("{ending}```{ending}")
@@ -1065,9 +1062,9 @@ impl Document {
         let caret = ByteOffset::new(head - removed);
         self.transact(|doc| {
             if closes {
-                let _ = doc.replace(closing, "");
+                let _ = doc.remove_lines(closing);
             }
-            let _ = doc.replace(opening, "");
+            let _ = doc.remove_lines(opening);
             doc.set_selection(Selection::caret(caret));
         });
         true
@@ -1123,7 +1120,7 @@ impl Document {
         // Joined with a space, because what it is becoming is one line. That is the faithful
         // rendering rather than a compromise: a setext heading's content is those lines as one run
         // of inline text, and an ATX heading has nowhere else to put them.
-        let mut lines: Vec<&str> = body.lines().collect();
+        let mut lines: Vec<&str> = lines_inclusive(body).map(line_body).collect();
         lines.pop();
         let title = lines
             .iter()

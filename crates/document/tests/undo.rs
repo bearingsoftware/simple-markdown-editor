@@ -135,6 +135,18 @@ fn a_newline_ends_the_group() {
     assert_eq!(doc.to_string(), "first\n", "only the second line goes");
 }
 
+/// So is the lone `\r` Enter writes in an old Mac file (MDEDIT-249).
+#[test]
+fn a_lone_cr_ends_the_group() {
+    let mut doc = Document::new();
+    type_out(&mut doc, "first");
+    doc.insert(doc.selection().head(), "\r").unwrap();
+    type_out(&mut doc, "second");
+
+    doc.undo();
+    assert_eq!(doc.to_string(), "first\r", "only the second line goes");
+}
+
 #[test]
 fn typing_somewhere_else_does_not_join_the_previous_run() {
     let mut doc = Document::from("aXb");

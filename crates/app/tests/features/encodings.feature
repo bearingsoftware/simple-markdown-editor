@@ -64,6 +64,24 @@ Feature: Encodings and line breaks
       two
       """
 
+  Scenario: A table row added to an old Mac file ends the old Mac way
+    Given a file "mac.md" with old Mac line breaks, containing:
+      """
+      | a   |
+      | --- |
+      | c   |
+      """
+    And I have opened "mac.md"
+    When I insert a table row below line 3
+    And I save
+    Then the file "mac.md" now holds, with old Mac line breaks:
+      """
+      | a   |
+      | --- |
+      | c   |
+      |     |
+      """
+
   Scenario: Mixed line breaks survive an edit
     Given a file "mixed.md" with these lines:
       | alpha | Windows |

@@ -605,3 +605,11 @@ fn a_syntax_check_with_no_samples_reports_nothing() {
     assert!(mdedit_highlight::syntaxes_that_error(&[]).is_empty());
     assert!(mdedit_highlight::syntaxes_that_error_in(&["Rust"], &[]).is_empty());
 }
+
+/// A comment ends at a lone `\r` as it does at `\n` (MDEDIT-249).
+#[test]
+fn a_lone_cr_ends_a_line() {
+    let lf = "// note\nlet a = 1;\n// more\n";
+    let wanted = highlight("rust", lf);
+    assert_eq!(highlight("rust", &lf.replace('\n', "\r")), wanted);
+}

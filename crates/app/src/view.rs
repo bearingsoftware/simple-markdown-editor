@@ -620,15 +620,15 @@ pub fn fence_of<'t>(block: &Block, text: &'t str) -> Option<Fence<'t>> {
         return None;
     }
     let source = block.span().slice(text);
-    let (opener, rest) = source.split_once('\n')?;
+    let at = source.find(['\r', '\n'])?;
+    let (opener, rest) = source.split_at(at);
+    let rest = rest.strip_prefix("\r\n").unwrap_or_else(|| &rest[1..]);
     let (indent, opener) = split_indent(opener);
     let fence_char = opener.chars().next().filter(|c| matches!(c, '`' | '~'))?;
     let run = opener.chars().take_while(|c| *c == fence_char).count();
     // An indented code block's range starts after its indent, so its first line can look like a fence.
     let fence_at = block.span().start().get();
-    let line_start = text[..fence_at]
-        .rfind(char::from(10))
-        .map_or(0, |at| at + 1);
+    let line_start = text[..fence_at].rfind(['\r', '\n']).map_or(0, |at| at + 1);
     let before = &text[line_start..fence_at];
     if before.chars().any(|c| c != ' ') || before.len() + indent > 3 || run < 3 {
         return None;
@@ -638,7 +638,7 @@ pub fn fence_of<'t>(block: &Block, text: &'t str) -> Option<Fence<'t>> {
     let start = block.span().end().get() - rest.len();
     let mut end = block.span().end().get();
     let trimmed = rest.trim_end_matches(['\r', '\n']);
-    let closer_at = trimmed.rfind('\n').map_or(0, |i| i + 1);
+    let closer_at = trimmed.rfind(['\r', '\n']).map_or(0, |i| i + 1);
     let (indent, closer) = split_indent(&trimmed[closer_at..]);
     let closing = closer.chars().take_while(|c| *c == fence_char).count();
     if indent <= 3 && closing >= run && closer[closing..].trim().is_empty() {
@@ -1012,7 +1012,8 @@ impl<'t> Builder<'_, 't> {
 
         while cursor < piece.len() {
             let rest = &piece[cursor..];
-            if let Some(index) = rest.find('\n') {
+            let bytes = rest.as_bytes();
+            if let Some(index) = (0..bytes.len()).find(|&at| crate::blocks::ends_line(bytes, at)) {
                 let end = cursor + index + 1;
                 self.push_line(&piece[cursor..end], base + cursor, role);
                 self.state.end_line();

@@ -3550,7 +3550,11 @@ impl<T: TextLayout> Editor<T> {
                     // One line only. A multi-line paste into a URL box is a paste of something that
                     // is not a URL, and putting its newlines in would write a construct that spans
                     // lines and parses as neither.
-                    let line = text.lines().next().unwrap_or_default().to_owned();
+                    let line = text
+                        .split(['\r', '\n'])
+                        .next()
+                        .unwrap_or_default()
+                        .to_owned();
                     self.press_dialog(&field::Press::Text(line), false)
                 }
                 _ => true,
@@ -3949,11 +3953,14 @@ impl<T: TextLayout> Editor<T> {
     fn insert(&mut self, text: &str) -> bool {
         self.leave_concealed();
         let span = self.document().selection().span();
+        // Enter's `\r` in front of an `\n`, or a paste's `\n` behind a `\r`, would make one ending
+        // of two (MDEDIT-249).
+        let text = self.document().fit_endings(span, text);
         if !span.is_empty() {
-            return self.document_mut().replace(span, text).is_ok();
+            return self.document_mut().replace(span, &text).is_ok();
         }
         let caret = span.start();
-        if self.document_mut().insert(caret, text).is_err() {
+        if self.document_mut().insert(caret, &text).is_err() {
             return false;
         }
         // `insert` leaves the caret after what it inserted.
@@ -11626,9 +11633,9 @@ impl<T: TextLayout> Editor<T> {
             rows.push(laid);
         }
 
-        let body = chunk.span.slice(&frame.text);
+        let ended = chunk.span.slice(&frame.text).ends_with(['\r', '\n']);
         if !self.wrap {
-            return Some(table::assemble(&rows, &cells, body.ends_with('\n')));
+            return Some(table::assemble(&rows, &cells, ended));
         }
 
         let preferred = table::column_widths(&rows);
@@ -11636,7 +11643,7 @@ impl<T: TextLayout> Editor<T> {
             .iter()
             .fold(frame.width, |room, _| room - table::PADDING_X * 2.0);
         if preferred.iter().sum::<f32>() <= available {
-            return Some(table::assemble(&rows, &cells, body.ends_with('\n')));
+            return Some(table::assemble(&rows, &cells, ended));
         }
         let minimum: Vec<f32> = (0..preferred.len())
             .map(|column| {
@@ -11663,12 +11670,7 @@ impl<T: TextLayout> Editor<T> {
                 *laid = self.text.layout(&styled, fitted).ok()?;
             }
         }
-        Some(table::assemble_fitted(
-            &rows,
-            &cells,
-            body.ends_with('\n'),
-            &widths,
-        ))
+        Some(table::assemble_fitted(&rows, &cells, ended, &widths))
     }
 
     /// A block quote, as runs of lines at one depth, each placed past its bars (MDEDIT-145).
