@@ -896,9 +896,27 @@ fn an_input_method_commit_is_stored_without_a_key() {
 /// The word count, the strict check and the whole re-parse wait on the same beat.
 #[test]
 fn a_mouse_edit_is_owed_the_beat_with_nowhere_to_store_it() {
-    let mut editor = Editor::new("{}", Grid::new());
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("notes.md");
+    std::fs::write(&path, "notes\n").unwrap();
+    let mut workspace = Workspace::new();
+    workspace.add(path);
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
     let _ = editor.build_frame(1200.0, 700.0, 1.0);
     assert_eq!(editor.wake_after_event(), None);
+
+    paste(&mut editor, "word ");
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+}
+
+/// The built-in sample has no tab, and its word count goes stale all the same.
+#[test]
+fn a_mouse_edit_with_no_tab_is_owed_the_beat() {
+    let mut editor = Editor::new("sample", Grid::new());
+    let _ = editor.build_frame(1200.0, 700.0, 1.0);
 
     paste(&mut editor, "word ");
 
@@ -995,6 +1013,7 @@ fn a_copy_that_cannot_be_removed_is_tried_again_and_then_left() {
     paste(&mut editor, "scratch");
     idle(&mut editor);
     assert!(editor.apply_chord("\t", false));
+    idle(&mut editor);
     let blocker = dir.path().join("recovery").join("manifest.tmp");
     std::fs::create_dir(&blocker).unwrap();
 
@@ -1008,7 +1027,12 @@ fn a_copy_that_cannot_be_removed_is_tried_again_and_then_left() {
     std::fs::remove_dir(&blocker).unwrap();
     editor.schedule_reconcile();
     idle(&mut editor);
-    assert_eq!(stored(&dir), ["scratch"]);
+    let (recovered, skipped) = Store::in_directory(dir.path().join("recovery")).read_all();
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(
+        skipped, [""; 0],
+        "the manifest no longer lists the saved tab"
+    );
 }
 
 #[test]
@@ -1043,10 +1067,14 @@ fn a_tab_made_and_left_between_two_beats_is_stored() {
 fn a_buffer_whose_file_was_deleted_is_stored() {
     let dir = TempDir::new().unwrap();
     let (mut editor, path) = settled(&dir, "notes\n");
+    paste(&mut editor, "PASTED ");
+    editor.apply_command(Command::Save);
+    idle(&mut editor);
+    assert_eq!(stored(&dir), [""; 0]);
 
     std::fs::remove_file(path).unwrap();
     editor.check_disk();
     idle(&mut editor);
 
-    assert_eq!(stored(&dir), ["notes\n"]);
+    assert_eq!(stored(&dir), ["PASTED notes\n"]);
 }
