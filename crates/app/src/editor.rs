@@ -2153,7 +2153,7 @@ impl<T: TextLayout> Editor<T> {
 
     /// Restores every copy stored for one file, newest first, and returns how many came back.
     ///
-    /// The newest goes into the file's tab. An older one with other text comes back untitled, and
+    /// The newest goes into the file's tab, which is the one left showing. An older one with other text comes back untitled, and
     /// one whose text is already back is removed. Declining the newest removes only the copies
     /// holding its text: nobody has seen the others.
     fn restore_copies(&mut self, copies: &[mdedit_session::snapshot::Recovered]) -> usize {
@@ -2166,17 +2166,33 @@ impl<T: TextLayout> Editor<T> {
 
         // Text that needs no restoring again: what was declined, then what has come back.
         let mut back: Vec<&str> = declined.iter().map(|copy| copy.text.as_str()).collect();
+        let mut front = None;
         for (age, copy) in copies.iter().enumerate() {
             if back.contains(&copy.text.as_str()) {
                 self.drop_snapshot(copy.id);
                 continue;
             }
             let path = copy.path.as_deref().filter(|_| age == 0);
-            if self.restore_one(copy, path) {
+            if let Some(index) = self.restore_one(copy, path) {
+                front = front.or((age == 0).then_some(index));
                 back.push(&copy.text);
             }
         }
-        back.len() - usize::from(declined.is_some())
+
+        let restored = back.len() - usize::from(declined.is_some());
+        if restored > 0 {
+            if let Some(path) = declined.and_then(|copy| copy.path.clone()) {
+                front = Some(self.workspace.add(path));
+            }
+            let last = self.workspace.active();
+            if let Some(index) = front
+                && self.workspace.activate(index).is_err()
+                && let Some(last) = last
+            {
+                let _ = self.workspace.activate(last);
+            }
+        }
+        restored
     }
 
     /// Puts one recovered buffer back, into the tab for `path` or else an untitled one. The tab
@@ -2191,7 +2207,7 @@ impl<T: TextLayout> Editor<T> {
         &mut self,
         entry: &mdedit_session::snapshot::Recovered,
         path: Option<&Path>,
-    ) -> bool {
+    ) -> Option<usize> {
         let index = match path {
             Some(path) => {
                 let index = self.workspace.add(path.to_path_buf());
@@ -2209,22 +2225,20 @@ impl<T: TextLayout> Editor<T> {
 
         if self.workspace.activate(index).is_err() {
             crate::log_error!("could not open a tab to recover into");
-            return false;
+            return None;
         }
-        let Some(open) = self.workspace.active_open_mut() else {
-            return false;
-        };
+        let open = self.workspace.active_open_mut()?;
         let whole = ByteSpan::new(ByteOffset::ZERO, ByteOffset::new(open.document.len_bytes()));
         if let Err(error) = open.document.replace(whole, &entry.text) {
             crate::log_error!("could not restore a recovered buffer: {error}");
-            return false;
+            return None;
         }
         if let Some(old) = self.workspace.adopt_snapshot_id(index, entry.id) {
             self.renumber(old, entry.id);
         }
         // It has a copy, which the next beat brings up to date with the tab's path and stamp.
         self.snapshotted.insert(entry.id, STALE);
-        true
+        Some(index)
     }
 
     /// Whether a stored edit should be put back, asking if the file has moved on since.

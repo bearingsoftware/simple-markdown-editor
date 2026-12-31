@@ -1559,13 +1559,59 @@ fn declining_the_newest_keeps_an_older_copy_nobody_has_seen() {
     two_stale_copies(&dir, &path);
 
     let conflict = Conflicted::saying(mdedit_app::prompt::Conflict::Reload);
-    let mut editor = launch(&dir, &[&path], &conflict);
+    let editor = launch(&dir, &[&path], &conflict);
 
     assert_eq!(conflict.asked(), 1);
     assert_eq!(unsaved(&editor), ["older"]);
     assert_eq!(snapshot_file(&dir, 1).as_deref(), Some("older"));
     assert_eq!(snapshot_file(&dir, 2), None);
     assert_eq!(editor.workspace().tabs().len(), 2);
-    assert!(editor.show_tab(0));
+    assert_eq!(editor.workspace().active_path(), Some(path.as_path()));
     assert_eq!(editor.document().to_string(), "on disk\n");
+}
+
+#[test]
+fn the_file_tab_is_the_one_showing_after_several_copies_come_back() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    two_stale_copies(&dir, &path);
+
+    let editor = launch(&dir, &[&path], &unasked());
+
+    assert_eq!(editor.workspace().active_path(), Some(path.as_path()));
+    assert_eq!(editor.document().to_string(), "newest");
+}
+
+#[test]
+fn a_gone_files_newest_copy_is_the_one_showing() {
+    let dir = TempDir::new().unwrap();
+    two_stale_copies(&dir, &dir.path().join("gone.md"));
+
+    let editor = launch(&dir, &[], &unasked());
+
+    assert_eq!(editor.document().to_string(), "newest");
+}
+
+#[test]
+fn a_declined_file_that_will_not_open_leaves_the_older_copy_showing() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    two_stale_copies(&dir, &path);
+    std::fs::write(&path, [0xff, 0x00, 0xfe]).unwrap();
+
+    let conflict = Conflicted::saying(mdedit_app::prompt::Conflict::Reload);
+    let editor = launch(&dir, &[], &conflict);
+
+    assert_eq!(editor.document().to_string(), "older");
+}
+
+#[test]
+fn the_last_file_restored_is_still_the_one_showing() {
+    let dir = TempDir::new().unwrap();
+    let (a, b) = (file(&dir, "a.md"), file(&dir, "b.md"));
+    left_behind(&dir, &[(1, Some(&a), "A", 0), (2, Some(&b), "B", 0)]);
+
+    let editor = launch(&dir, &[&a, &b], &unasked());
+
+    assert_eq!(editor.workspace().active_path(), Some(b.as_path()));
 }
