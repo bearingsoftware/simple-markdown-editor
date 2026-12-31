@@ -38,5 +38,14 @@ foreach ($name in @($steps | ForEach-Object name | Select-Object -Unique)) {
     $lines += "| $name | $ok | $($of.Count - $ok) | $(Get-Median $ms) | $(($ms | Measure-Object -Maximum).Maximum) |"
 }
 
+$lines += @('', '## Probes (not counted in pass or fail)', '', '| probe | outcome | restored | runs |', '| --- | --- | --- | --- |')
+$probes = @($all | ForEach-Object { $_.probes })
+foreach ($group in @($probes | Group-Object name, outcome, restored)) {
+    $first = $group.Group[0]
+    $lines += "| $($first.name) | $($first.outcome) | $($first.restored) | $($group.Count) |"
+}
+$lines += @('', "Runs with no probe result: $($Runs - $probes.Count)", '', '## Adapter evidence', '')
+foreach ($group in @($all | Group-Object { $_.environment.adapter })) { $lines += "- $($group.Name): $($group.Count) runs" }
+
 $lines | ForEach-Object { Write-Host $_ }
 if ($env:GITHUB_STEP_SUMMARY) { $lines | Add-Content $env:GITHUB_STEP_SUMMARY }
