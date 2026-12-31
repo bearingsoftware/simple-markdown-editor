@@ -478,6 +478,13 @@ try {
                 [Win]::Chord(0x11, 0x53)
                 Wait-Document 'unicode-lines' $before ($head + "x`r`ny" + $original)
             })
+            [void](Step 'unicode-tab' {
+                $before = Read-Document
+                $head = Get-Typed $before
+                foreach ($c in "p`tq".ToCharArray()) { [Win]::Unicode($c) }
+                [Win]::Chord(0x11, 0x53)
+                Wait-Document 'unicode-tab' $before ($head + "p`tq" + $original)
+            })
 
             # A probe, not a step. Decided before the second run: the emoji is expected to be lost,
             # because winit decodes each surrogate alone, so it never counts in pass or fail.
