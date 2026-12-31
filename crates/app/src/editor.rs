@@ -164,6 +164,9 @@ enum Snapshotting {
     Forget(u64),
 }
 
+/// A revision no buffer reaches: whatever is recorded under it no longer matches the tab.
+const STALE: u64 = u64::MAX;
+
 /// Whether this key is a modifier and nothing else — a press that cannot have moved the caret.
 ///
 /// Holding one is not an edit and not a motion, so it must not re-arm the caret reveal. See where it
@@ -1058,6 +1061,9 @@ pub struct Editor<T: TextLayout> {
     snapshots: Option<mdedit_session::snapshot::Store>,
     /// The document revision each snapshot was taken at, so an unchanged buffer is not rewritten.
     snapshotted: HashMap<u64, u64>,
+    /// Each tab's revision, and whether it had a file, when the timer last tried to bring its
+    /// recovery copy up to date. Success or not, so a copy that cannot be written arms nothing.
+    attempted: HashMap<u64, (u64, bool)>,
     /// Laid-out row labels, keyed by the text.
     ///
     /// The pane redraws every frame and a forty-file pane shows sixteen rows, so laying each name
@@ -1378,6 +1384,7 @@ impl<T: TextLayout> Editor<T> {
             // defaulting this to the real directory cost.
             snapshots: None,
             snapshotted: HashMap::new(),
+            attempted: HashMap::new(),
             cursor: (0.0, 0.0),
             pointer: Pointer::Arrow,
             scroll: Scroll::new(),
@@ -1933,9 +1940,9 @@ impl<T: TextLayout> Editor<T> {
     /// Caret and undo history are deliberately not saved. What a crash gives back is the text; a
     /// recovery that pretended more had survived than did would be worse than an honest one.
     fn snapshot_dirty_buffers(&mut self) {
-        let Some(store) = self.snapshots.as_mut() else {
+        if self.snapshots.is_none() {
             return;
-        };
+        }
 
         // Gathered first, because writing borrows the store and the bookkeeping mutably while the
         // tab list is borrowed to read. Only buffers that actually need writing are materialised,
@@ -1947,6 +1954,8 @@ impl<T: TextLayout> Editor<T> {
             let Some(open) = tab.open() else {
                 continue;
             };
+            self.attempted
+                .insert(id, (open.document.revision(), open.file.is_some()));
 
             if !tab.is_modified() {
                 // Saved or reverted since the last tick: the snapshot now describes work that is
@@ -1976,6 +1985,9 @@ impl<T: TextLayout> Editor<T> {
         for item in todo {
             match item {
                 Snapshotting::Write(id, path, stamp, revision, text) => {
+                    let Some(store) = self.snapshots.as_mut() else {
+                        return;
+                    };
                     if let Err(error) = store.write(id, path.as_deref(), stamp, &text) {
                         crate::log_error!("could not write a recovery snapshot: {error}");
                         continue;
@@ -1983,13 +1995,85 @@ impl<T: TextLayout> Editor<T> {
                     self.snapshotted.insert(id, revision);
                 }
                 Snapshotting::Forget(id) => {
-                    self.snapshotted.remove(&id);
-                    if let Err(error) = store.forget(id) {
-                        crate::log_error!("could not clear a recovery snapshot: {error}");
-                    }
+                    self.drop_snapshot(id);
                 }
             }
         }
+    }
+
+    /// Removes a stored copy, and remembers one that would not go so a later beat tries again.
+    /// Returns whether it went.
+    fn drop_snapshot(&mut self, id: u64) -> bool {
+        let Some(store) = self.snapshots.as_mut() else {
+            return true;
+        };
+        match store.forget(id) {
+            Ok(()) => {
+                self.snapshotted.remove(&id);
+                true
+            }
+            Err(error) => {
+                crate::log_error!("could not clear a recovery snapshot: {error}");
+                self.snapshotted.insert(id, STALE);
+                false
+            }
+        }
+    }
+
+    /// Removes the visible tab's recovery copy the moment its work is on disk, so that a crash
+    /// before the next idle beat does not offer it back.
+    fn forget_saved_snapshot(&mut self) {
+        let Some(tab) = self
+            .workspace
+            .active()
+            .and_then(|index| self.workspace.tabs().get(index))
+        else {
+            return;
+        };
+        let id = tab.snapshot_id();
+        // Only a copy this run wrote: ids are reused across runs, so another under this id may be
+        // some other restored tab's only one. Still modified means the file could not be re-read.
+        if !self.snapshotted.contains_key(&id) || tab.is_modified() {
+            return;
+        }
+        if !self.drop_snapshot(id) {
+            self.attempted.insert(id, (STALE, true));
+        }
+    }
+
+    /// Whether anything the idle beat does is out of date. Asked on every event, pointer moves
+    /// included, so it compares counters and never reads a buffer.
+    fn owes_idle_work(&self) -> bool {
+        // The re-parse, word count, strict check and line endings of an edit, however it was made.
+        // A buffer nobody has edited is counted and checked by the drawing path.
+        let edited = self.document().is_scoped()
+            || self.document().revision() > 0 && self.diagnosed_for != Some(self.diagnosis_stamp());
+
+        edited
+            || self.snapshots.is_some()
+                && self.workspace.tabs().iter().any(|tab| {
+                    tab.open().is_some_and(|open| {
+                        let revision = open.document.revision();
+                        match self.attempted.get(&tab.snapshot_id()) {
+                            Some(&tried) => tried != (revision, open.file.is_some()),
+                            None => {
+                                revision > 0 || open.file.is_none() && !open.document.is_empty()
+                            }
+                        }
+                    })
+                })
+    }
+
+    /// Arms the idle beat if work is owed to it, and says when the loop should next wake.
+    ///
+    /// Decided from what the tabs hold rather than from which event arrived, so that a new way of
+    /// editing cannot be missed. A deadline already pending is left where it is.
+    #[doc(hidden)] // for the integration tests only
+    pub fn wake_after_event(&mut self) -> Option<Instant> {
+        if self.reconcile_at.is_none() && self.owes_idle_work() {
+            self.schedule_reconcile();
+        }
+        self.next_wake()
     }
 
     /// Restores whatever the last run left behind, and says what it could not.
@@ -2467,6 +2551,7 @@ impl<T: TextLayout> Editor<T> {
                 crate::log_error!("saved, but could not re-read {}: {error}", path.display());
             }
         }
+        self.forget_saved_snapshot();
         true
     }
 
@@ -3077,6 +3162,7 @@ impl<T: TextLayout> Editor<T> {
             return;
         };
         self.snapshotted.remove(&id);
+        self.attempted.remove(&id);
         if let Some(store) = self.snapshots.as_mut()
             && let Err(error) = store.forget(id)
         {
@@ -3532,7 +3618,8 @@ impl<T: TextLayout> Editor<T> {
     ///
     /// The composition itself lives in [`crate::ime`], which owns the rule that matters: the
     /// pre-edit never touches the buffer, so a commit is one edit and a cancel is none.
-    fn handle_ime(&mut self, ime: winit::event::Ime) -> bool {
+    #[doc(hidden)] // for the integration tests only
+    pub fn handle_ime(&mut self, ime: winit::event::Ime) -> bool {
         let action = match ime {
             winit::event::Ime::Preedit(text, cursor) => self.composition.preedit(text, cursor),
             // One edit for the whole composition, however many keystrokes built it.
@@ -5686,8 +5773,8 @@ impl<T: TextLayout> Editor<T> {
     }
 
     /// Which document, at which revision, the diagnostics would describe if recomputed now.
-    fn diagnosis_stamp(&self) -> Option<(u64, u64)> {
-        Some((self.active_document_id()?, self.document().revision()))
+    fn diagnosis_stamp(&self) -> (u64, u64) {
+        (self.document_id(), self.document().revision())
     }
 
     /// Re-runs the language's strict check. Called on the idle timer, never on the keystroke path.
@@ -5698,7 +5785,7 @@ impl<T: TextLayout> Editor<T> {
         let stamp = self.diagnosis_stamp();
         let source = self.document().rope().to_string();
         self.diagnostics = self.document().language().validate(&source);
-        self.diagnosed_for = stamp;
+        self.diagnosed_for = Some(stamp);
     }
 
     /// What is wrong with the active document, or nothing while an edit is newer than the check.
@@ -5708,7 +5795,7 @@ impl<T: TextLayout> Editor<T> {
     /// diagnostic points at bytes that have moved, and the menu item puts the caret on it.
     #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {
-        if self.diagnosed_for == self.diagnosis_stamp() {
+        if self.diagnosed_for == Some(self.diagnosis_stamp()) {
             &self.diagnostics
         } else {
             &[]
@@ -7913,9 +8000,9 @@ impl<T: TextLayout> Editor<T> {
     ///
     /// The **only** place `ControlFlow` is set after start-up, which is what keeps
     /// [`next_wake`](Self::next_wake) the single answer rather than one opinion among several.
-    fn reschedule(&self, event_loop: &ActiveEventLoop) {
+    fn reschedule(&mut self, event_loop: &ActiveEventLoop) {
         event_loop.set_control_flow(
-            self.next_wake()
+            self.wake_after_event()
                 .map_or(ControlFlow::Wait, ControlFlow::WaitUntil),
         );
     }
@@ -11922,7 +12009,7 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
     /// the selection arrives whole.
     fn user_event(&mut self, event_loop: &ActiveEventLoop, wake: Wake) {
         let command = match wake {
-            Wake::Menu(command) => command,
+            Wake::Menu(command) => Some(command),
             Wake::Open(paths) => {
                 if self.open_paths(&paths) {
                     // The window is very likely behind Explorer, because Explorer is what the user
@@ -11934,11 +12021,11 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
                         window.request_redraw();
                     }
                 }
-                return;
+                None
             }
             Wake::SessionEnding | Wake::SessionContinues => {
                 self.on_session_wake(&wake);
-                return;
+                None
             }
             Wake::Pictures => {
                 // Only if something actually landed: a wake whose answers a previous one already
@@ -11948,7 +12035,7 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
                 {
                     window.request_redraw();
                 }
-                return;
+                None
             }
             Wake::Highlights => {
                 if self.absorb_highlights()
@@ -11956,23 +12043,24 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
                 {
                     window.request_redraw();
                 }
-                return;
+                None
             }
         };
 
-        if self.apply_command(command) {
+        if let Some(command) = command
+            && self.apply_command(command)
+        {
             self.follow_caret = true;
             if let Some(window) = self.window.as_ref() {
                 window.request_redraw();
             }
         }
-        // A command can arm the idle beat without asking for a redraw; only this turns it into a
-        // `ControlFlow`.
+        // After every wake, redraw or not: a command can leave work owed without asking for one.
         self.reschedule(event_loop);
 
         // Closing the last tab leaves nothing to edit, which is what the window was for. Decided
         // here rather than in `apply_command`, because only the loop can end itself.
-        if command == Command::CloseAll && self.workspace.tabs().is_empty() {
+        if command == Some(Command::CloseAll) && self.workspace.tabs().is_empty() {
             event_loop.exit();
         }
     }

@@ -18,7 +18,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use mdedit_app::clipboard::Clipboard;
 use mdedit_app::editor::Editor;
+use mdedit_app::toolbar::{self, Action};
+use mdedit_document::Selection;
+use mdedit_menu_win::Command;
+use mdedit_offsets::ByteOffset;
 use mdedit_session::Workspace;
 use mdedit_session::snapshot::Store;
 use tempfile::TempDir;
@@ -780,4 +785,358 @@ fn an_editor_given_a_store_uses_it() {
         dir.path().join("recovery").join("manifest.json").exists(),
         "the store it was given should have been written to"
     );
+}
+
+// ---- MDEDIT-247: the timer is armed by what is owed, not by the keyboard ----
+
+/// Drawn, so the toolbar is there to click, and quiet, so that what follows is what arms it.
+fn settled(dir: &TempDir, contents: &str) -> (Editor<Grid>, std::path::PathBuf) {
+    let (mut editor, path) = editor(dir, contents);
+    let _ = editor.build_frame(1200.0, 700.0, 1.0);
+    idle(&mut editor);
+    assert_eq!(editor.wake_after_event(), None, "an idle editor");
+    (editor, path)
+}
+
+/// Runs the loop until it has nothing left to wake for, which must not take for ever.
+fn idle(editor: &mut Editor<Grid>) {
+    for _ in 0..3 {
+        match editor.wake_after_event() {
+            Some(at) => {
+                editor.fire_due(at);
+            }
+            None => return,
+        }
+    }
+    panic!("the idle beat keeps re-arming itself");
+}
+
+fn stored(dir: &TempDir) -> Vec<String> {
+    let (recovered, _) = Store::in_directory(dir.path().join("recovery")).read_all();
+    recovered.into_iter().map(|entry| entry.text).collect()
+}
+
+fn paste(editor: &mut Editor<Grid>, text: &str) {
+    editor.with_clipboard(Box::new(Holds(text.to_owned())));
+    assert!(editor.apply_command(Command::Paste));
+}
+
+struct Holds(String);
+
+impl Clipboard for Holds {
+    fn read(&mut self) -> Option<String> {
+        Some(self.0.clone())
+    }
+
+    fn write(&mut self, _: &str) {}
+}
+
+fn click_button(editor: &mut Editor<Grid>, action: Action) {
+    let button = editor
+        .toolbar_buttons()
+        .iter()
+        .find(|button| button.action == action)
+        .copied()
+        .expect("on the bar");
+    editor.click(button.x + button.width / 2.0, toolbar::HEIGHT / 2.0);
+}
+
+#[test]
+fn a_menu_paste_is_stored_without_a_key() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+
+    paste(&mut editor, "PASTED ");
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+    assert_eq!(stored(&dir), ["PASTED notes\n"]);
+}
+
+#[test]
+fn a_toolbar_format_is_stored_without_a_key() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+
+    click_button(&mut editor, Action::Bold);
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+    assert_eq!(stored(&dir), [editor.document().to_string()]);
+    assert!(stored(&dir)[0].contains("**"));
+}
+
+#[test]
+fn a_table_edit_is_stored_without_a_key() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "| a |\n|---|\n| b |\n");
+    editor
+        .document_mut()
+        .set_selection(Selection::caret(ByteOffset::new(14)));
+
+    assert!(editor.perform(Action::RowBelow));
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+    assert_eq!(stored(&dir), [editor.document().to_string()]);
+}
+
+#[test]
+fn an_input_method_commit_is_stored_without_a_key() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+
+    assert!(editor.handle_ime(winit::event::Ime::Commit("\u{6c49}".to_owned())));
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+    assert_eq!(stored(&dir), ["\u{6c49}notes\n"]);
+}
+
+/// The word count, the strict check and the whole re-parse wait on the same beat.
+#[test]
+fn a_mouse_edit_is_owed_the_beat_with_nowhere_to_store_it() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("notes.md");
+    std::fs::write(&path, "notes\n").unwrap();
+    let mut workspace = Workspace::new();
+    workspace.add(path);
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
+    let _ = editor.build_frame(1200.0, 700.0, 1.0);
+    assert_eq!(editor.wake_after_event(), None);
+
+    paste(&mut editor, "word ");
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+}
+
+/// The built-in sample has no tab, and its word count goes stale all the same.
+#[test]
+fn a_mouse_edit_with_no_tab_is_owed_the_beat() {
+    let mut editor = Editor::new("sample", Grid::new());
+    let _ = editor.build_frame(1200.0, 700.0, 1.0);
+
+    paste(&mut editor, "word ");
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+}
+
+#[test]
+fn an_edit_in_a_tab_no_longer_showing_is_stored() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+
+    paste(&mut editor, "PASTED ");
+    assert!(editor.apply_command(Command::New));
+    idle(&mut editor);
+
+    assert_eq!(stored(&dir), ["PASTED notes\n"]);
+}
+
+#[test]
+fn a_menu_save_removes_the_copy_at_once() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, path) = settled(&dir, "notes\n");
+    paste(&mut editor, "PASTED ");
+    idle(&mut editor);
+    assert_eq!(stored(&dir).len(), 1);
+
+    editor.apply_command(Command::Save);
+
+    assert_eq!(stored(&dir), [""; 0]);
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "PASTED notes\n");
+}
+
+#[test]
+fn save_all_and_save_as_remove_the_copy_at_once() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+    paste(&mut editor, "PASTED ");
+    idle(&mut editor);
+    editor.apply_command(Command::SaveAll);
+    assert_eq!(stored(&dir), [""; 0]);
+
+    paste(&mut editor, "MORE ");
+    idle(&mut editor);
+    assert_eq!(stored(&dir).len(), 1);
+    assert!(editor.save_as(&dir.path().join("elsewhere.md")));
+    assert_eq!(stored(&dir), [""; 0]);
+}
+
+/// UTF-8 text the chosen encoding cannot hold is refused at the save.
+#[test]
+fn a_failed_save_keeps_the_copy() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, path) = settled(&dir, "notes\n");
+    paste(&mut editor, "\u{6c49}");
+    idle(&mut editor);
+    let latin = mdedit_file::choices()
+        .iter()
+        .position(|choice| choice.label.contains("1252"))
+        .unwrap();
+    assert!(editor.apply_command(Command::SaveWith(latin)));
+
+    editor.apply_command(Command::Save);
+
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "notes\n");
+    assert_eq!(stored(&dir), ["\u{6c49}notes\n"]);
+}
+
+#[test]
+fn a_copy_that_cannot_be_written_does_not_wake_the_editor_for_ever() {
+    let dir = TempDir::new().unwrap();
+    // A file where the directory should be.
+    std::fs::write(dir.path().join("recovery"), "").unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+
+    paste(&mut editor, "ONE ");
+    idle(&mut editor);
+    assert_eq!(editor.wake_after_event(), None);
+
+    paste(&mut editor, "TWO ");
+    assert!(editor.wake_after_event().is_some(), "the next edit retries");
+    std::fs::remove_file(dir.path().join("recovery")).unwrap();
+    idle(&mut editor);
+    assert_eq!(stored(&dir).len(), 1);
+}
+
+/// Two stored copies, so removing one has a manifest to rewrite, and a directory in its way.
+#[test]
+fn a_copy_that_cannot_be_removed_is_tried_again_and_then_left() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+    paste(&mut editor, "ONE ");
+    assert!(editor.apply_command(Command::New));
+    paste(&mut editor, "scratch");
+    idle(&mut editor);
+    assert!(editor.apply_chord("\t", false));
+    idle(&mut editor);
+    let blocker = dir.path().join("recovery").join("manifest.tmp");
+    std::fs::create_dir(&blocker).unwrap();
+
+    editor.apply_command(Command::Save);
+
+    assert!(editor.wake_after_event().is_some(), "a removal is owed");
+    idle(&mut editor);
+    assert_eq!(editor.wake_after_event(), None);
+
+    // A key press arms the beat, and the beat tries once more.
+    std::fs::remove_dir(&blocker).unwrap();
+    editor.schedule_reconcile();
+    idle(&mut editor);
+    let (recovered, skipped) = Store::in_directory(dir.path().join("recovery")).read_all();
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(
+        skipped, [""; 0],
+        "the manifest no longer lists the saved tab"
+    );
+}
+
+#[test]
+fn a_pending_beat_is_not_pushed_out() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+    paste(&mut editor, "ONE ");
+    let first = editor.wake_after_event().unwrap();
+
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    paste(&mut editor, "TWO ");
+
+    assert_eq!(editor.wake_after_event(), Some(first));
+}
+
+/// The beat has never seen this tab, and it is not the one showing when the loop next looks.
+#[test]
+fn a_tab_made_and_left_between_two_beats_is_stored() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+
+    assert!(editor.apply_command(Command::New));
+    paste(&mut editor, "scratch");
+    assert!(editor.apply_command(Command::New));
+    idle(&mut editor);
+
+    assert_eq!(stored(&dir), ["scratch"]);
+}
+
+/// Deleting the file changes no byte of the buffer, which is now the only copy.
+#[test]
+fn a_buffer_whose_file_was_deleted_is_stored() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, path) = settled(&dir, "notes\n");
+    paste(&mut editor, "PASTED ");
+    editor.apply_command(Command::Save);
+    idle(&mut editor);
+    assert_eq!(stored(&dir), [""; 0]);
+
+    std::fs::remove_file(path).unwrap();
+    editor.check_disk();
+    idle(&mut editor);
+
+    assert_eq!(stored(&dir), ["PASTED notes\n"]);
+}
+
+/// Ids start again each run, so what is stored under a clean tab's id may be some other buffer's.
+#[test]
+fn saving_a_clean_tab_leaves_another_buffers_copy_alone() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+    let id = editor.workspace().tabs()[0].snapshot_id();
+    Store::in_directory(dir.path().join("recovery"))
+        .write(id, None, None, "another buffer")
+        .unwrap();
+
+    editor.apply_command(Command::Save);
+
+    assert_eq!(stored(&dir), ["another buffer"]);
+}
+
+/// A leading U+FEFF is written as a byte order mark and read back as one, so the buffer still
+/// differs from what the file says and its copy stays.
+#[test]
+fn a_save_that_leaves_the_tab_modified_keeps_the_copy() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+    paste(&mut editor, "\u{feff}");
+    idle(&mut editor);
+
+    editor.apply_command(Command::Save);
+
+    assert!(editor.is_modified(), "the premise");
+    assert_eq!(stored(&dir), ["\u{feff}notes\n"]);
+}
+
+#[test]
+fn a_file_never_edited_and_then_deleted_is_stored() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, path) = settled(&dir, "notes\n");
+
+    std::fs::remove_file(path).unwrap();
+    editor.check_disk();
+    idle(&mut editor);
+
+    assert_eq!(stored(&dir), ["notes\n"]);
+}
+
+/// Validate, from the menu, checks the edit and leaves the whole-document parse still owed.
+#[test]
+fn a_part_parsed_document_is_owed_the_beat_after_it_has_been_checked() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("long.md");
+    std::fs::write(&path, "a line of prose\n\n".repeat(2000)).unwrap();
+    let mut workspace = Workspace::new();
+    workspace.add(path);
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
+
+    paste(&mut editor, "word ");
+    editor.apply_command(Command::Validate);
+    assert!(editor.document().is_scoped(), "the premise");
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+    assert!(!editor.document().is_scoped());
 }

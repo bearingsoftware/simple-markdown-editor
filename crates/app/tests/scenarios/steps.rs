@@ -13,11 +13,13 @@ use std::time::{Duration, SystemTime};
 use cucumber::gherkin::Step;
 use cucumber::{given, then, when};
 use mdedit_app::SAMPLE;
+use mdedit_app::clipboard::Clipboard as _;
 use mdedit_app::editor::Editor;
 use mdedit_app::field::Press;
 use mdedit_app::find::Key;
 use mdedit_app::prompt::{Conflict, Conflicting};
 use mdedit_app::view::Mode;
+use mdedit_menu_win::Command;
 use mdedit_session::Workspace;
 use mdedit_session::snapshot::Store;
 
@@ -260,6 +262,28 @@ fn switch_tab(world: &mut Scenario, name: String) {
 #[when("I pause long enough for the editor to store my work")]
 fn pause(world: &mut Scenario) {
     world.editor().on_idle();
+}
+
+/// What the loop does: asks when to wake after the last thing done, and fires only that.
+#[when("I leave the editor alone")]
+fn leave_alone(world: &mut Scenario) {
+    if let Some(at) = world.editor().wake_after_event() {
+        world.editor().fire_due(at);
+    }
+}
+
+#[when(expr = "I paste {string} from the menu at the end of line {int}")]
+fn paste_from_menu(world: &mut Scenario, text: String, line: usize) {
+    world.go_to_end_of(line);
+    world.clipboard.write(&text);
+    assert!(world.editor().apply_command(Command::Paste));
+    world.draw();
+}
+
+#[when("I save from the menu")]
+fn save_from_menu(world: &mut Scenario) {
+    world.editor().apply_command(Command::Save);
+    world.draw();
 }
 
 #[when("the editor is killed")]
