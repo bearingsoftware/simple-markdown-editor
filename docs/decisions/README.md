@@ -24,6 +24,7 @@ Nothing was rewritten in the move. Every entry is verbatim.
 | [languages.md](languages.md) | The language trait, Markdown, JSON and YAML, validation, JSON formatting, blocks and scoped re-parsing |
 | [platform.md](platform.md) | Windows: the window icon, menus, clipboard, click counting, IME, AltGr, the log file, COM shell integration |
 | [text-layout.md](text-layout.md) | The text trait, why DirectWrite is required on Windows, underlines |
+| [testing.md](testing.md) | The Gherkin scenarios and the layer check |
 | [performance.md](performance.md) | Startup attribution, keystroke cost, chunking and virtualization, the two scroll axes, what is measured rather than gated |
 
 ## How to read an entry

@@ -788,6 +788,31 @@ binary is a full link of the editor, and seventy-five of them made every mutant 
 test file is declared in `main.rs` or it never compiles** — `every_test_file_is_declared_here` fails
 on one that was forgotten. One file's tests: `cargo nextest run -p mdedit-app -E 'test(/^quotes::/)'`.
 
+## Scenarios (MDEDIT-235)
+
+Whole workflows are written as Gherkin in `crates/app/tests/features/`, run by cucumber from the one
+integration binary, one `#[test]` per feature file.
+
+```bash
+cargo nextest run -p mdedit-app -E 'test(/^scenarios::editing/)'   # one feature
+```
+
+**Adding a step:** write the sentence in a feature file, then a `#[given]`, `#[when]` or `#[then]`
+function for it in `tests/scenarios/steps.rs`. A step is something a person does or can see, so it
+names no method and no pixel. An undefined or skipped step, a file that does not parse, a feature
+with no scenarios, an outline with no examples and a scripted answer nobody asked for all fail the
+test. A scenario that expects nothing to change first shows that the attempt was made. **A new feature file is listed in `feature_tests!`** in
+`tests/scenarios/mod.rs`, and `every_feature_file_is_run_by_a_test` fails on one that is not.
+
+"The screen shows" reads the frame's quads inside the document area back into text, using a stub
+whose glyph ids are characters (`Grid::lettered`), so chrome cannot satisfy it.
+
+## Layer check (MDEDIT-235)
+
+`crates/app/tests/layers.rs` compares every direct dependency `cargo metadata` reports for each
+workspace crate (normal, build and dev separately) with a list in the file, exactly. A new one needs a
+line there and a reason in the PR; a removed one comes off.
+
 ## Layer enforcement needs no config
 
 Layer enforcement needs no config: workspace crate `[dependencies]` are the allow-list and Cargo
