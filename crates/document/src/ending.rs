@@ -12,6 +12,30 @@ pub(crate) fn strip_ending(bytes: &[u8]) -> Option<&[u8]> {
         .or_else(|| bytes.strip_suffix(b"\n"))
 }
 
+/// The lines of `text`, each with its ending: `\r\n`, `\n` or a lone `\r`, which `str` does not
+/// split at (MDEDIT-249).
+pub(crate) fn lines_inclusive(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let end = rest.find(['\r', '\n']).map_or(rest.len(), |at| {
+            at + if rest[at..].starts_with("\r\n") { 2 } else { 1 }
+        });
+        let (line, tail) = rest.split_at(end);
+        rest = tail;
+        Some(line)
+    })
+}
+
+/// `line` without its ending.
+pub(crate) fn line_body(line: &str) -> &str {
+    line.strip_suffix("\r\n")
+        .or_else(|| line.strip_suffix(['\n', '\r']))
+        .unwrap_or(line)
+}
+
 impl Document {
     /// The `\r\n` or `\n` starting at `at`, or nothing.
     pub(crate) fn ending_after(&self, at: ByteOffset) -> &'static str {

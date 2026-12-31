@@ -419,3 +419,24 @@ fn deleting_the_last_row_leaves_the_caret_on_the_one_before() {
     assert_eq!(text, "| a   |\r\n| --- |\r\n| c   |\r\n");
     assert_eq!(doc.selection().head().get(), text.len() - 2);
 }
+
+/// The parser ends a row at a lone `\r`, so the table commands must as well: they used to panic
+/// (MDEDIT-249).
+#[test]
+fn table_commands_split_rows_at_a_lone_cr() {
+    let source = "| a   |\r| --- |\r| ^c   |\r| e   |";
+    check(
+        Document::delete_table_row,
+        &[(source, "| a   |\r| --- |\r| e   |")],
+    );
+    for command in [
+        |doc: &mut Document| doc.insert_table_row(true),
+        |doc: &mut Document| doc.insert_table_row(false),
+    ] {
+        let mut doc = marked(source);
+        assert!(command(&mut doc));
+        assert_eq!(doc.table_at(ByteOffset::ZERO).unwrap().rows.len(), 4);
+        assert!(doc.undo());
+        assert_eq!(doc.to_string(), source.replace('^', ""));
+    }
+}
