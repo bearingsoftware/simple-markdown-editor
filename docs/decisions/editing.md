@@ -151,8 +151,8 @@ CR file panicked. The model now splits with `ending::lines_inclusive`, and a row
 does not have refuses the command.
 
 ropey's `cr_lines` feature is on, so the gutter, Go to Line and `source_line` count the same lines
-(not `unicode_lines`: U+2028 and form feed stay ordinary characters). Measured on 10 MB: building the
-rope is unchanged at 18.6 ms; 100,000 one-character edits went from 265 ms to 289 ms.
+(not `unicode_lines`: U+2028 and form feed stay ordinary characters). Measured on 10 MB, in release: building
+the rope went from 5.7 ms to 7.6 ms, and 100,000 one-character edits from 74 ms to 92 ms.
 
 Two parsers knew only `\n`. pulldown-cmark read a CR file's backtick fence as prose, so `markers` hands
 it a copy with each lone `\r` written `\n`, byte for byte. syntect coloured a whole CR fence as one line,
