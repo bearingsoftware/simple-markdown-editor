@@ -215,15 +215,19 @@ pub fn is_chord(control: bool, alt: bool) -> bool {
 /// `SendInput` with `KEYEVENTF_UNICODE` — a text expander, a password manager — sends `VK_PACKET`,
 /// which winit reports as [`Key::Unidentified`] with the character in `KeyEvent.text`. Printable
 /// text becomes [`Key::Character`], so every key path takes it as typing. Ctrl or Alt alone leaves
-/// the key as it was; both together are `AltGr`, which types (see [`is_chord`]).
+/// the key as it was. Both together are let through for `AltGr` (see [`is_chord`]); on a layout
+/// without `AltGr`, winit gives no text while Ctrl is down, so nothing types there.
 ///
-/// With neither held, a lone `\r` or `\n` becomes Enter and a lone `\t` becomes Tab, so that a
-/// multi-line expansion keeps its lines. Other control characters are ignored.
+/// With neither held, a lone `\r` or `\n` becomes Enter, and a lone `\t` becomes a typed tab in the
+/// document and the Tab key elsewhere, so that a multi-line expansion keeps its lines and indents.
+/// Other control characters are ignored.
 #[must_use]
-pub fn typed_key(key: Key, text: Option<&str>, control: bool, alt: bool) -> Key {
+pub fn typed_key(key: Key, text: Option<&str>, control: bool, alt: bool, in_document: bool) -> Key {
     let bare = !control && !alt;
     match (key, text) {
         (Key::Unidentified(_), Some("\r" | "\n")) if bare => Key::Named(NamedKey::Enter),
+        // The document has no Tab arm, so there the tab is text.
+        (Key::Unidentified(_), Some("\t")) if bare && in_document => Key::Character("\t".into()),
         (Key::Unidentified(_), Some("\t")) if bare => Key::Named(NamedKey::Tab),
         (Key::Unidentified(_), Some(text))
             if control == alt && !text.is_empty() && !text.contains(char::is_control) =>
@@ -12162,8 +12166,9 @@ impl<T: TextLayout> ApplicationHandler<Wake> for Editor<T> {
                 // than starting after it.
                 let started = Instant::now();
                 let (control, alt) = (self.modifiers.control_key(), self.modifiers.alt_key());
-                event.logical_key =
-                    typed_key(event.logical_key, event.text.as_deref(), control, alt);
+                let text = event.text.as_deref();
+                let in_document = self.dialog.is_none() && !self.find_focused();
+                event.logical_key = typed_key(event.logical_key, text, control, alt, in_document);
                 if self.handle_key(&event) {
                     self.stamp_keystroke(started);
                     if let Some(window) = self.window.as_ref() {

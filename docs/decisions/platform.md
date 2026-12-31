@@ -219,15 +219,22 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
 `SendInput` with `KEYEVENTF_UNICODE` arrives as `VK_PACKET`: winit 0.30.13 gives
 `Key::Unidentified` and puts the character in `KeyEvent.text`. `editor::typed_key` turns printable
 text on such a press into `Key::Character` before any key path reads it, so the document, find, Go to
-Line and dialog fields need no code of their own. Ctrl or Alt alone does not type; both are AltGr.
+Line and dialog fields need no code of their own. Ctrl or Alt alone does not type. Both together are
+let through for AltGr, but only an AltGr layout gives text then: on other layouts winit gives none
+while Ctrl is down.
 
-From winit's source, not yet seen at a window: a character outside the BMP arrives as two presses of
-one surrogate each, neither of which winit can decode, so it is expected to be lost.
+**A character outside the basic plane is lost**, confirmed 20 of 20 on hosted runners. It arrives as
+two presses of one surrogate each, and winit can decode neither.
 
-With no modifier held, a lone `\r` or `\n` becomes Enter and a lone `\t` becomes Tab, doing what the
-key does where focus is: dropping them ran the lines of an expansion together. So Enter writes the
-document's own ending, and a sender that sends both `\r` and `\n` for one break gets two. Backspace
-and other control characters are ignored.
+With no modifier held, a lone `\r` or `\n` becomes Enter and a lone `\t` is a tab: dropping them ran
+the lines and indents of an expansion together. Enter writes the document's own ending, and a sender
+that sends both `\r` and `\n` for one break gets two. In the document the tab is inserted as text,
+because the real Tab key does nothing there; in find and dialogs it is the Tab key. Backspace and
+other control characters are ignored.
+
+**No test calls the call site** in `window_event`, since a test cannot construct a `KeyEvent`. The
+`typed_key` tests cover the decision. The hosted-runner trial (MDEDIT-236) sends a character, a line
+break and a tab to the document. Nothing covers a tab sent while find or a dialog has focus.
 
 ## A stray Win32 call goes in mdedit-menu-win
 

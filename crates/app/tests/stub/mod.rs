@@ -15,8 +15,8 @@
 
 use mdedit_offsets::{ByteOffset, ByteSpan, LayoutPos};
 use mdedit_text::{
-    FontFamily, FontId, GlyphId, GlyphImage, GlyphKey, Layout, LayoutLine, PositionedGlyph,
-    StyledRun, TextError, TextLayout,
+    FontFamily, FontId, FontSize, GlyphId, GlyphImage, GlyphKey, Layout, LayoutLine,
+    PositionedGlyph, StyledRun, TextError, TextLayout,
 };
 
 pub const LINE_HEIGHT: f32 = 20.0;
@@ -47,6 +47,10 @@ pub struct Grid {
     /// Every single-run text laid out, with its size: what a cached label was, which the quads of a
     /// one-glyph-id grid cannot say.
     texts: Vec<(String, f32)>,
+    /// Whether a glyph's id is its character, so that a frame's quads can be read back as text.
+    lettered: bool,
+    /// Every font size a glyph was laid out at while lettered.
+    sizes: Vec<FontSize>,
 }
 
 impl Grid {
@@ -70,6 +74,24 @@ impl Grid {
             bearing,
             ..Self::default()
         }
+    }
+
+    /// A grid whose frame can be read: see [`Grid::lettered_keys`].
+    pub fn lettered() -> Self {
+        Self {
+            lettered: true,
+            ..Self::default()
+        }
+    }
+
+    /// The key `character` would have been drawn with, once per size seen.
+    pub fn lettered_keys(&self, character: char) -> impl Iterator<Item = GlyphKey> + '_ {
+        let id = u16::try_from(u32::from(character)).unwrap_or(1);
+        self.sizes.iter().map(move |&size| GlyphKey {
+            font: FontId::new(0),
+            glyph: GlyphId::new(id),
+            size,
+        })
     }
 
     pub fn layouts(&self) -> usize {
@@ -164,6 +186,9 @@ impl TextLayout for Grid {
                     character.len_utf8()
                 };
                 let baseline = lines[row].baseline;
+                if self.lettered && !self.sizes.contains(&run.style.size) {
+                    self.sizes.push(run.style.size);
+                }
                 lines[row].glyphs.push(PositionedGlyph {
                     key: GlyphKey {
                         font: FontId::new(0),
@@ -181,6 +206,8 @@ impl TextLayout for Grid {
                         } else if character == '\u{2026}' {
                             // Its own glyph, so a test can tell an ellipsis drawn from a letter drawn.
                             GlyphId::new(2)
+                        } else if self.lettered {
+                            GlyphId::new(u16::try_from(u32::from(character)).unwrap_or(1))
                         } else {
                             GlyphId::new(1)
                         },
