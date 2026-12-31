@@ -98,3 +98,32 @@ Feature: Unsaved work after a crash
     And the document contains "theirs, longer"
     And the document does not contain "of mine"
     And the file "notes.md" is byte for byte as it was
+
+  Scenario: A crash straight after saving from the menu asks nothing
+    Given a file "notes.md" containing:
+      """
+      short
+      """
+    And I have launched the editor with "notes.md"
+    When I type " saved" at the end of line 1
+    And I leave the editor alone
+    And I save from the menu
+    And the editor is killed
+    And I start the editor again
+    Then I was not asked anything
+    And the document contains "short saved"
+    And there are no unsaved changes
+
+  Scenario: Work done with the mouse alone survives a crash
+    Given a file "notes.md" containing:
+      """
+      short
+      """
+    And I have launched the editor with "notes.md"
+    When I paste " from the menu" from the menu at the end of line 1
+    And I leave the editor alone
+    And the editor is killed
+    And I start the editor again
+    Then the document contains "short from the menu"
+    And there are unsaved changes
+    And the file "notes.md" is byte for byte as it was
