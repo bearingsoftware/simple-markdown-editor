@@ -76,6 +76,18 @@ fn a_fence_is_removed_with_its_own_lines() {
     );
 }
 
+/// The block found here stops short of the next line, whose fence is not this one's to remove.
+#[test]
+fn removing_a_fence_leaves_the_next_blocks_fence() {
+    check(
+        Document::toggle_fence,
+        &[(
+            "|a|\na |^ b\n- ```^\n\n```\npara é",
+            "|a|\na | b\n\n```\npara é",
+        )],
+    );
+}
+
 #[test]
 fn a_rule_is_written_with_the_ending_around_it() {
     check(

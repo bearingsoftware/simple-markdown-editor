@@ -139,3 +139,6 @@ own ending (MDEDIT-59).
 ending of the row it was added beside. A table that ended without a line break still does.
 
 A lone `\r` is left where it is and never chosen (MDEDIT-249).
+
+Removing a fence now finds the closing line from the block's last byte; the old arithmetic could land
+on the line after the block and delete the next block's fence.
