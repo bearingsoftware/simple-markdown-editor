@@ -157,6 +157,9 @@ the rope went from 5.7 ms to 7.6 ms, and 100,000 one-character edits from 74 ms 
 Two parsers knew only `\n`. pulldown-cmark read a CR file's backtick fence as prose, so `markers` hands
 it a copy with each lone `\r` written `\n`, byte for byte. syntect coloured a whole CR fence as one line,
 and `highlight` does the same for it.
+Both borrow the source unless it holds a lone `\r`. One `markers` parse of a 1 MB CRLF document with
+125,000 lines, in release: 35-37 ms before MDEDIT-249, 45 ms when every source with a `\r` was copied
+line by line, 37-38 ms borrowing.
 
 **No edit makes one ending of two.** An `\r` written or left in front of an `\n` is a `\r\n`, and a
 line disappears. `Document::fit_endings` rewrites the ending being inserted, for the commands, Enter
