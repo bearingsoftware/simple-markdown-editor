@@ -1062,7 +1062,7 @@ dependencies = [
  "serde_json",
  "syn 2.0.119",
  "textwrap",
- "thiserror 2.0.24",
+ "thiserror 2.0.27",
  "typed-builder",
 ]
 
