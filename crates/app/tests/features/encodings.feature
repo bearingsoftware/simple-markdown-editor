@@ -46,6 +46,24 @@ Feature: Encodings and line breaks
     And I save
     Then the only change to "win.md" is a Windows line break, then "between", after "one"
 
+  Scenario: Formatting a Windows file writes Windows line breaks
+    Given a file "win.md" with Windows line breaks, containing:
+      """
+      one
+      two
+      """
+    And I have opened "win.md"
+    When I insert a horizontal rule after line 1
+    And I save
+    Then the file "win.md" now holds, with Windows line breaks:
+      """
+      one
+
+      ---
+
+      two
+      """
+
   Scenario: Mixed line breaks survive an edit
     Given a file "mixed.md" with these lines:
       | alpha | Windows |

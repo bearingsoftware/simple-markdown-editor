@@ -124,3 +124,21 @@ would be moved back to where it started.
 
 Still LF-only for a lone `\r`: ropey's line count (line numbers, Go to Line, triple-click),
 `view::fence_of` and a table's row spans.
+
+## MDEDIT-248: new text takes the ending around it, not the file's
+
+The formatting and table commands wrote `\n` into CRLF files. `Document::ending_at` now picks the
+ending: that of the line holding the edit, else the line before, else `\n`. There is no case for the
+line after: the rope breaks at `\n` alone, so a line with no ending is the last one.
+
+**Neighbours, not a majority**, so an edit in a mixed file matches what is beside it, and
+`mdedit-document` does not need the file's format from `mdedit-file`. Enter still writes the file's
+own ending (MDEDIT-59).
+
+**A table edit keeps each surviving row's ending**, the delimiter row's included. A new row takes the
+ending of the row it was added beside. A table that ended without a line break still does.
+
+A lone `\r` is left where it is and never chosen (MDEDIT-249).
+
+Removing a fence now finds the closing line from the block's last byte; the old arithmetic could land
+on the line after the block and delete the next block's fence.

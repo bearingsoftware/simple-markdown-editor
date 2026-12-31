@@ -329,6 +329,13 @@ fn add_a_line(world: &mut Scenario, text: String, line: usize) {
     world.draw();
 }
 
+#[when(expr = "I insert a horizontal rule after line {int}")]
+fn insert_a_rule(world: &mut Scenario, line: usize) {
+    world.go_to_end_of(line);
+    assert!(world.editor().perform(mdedit_app::toolbar::Action::Rule));
+    world.draw();
+}
+
 #[when(expr = "I select the word {string}")]
 fn select_word(world: &mut Scenario, chosen: String) {
     world.search("f", &chosen);
@@ -488,6 +495,12 @@ fn file_holds(world: &mut Scenario, name: String, step: &Step) {
 fn file_holds_lines(world: &mut Scenario, name: String, step: &Step) {
     let on_disk = String::from_utf8(world.on_disk(&name)).unwrap();
     assert_eq!(on_disk, lines(step, "\n"));
+}
+
+#[then(expr = "the file {string} now holds, with Windows line breaks:")]
+fn file_holds_windows_lines(world: &mut Scenario, name: String, step: &Step) {
+    let on_disk = String::from_utf8(world.on_disk(&name)).unwrap();
+    assert_eq!(on_disk, lines(step, "\r\n"));
 }
 
 /// The bytes can be the same after a save, so this asks whether there was one.
