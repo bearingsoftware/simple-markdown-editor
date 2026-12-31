@@ -1475,9 +1475,12 @@ fn a_skipped_copy_keeps_its_file_its_entry_and_its_number() {
         &[
             (1, Some(std::path::Path::new("relative.md")), "refused", 0),
             (2, None, "", 0),
+            (4, Some(std::path::Path::new("elsewhere.md")), "", 0),
         ],
     );
     std::fs::write(recovery.join("2.snapshot"), [0xff, 0xfe]).unwrap();
+    // Refused and with no file: only the manifest says its number is taken.
+    std::fs::remove_file(recovery.join("4.snapshot")).unwrap();
     let path = file(&dir, "notes.md");
 
     let mut editor = launch(&dir, &[&path], &unasked());
@@ -1486,6 +1489,7 @@ fn a_skipped_copy_keeps_its_file_its_entry_and_its_number() {
     editor.on_idle();
     editor.apply_command(Command::Save);
 
+    assert!(!numbers(&editor).contains(&4), "{:?}", numbers(&editor));
     assert_eq!(snapshot_file(&dir, 1).as_deref(), Some("refused"));
     assert_eq!(
         std::fs::read(recovery.join("2.snapshot")).unwrap(),

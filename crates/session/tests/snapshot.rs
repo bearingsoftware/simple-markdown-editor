@@ -362,7 +362,11 @@ fn a_number_is_used_whether_the_manifest_or_only_a_file_holds_it() {
     let dir = TempDir::new().unwrap();
     let recovery = dir.path().join("recovery");
     std::fs::create_dir_all(&recovery).unwrap();
-    std::fs::write(recovery.join("manifest.json"), r#"{"entries":[{"id":3}]}"#).unwrap();
+    std::fs::write(
+        recovery.join("manifest.json"),
+        r#"{"entries":[{"id":3},{"id":9,"path":"relative.md"}]}"#,
+    )
+    .unwrap();
     std::fs::write(recovery.join("5.snapshot"), "orphan").unwrap();
     std::fs::write(recovery.join("7.tmp"), "half written").unwrap();
 
@@ -370,11 +374,11 @@ fn a_number_is_used_whether_the_manifest_or_only_a_file_holds_it() {
     assert_eq!(Vec::from_iter(reader.used_ids()), [5]);
     let _ = reader.read_all();
 
-    // Entry 3 had no file, so reading dropped it.
-    assert_eq!(Vec::from_iter(reader.used_ids()), [5]);
+    // Entry 3 had no file, so reading dropped it. A refused one is kept.
+    assert_eq!(Vec::from_iter(reader.used_ids()), [5, 9]);
     std::fs::write(recovery.join("3.snapshot"), "kept").unwrap();
     let _ = reader.read_all();
-    assert_eq!(Vec::from_iter(reader.used_ids()), [3, 5]);
+    assert_eq!(Vec::from_iter(reader.used_ids()), [3, 5, 9]);
 }
 
 #[test]
