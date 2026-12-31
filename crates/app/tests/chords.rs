@@ -141,12 +141,30 @@ fn text_with_no_key_is_typed_unless_it_is_a_chord_or_a_control() {
     for (control, alt) in [(true, false), (false, true)] {
         assert_eq!(typed_key(none(), Some("a"), control, alt), none());
     }
-    for text in ["", "\r", "\n", "\t", "\u{8}", "\u{7f}", "a\r"] {
+    for text in ["", "\u{8}", "\u{7f}", "\u{1b}", "a\r", "a\t", "\r\n"] {
         assert_eq!(
             typed_key(none(), Some(text), false, false),
             none(),
             "{text:?}"
         );
+    }
+    for (text, named) in [
+        ("\r", NamedKey::Enter),
+        ("\n", NamedKey::Enter),
+        ("\t", NamedKey::Tab),
+    ] {
+        assert_eq!(
+            typed_key(none(), Some(text), false, false),
+            Key::Named(named),
+            "{text:?}"
+        );
+        for (control, alt) in [(true, false), (false, true), (true, true)] {
+            assert_eq!(
+                typed_key(none(), Some(text), control, alt),
+                none(),
+                "{text:?}"
+            );
+        }
     }
     assert_eq!(typed_key(none(), None, false, false), none());
 

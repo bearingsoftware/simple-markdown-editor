@@ -222,8 +222,12 @@ text on such a press into `Key::Character` before any key path reads it, so the 
 Line and dialog fields need no code of their own. Ctrl or Alt alone does not type; both are AltGr.
 
 From winit's source, not yet seen at a window: a character outside the BMP arrives as two presses of
-one surrogate each, neither of which winit can decode, so it is expected to be lost. A sender's
-Enter, Tab or Backspace sent as a Unicode control character does nothing, on purpose.
+one surrogate each, neither of which winit can decode, so it is expected to be lost.
+
+With no modifier held, a lone `\r` or `\n` becomes Enter and a lone `\t` becomes Tab, doing what the
+key does where focus is: dropping them ran the lines of an expansion together. So Enter writes the
+document's own ending, and a sender that sends both `\r` and `\n` for one break gets two. Backspace
+and other control characters are ignored.
 
 ## A stray Win32 call goes in mdedit-menu-win
 
