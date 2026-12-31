@@ -142,3 +142,13 @@ A lone `\r` is left where it is and never chosen (MDEDIT-249).
 
 Removing a fence now finds the closing line from the block's last byte; the old arithmetic could land
 on the line after the block and delete the next block's fence.
+
+## MDEDIT-255: the caret is never inside a character
+
+Commands that worked a caret out by arithmetic could leave it inside `é`, and the next slice at it
+panicked. **`set_selection` moves each end back to the start of its character and inside the buffer**,
+so no command has to be right about that. It does not make the caret the one a user would expect:
+removing a fence works its own out, and block and table commands still approximate.
+
+An offset that is not a caret is not covered. `empty_pair` adds a delimiter's length to one, so it
+reads with `str::get`.
