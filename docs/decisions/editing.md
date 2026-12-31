@@ -145,10 +145,12 @@ on the line after the block and delete the next block's fence.
 
 ## MDEDIT-255: the caret is never inside a character
 
-Commands that worked a caret out by arithmetic could leave it inside `é`, and the next slice at it
-panicked. **`set_selection` moves each end back to the start of its character and inside the buffer**,
+There were two faults. **The crash needed no misplaced caret:** with the caret between `*` and `é`,
+Ctrl+I panicked, because `empty_pair` sliced one delimiter's length past the caret and into the
+`é`. Separately, commands that work a caret out by arithmetic could leave it inside a character,
+where typing was refused. **`set_selection` moves each end back to the start of its character and inside the buffer**,
 so no command has to be right about that. It does not make the caret the one a user would expect:
 removing a fence works its own out, and block and table commands still approximate.
 
-An offset that is not a caret is not covered. `empty_pair` adds a delimiter's length to one, so it
-reads with `str::get`.
+Snapping cannot cover an offset that is not a caret. `empty_pair` adds a delimiter's length to one,
+so it reads with `str::get`.

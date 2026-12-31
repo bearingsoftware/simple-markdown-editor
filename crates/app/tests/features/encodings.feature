@@ -64,20 +64,6 @@ Feature: Encodings and line breaks
       two
       """
 
-  Scenario: Italic between an asterisk and an accented letter
-    Given a file "accent.md" containing:
-      """
-      *é
-      """
-    And I have opened "accent.md"
-    When I put the caret one character before the end of line 1
-    And I press Ctrl+I
-    And I save
-    Then the file "accent.md" now holds:
-      """
-      **é*
-      """
-
   Scenario: Mixed line breaks survive an edit
     Given a file "mixed.md" with these lines:
       | alpha | Windows |

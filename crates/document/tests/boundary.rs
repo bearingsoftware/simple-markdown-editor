@@ -122,6 +122,10 @@ fn removing_a_fence_leaves_the_caret_where_it_was_in_the_code() {
         ("é\n\n```\ncode\n```\n汉\n", 10, "é\n\ncode\n汉\n", 6),
         // On the closing line: where that line stood.
         ("é\n\n```\ncode\n```\n汉\n", 15, "é\n\ncode\n汉\n", 9),
+        // The same with more after it, so that the end of the buffer cannot hide a wrong answer.
+        ("é\n\n```\ncode\n```\nabc\n", 15, "é\n\ncode\nabc\n", 9),
+        // Unclosed: the last line is code, so nothing is taken off for it.
+        ("```\nab\ncd", 9, "ab\ncd", 5),
     ];
     for (source, caret, expected, after) in cases {
         let mut doc = selecting(source, caret, caret);
