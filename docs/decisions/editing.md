@@ -163,7 +163,6 @@ line disappears. `Document::fit_endings` rewrites the ending being inserted, for
 and paste. Where removing a line would bring the two together, the `\r`s before it become `\n`: the
 one case where a surviving line's ending changes. Backspace and Delete are as MDEDIT-244 left them.
 
-
 ## MDEDIT-255: the caret is never inside a character
 
 There were two faults. **The crash needed no misplaced caret:** with the caret between `*` and `é`,
