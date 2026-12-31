@@ -282,29 +282,25 @@ impl Workspace {
     }
 
     /// Keeps `stored` out of the fresh numbers, and renumbers any tab already holding one of them.
-    /// Returns each change as `(old, new)`.
-    pub fn reserve_snapshot_ids(
-        &mut self,
-        stored: impl IntoIterator<Item = u64>,
-    ) -> Vec<(u64, u64)> {
+    /// Call before anything is stored under a tab's number.
+    pub fn reserve_snapshot_ids(&mut self, stored: impl IntoIterator<Item = u64>) {
         self.reserved_snapshot_ids.extend(stored);
-        let mut renumbered = Vec::new();
         for index in 0..self.tabs.len() {
-            let old = self.tabs[index].snapshot_id;
-            if self.reserved_snapshot_ids.contains(&old) {
-                let new = self.take_snapshot_id();
-                self.tabs[index].snapshot_id = new;
-                renumbered.push((old, new));
+            if self
+                .reserved_snapshot_ids
+                .contains(&self.tabs[index].snapshot_id)
+            {
+                self.tabs[index].snapshot_id = self.take_snapshot_id();
             }
         }
-        renumbered
     }
 
-    /// Gives tab `index` the number its recovery copy is already stored under, and returns the one
-    /// it had. `id` must have been reserved, and be adopted by one tab only.
-    pub fn adopt_snapshot_id(&mut self, index: usize, id: u64) -> Option<u64> {
-        let tab = self.tabs.get_mut(index)?;
-        Some(std::mem::replace(&mut tab.snapshot_id, id))
+    /// Gives tab `index` the number its recovery copy is already stored under. `id` must have been
+    /// reserved, and be adopted by one tab only.
+    pub fn adopt_snapshot_id(&mut self, index: usize, id: u64) {
+        if let Some(tab) = self.tabs.get_mut(index) {
+            tab.snapshot_id = id;
+        }
     }
 
     /// Sets how a path chooses a language. Without one, every file is read as Markdown.

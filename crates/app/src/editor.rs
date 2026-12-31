@@ -2113,9 +2113,7 @@ impl<T: TextLayout> Editor<T> {
             crate::log_error!("stored buffer skipped: {reason}");
         }
         // Before any tab is restored or made, so that none is handed a number something is under.
-        for (old, new) in self.workspace.reserve_snapshot_ids(stored) {
-            self.renumber(old, new);
-        }
+        self.workspace.reserve_snapshot_ids(stored);
         if recovered.is_empty() {
             return;
         }
@@ -2138,16 +2136,6 @@ impl<T: TextLayout> Editor<T> {
             crate::log_error!(
                 "recovered {count} unsaved buffer(s) from a previous run that did not exit cleanly"
             );
-        }
-    }
-
-    /// Keeps what is recorded under a tab's number with the tab when the number changes.
-    fn renumber(&mut self, old: u64, new: u64) {
-        if let Some(revision) = self.snapshotted.remove(&old) {
-            self.snapshotted.insert(new, revision);
-        }
-        if let Some(tried) = self.attempted.remove(&old) {
-            self.attempted.insert(new, tried);
         }
     }
 
@@ -2233,9 +2221,7 @@ impl<T: TextLayout> Editor<T> {
             crate::log_error!("could not restore a recovered buffer: {error}");
             return None;
         }
-        if let Some(old) = self.workspace.adopt_snapshot_id(index, entry.id) {
-            self.renumber(old, entry.id);
-        }
+        self.workspace.adopt_snapshot_id(index, entry.id);
         // It has a copy, which the next beat brings up to date with the tab's path and stamp.
         self.snapshotted.insert(entry.id, STALE);
         Some(index)

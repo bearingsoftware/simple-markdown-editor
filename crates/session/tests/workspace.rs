@@ -1151,11 +1151,11 @@ fn a_reserved_number_is_taken_from_its_holder_and_never_handed_out() {
     workspace.add_untitled();
     workspace.add_untitled();
 
-    let renumbered = workspace.reserve_snapshot_ids([0, 2, 3, u64::MAX]);
+    workspace.reserve_snapshot_ids([0, 2, 3, u64::MAX]);
 
-    assert_eq!(renumbered, [(2, 4)]);
-    assert_eq!(workspace.adopt_snapshot_id(1, u64::MAX), Some(4));
-    assert_eq!(workspace.adopt_snapshot_id(9, 2), None);
+    assert_eq!(workspace.tabs()[1].snapshot_id(), 4);
+    workspace.adopt_snapshot_id(1, u64::MAX);
+    workspace.adopt_snapshot_id(9, 2);
     workspace.add_untitled();
     let ids: Vec<u64> = workspace
         .tabs()
