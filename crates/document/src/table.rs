@@ -131,14 +131,9 @@ impl Table {
         self.row_spans.get(row).copied()
     }
 
-    /// Keeps the line endings in step with a row inserted at `at`, beside row `beside`.
-    fn add_ending(&mut self, at: usize, beside: usize, fallback: &'static str) {
-        let ending = self
-            .endings
-            .get(line_of(beside))
-            .copied()
-            .filter(|ending| !ending.is_empty())
-            .unwrap_or(fallback);
+    /// Keeps the line endings in step with a row inserted at `at`. `ending` is that of the row it
+    /// was added beside, which is the caret's.
+    fn add_ending(&mut self, at: usize, ending: &'static str) {
         let line = line_of(at);
         let length = self.endings.len();
         match self.endings.last_mut() {
@@ -344,7 +339,7 @@ impl Document {
 
         let at = if below || row == 0 { row + 1 } else { row };
         table.rows.insert(at, vec![String::new(); table.columns()]);
-        table.add_ending(at, row, self.ending_at(self.selection().head()));
+        table.add_ending(at, self.ending_at(self.selection().head()));
         self.rewrite(&table)
     }
 
