@@ -423,6 +423,7 @@ try {
         # A blank page holds its background, the caret line and the caret: at most 4 colours. The
         # trial's first run had 342 in this area with the text drawn, anti-aliasing making the
         # shades. 32 is far from both.
+        $drawnAbove = 32
         [void](Step 'drawn' {
             $fitted = Set-WorkArea $hwnd
             $script:screen = 0
@@ -431,7 +432,7 @@ try {
                 [void](Wait-Until 20 'drawn text' {
                     $script:screen = Save-Shot $hwnd 'opened'
                     $script:printed = Save-Shot $hwnd 'opened-printed' -Printed
-                    $script:screen -gt 32 -and $script:printed -gt 32
+                    $script:screen -gt $drawnAbove -and $script:printed -gt $drawnAbove
                 })
             }
             catch { throw "$($_.Exception.Message); $fitted; document area: $script:screen colours on screen, $script:printed by PrintWindow" }
@@ -521,7 +522,11 @@ try {
             $result.probes.Add($probe)
             Write-Host "probe $($probe.name): $($probe.outcome), restored $($probe.restored) $($probe.detail)"
 
-            [void](Step 'drawn-after' { "$(Save-Shot $hwnd 'typed') distinct colours in the document area" })
+            [void](Step 'drawn-after' {
+                $colours = Save-Shot $hwnd 'typed'
+                if ($colours -le $drawnAbove) { throw "only $colours distinct colours in the document area" }
+                "$colours distinct colours in the document area"
+            })
         } elseif ((Read-Document).hex -ceq [Convert]::ToHexString($utf8.GetBytes($original)) -and -not [Win]::Title($hwnd).Contains($dot)) {
             # Nothing arrived at all. Posted messages bypass the input queue and focus, so this is weaker
             # evidence; it is reported under its own step names and never makes the run pass.
