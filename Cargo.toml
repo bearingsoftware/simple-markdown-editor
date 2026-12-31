@@ -31,7 +31,7 @@ repository = "https://github.com/bearingsoftware/simple-markdown-editor"
 
 [workspace.dependencies]
 pulldown-cmark = { version = "0.13.4", default-features = false }
-ropey = { version = "1.6.1", default-features = false, features = ["simd"] }
+ropey = { version = "1.6.1", default-features = false, features = ["cr_lines", "simd"] }
 thiserror = "2"
 # Unicode word boundaries, for double-click and eventually Ctrl+arrows and MDEDIT-50. Pure Rust,
 # no build script, MIT/Apache — see `Document::word_at` for why the alternative was rejected.

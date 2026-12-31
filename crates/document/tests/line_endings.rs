@@ -6,7 +6,7 @@
 
 use mdedit_document::format::{Block, Inline};
 use mdedit_document::{Document, Selection};
-use mdedit_offsets::ByteOffset;
+use mdedit_offsets::{ByteOffset, ByteSpan};
 use proptest::prelude::*;
 
 type Command = fn(&mut Document) -> bool;
@@ -58,6 +58,9 @@ fn a_fence_is_written_with_the_ending_around_it() {
             // Each fence line follows the line it is written beside.
             ("^a\r\nb^\n", "```\r\na\r\nb\n```\n"),
             ("^", "```\n\n```\n"),
+            ("a\rb^\rc\r", "a\r```\rb\r```\rc\r"),
+            ("a\rb^", "a\r```\rb\r```\r"),
+            ("a\rb^\nc\n", "a\r```\nb\n```\nc\n"),
         ],
     );
 }
@@ -72,6 +75,11 @@ fn a_fence_is_removed_with_its_own_lines() {
             ("```\r\nx^\n```\ny\r\n", "x\ny\r\n"),
             ("```\r\nx^\r\n```", "x\r\n"),
             ("```\r\nx^\r\n\r\n", "x\r\n\r\n"),
+            ("```\rx^\r```\ry\r", "x\ry\r"),
+            ("```\rx^\r```", "x\r"),
+            // The empty line after would join the `\r` before the removed line.
+            ("```\rx^\r```\n\ny", "x\n\ny"),
+            ("a\r```\n\nx^\n```\n", "a\n\nx\n"),
         ],
     );
 }
@@ -102,8 +110,10 @@ fn a_rule_is_written_with_the_ending_around_it() {
             ("a\r\n^\r\n", "a\r\n\r\n---\r\n"),
             ("a\n^\r\n", "a\n\r\n---\r\n"),
             ("a^\r\n\r\nb\r\n", "a\r\n\r\n---\r\n\r\nb\r\n"),
-            // A lone `\r` is not a line break here, and stays where it was.
-            ("a^\rb\r\n", "a\rb\r\n\r\n---\r\n"),
+            ("a^\rb\r\n", "a\r\r---\r\rb\r\n"),
+            ("a^\rb\r", "a\r\r---\r\rb\r"),
+            ("a\r^\r", "a\r\r---\r"),
+            ("x\ra^", "x\ra\r\r---\r"),
         ],
     );
 }
@@ -133,6 +143,10 @@ fn a_new_table_is_written_with_the_ending_around_it() {
                 "a\r\n\r\n^",
                 "a\r\n\r\n|     |     |\r\n| --- | --- |\r\n|     |     |\r\n",
             ),
+            (
+                "a^\rb\r",
+                "a\r\r|     |     |\r| --- | --- |\r|     |     |\r\rb\r",
+            ),
             // Both used to slice the rope inside the character.
             ("é^\n", "é\n\n|     |     |\n| --- | --- |\n|     |     |\n"),
             (
@@ -153,6 +167,8 @@ fn a_setext_heading_keeps_its_last_ending() {
             ("Ti^tle\n===\r\nx\n", "## Title\r\nx\n"),
             ("One\r\nTw^o\r\n---\r\n", "## One Two\r\n"),
             ("Ti^tle\r\n===", "## Title"),
+            ("Ti^tle\r===\rx\r", "## Title\rx\r"),
+            ("One\rTw^o\r---\r", "## One Two\r"),
         ],
     );
 }
@@ -165,34 +181,49 @@ fn line_prefixes_leave_every_ending_alone() {
             ("^a\nb^\n", "- a\n- b\n"),
             ("^a\r\nb^\r\n", "- a\r\n- b\r\n"),
             ("^a\r\nb^\n", "- a\r\n- b\n"),
+            ("^a\rb^\r", "- a\r- b\r"),
+            // Removing all a line holds must not leave its `\n` against the `\r` before.
+            ("a\r\r- ^\nb\n", "a\n\n\nb\n"),
         ],
     );
     check(
         |doc| doc.set_block(Block::Ordered),
-        &[("^a\r\nb^\r\n", "1. a\r\n2. b\r\n")],
+        &[
+            ("^a\r\nb^\r\n", "1. a\r\n2. b\r\n"),
+            ("^a\rb^\r", "1. a\r2. b\r"),
+        ],
     );
     check(
         |doc| doc.set_block(Block::Task),
-        &[("^a\r\nb^\n", "- [ ] a\r\n- [ ] b\n")],
+        &[
+            ("^a\r\nb^\n", "- [ ] a\r\n- [ ] b\n"),
+            ("^a\rb^\r", "- [ ] a\r- [ ] b\r"),
+        ],
     );
     check(
         |doc| doc.set_block(Block::Heading(1)),
-        &[("a^\r\nb\r\n", "# a\r\nb\r\n")],
+        &[("a^\r\nb\r\n", "# a\r\nb\r\n"), ("a^\rb\r", "# a\rb\r")],
     );
     check(
         Document::toggle_quote,
         &[
             ("^a\r\nb^\n", "> a\r\n> b\n"),
             ("^> a\r\n> b^\r\n", "a\r\nb\r\n"),
+            ("^a\rb^\r", "> a\r> b\r"),
+            ("^> a\r> b^\r", "a\rb\r"),
+            ("a\r> ^\nb\n", "a\n\nb\n"),
         ],
     );
     check(
         Document::toggle_selected_tasks,
-        &[("^- [ ] a\r\n- [ ] b^\n", "- [x] a\r\n- [x] b\n")],
+        &[
+            ("^- [ ] a\r\n- [ ] b^\n", "- [x] a\r\n- [x] b\n"),
+            ("^- [ ] a\r- [ ] b^\r", "- [x] a\r- [x] b\r"),
+        ],
     );
     check(
         |doc| doc.toggle_task(ByteOffset::new(2)),
-        &[("- [ ] a^\r\n", "- [x] a\r\n")],
+        &[("- [ ] a^\r\n", "- [x] a\r\n"), ("- [ ] a^\r", "- [x] a\r")],
     );
 }
 
@@ -203,15 +234,17 @@ fn inline_commands_write_no_ending() {
         &[
             ("a wo^rd\r\n", "a **word**\r\n"),
             ("a **wo^rd**\r\n", "a word\r\n"),
+            ("a wo^rd\r", "a **word**\r"),
+            ("a\r**^**\nb", "a\n\nb"),
         ],
     );
     check(
         |doc| doc.make_link(Some("u")),
-        &[("wo^rd\r\n", "[word](u)\r\n")],
+        &[("wo^rd\r\n", "[word](u)\r\n"), ("wo^rd\r", "[word](u)\r")],
     );
     check(
         |doc| doc.replace_target("![a](b)"),
-        &[("wo^rd\r\n", "![a](b)\r\n")],
+        &[("wo^rd\r\n", "![a](b)\r\n"), ("wo^rd\r", "![a](b)\r")],
     );
 }
 
@@ -221,6 +254,9 @@ const MIXED: &str = "| a   |\r\n| --- |\n| ^c   |\r\n| e   |\n";
 const OPEN: &str = "| a   |\r\n| --- |\n| ^c   |\r\n| e   |";
 const MIXED_E: &str = "| a   |\r\n| --- |\n| c   |\r\n| ^e   |\n";
 const OPEN_E: &str = "| a   |\r\n| --- |\n| c   |\r\n| ^e   |";
+
+const CR: &str = "| a   |\r| --- |\r| ^c   |\r| e   |\r";
+const CR_OPEN_E: &str = "| a   |\r| --- |\r| c   |\r| ^e   |";
 
 #[test]
 fn a_new_row_takes_the_ending_of_the_row_beside_it() {
@@ -239,6 +275,11 @@ fn a_new_row_takes_the_ending_of_the_row_beside_it() {
             // Below the header is below the delimiter, beside the header.
             ("| ^a   |\n| --- |\r\n", "| a   |\n| --- |\r\n|     |\n"),
             ("| ^a   |\r\n| --- |", "| a   |\r\n| --- |\r\n|     |"),
+            (CR, "| a   |\r| --- |\r| c   |\r|     |\r| e   |\r"),
+            (CR_OPEN_E, "| a   |\r| --- |\r| c   |\r| e   |\r|     |"),
+            ("| ^a   |\r| --- |", "| a   |\r| --- |\r|     |"),
+            // The new row is beside the header, but its `\r` would join the empty line's `\n`.
+            ("| ^a   |\r| --- |\n\nb", "| a   |\r| --- |\n|     |\n\nb"),
         ],
     );
     check(
@@ -247,6 +288,7 @@ fn a_new_row_takes_the_ending_of_the_row_beside_it() {
             (MIXED, "| a   |\r\n| --- |\n|     |\r\n| c   |\r\n| e   |\n"),
             (MIXED_E, "| a   |\r\n| --- |\n| c   |\r\n|     |\n| e   |\n"),
             (OPEN_E, "| a   |\r\n| --- |\n| c   |\r\n|     |\r\n| e   |"),
+            (CR, "| a   |\r| --- |\r|     |\r| c   |\r| e   |\r"),
         ],
     );
 }
@@ -263,6 +305,12 @@ fn a_deleted_row_takes_only_its_own_ending() {
             (OPEN, "| a   |\r\n| --- |\n| e   |"),
             (OPEN_E, "| a   |\r\n| --- |\n| c   |"),
             ("| a   |\r\n| --- |\n| ^c   |", "| a   |\r\n| --- |"),
+            (CR, "| a   |\r| --- |\r| e   |\r"),
+            (CR_OPEN_E, "| a   |\r| --- |\r| c   |"),
+            (
+                "| a   |\r| --- |\r| c   |\r| ^e   |\n\nb",
+                "| a   |\r| --- |\r| c   |\n\nb",
+            ),
         ],
     );
 }
@@ -288,17 +336,29 @@ fn a_column_edit_keeps_every_rows_ending() {
     );
     check(
         |doc| doc.insert_table_column(false),
-        &[(
-            MIXED,
-            "|     | a   |\r\n| --- | --- |\n|     | c   |\r\n|     | e   |\n",
-        )],
+        &[
+            (
+                MIXED,
+                "|     | a   |\r\n| --- | --- |\n|     | c   |\r\n|     | e   |\n",
+            ),
+            (
+                CR,
+                "|     | a   |\r| --- | --- |\r|     | c   |\r|     | e   |\r",
+            ),
+        ],
     );
     check(
         Document::delete_table_column,
-        &[(
-            "| a   | b   |\r\n| --- | --- |\n| ^c   | d   |\r\n",
-            "| b   |\r\n| --- |\n| d   |\r\n",
-        )],
+        &[
+            (
+                "| a   | b   |\r\n| --- | --- |\n| ^c   | d   |\r\n",
+                "| b   |\r\n| --- |\n| d   |\r\n",
+            ),
+            (
+                "| a   | b   |\r| --- | --- |\r| ^c   | d   |\r",
+                "| b   |\r| --- |\r| d   |\r",
+            ),
+        ],
     );
 }
 
@@ -315,19 +375,10 @@ fn a_deleted_table_takes_its_whole_last_ending() {
             ("x\r\n\r\n| ^a |\n| - |\r\n", "x\r\n\r\n"),
             ("| ^a |\r\n| - |", ""),
             ("| ^a |\n| - |\r", ""),
+            ("x\r\r| ^a |\r| - |\r\ry\r", "x\r\r\ry\r"),
+            // The empty line after would join the `\r` before the table.
+            ("x\r\r| ^a |\r| - |\n\ny", "x\n\n\ny"),
         ],
-    );
-}
-
-/// A lone `\r` is MDEDIT-249's, but a row edit must not swallow the one after a table.
-#[test]
-fn a_lone_cr_after_a_table_is_left_there() {
-    check(
-        |doc| doc.insert_table_row(true),
-        &[(
-            "| a   |\n| --- |\n| ^c   |\r",
-            "| a   |\n| --- |\n| c   |\n|     |\r",
-        )],
     );
 }
 
@@ -410,6 +461,71 @@ proptest! {
     }
 }
 
+/// Lines of every construct, each then ended any of the three ways.
+const LINES: &[&str] = &[
+    "para é",
+    "a **b** `c`",
+    "Title",
+    "===",
+    "---",
+    "- one",
+    "- [ ] two",
+    "- ",
+    "> quoted",
+    "> ",
+    "```",
+    "code",
+    "| a | b |",
+    "|---|---|",
+    "| c | d |",
+    "****",
+    "",
+];
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(4096))]
+
+    /// No command panics whatever ends the lines, and one undo puts every byte back. In a file of
+    /// lone `\r`s none writes an `\n`.
+    #[test]
+    fn any_mix_of_endings_survives_every_command(
+        lines in prop::collection::vec(
+            (prop::sample::select(LINES), prop::sample::select(&["\n", "\r\n", "\r", ""][..])),
+            1..8,
+        ),
+        only_cr in any::<bool>(),
+        anchor in any::<prop::sample::Index>(),
+        head in any::<prop::sample::Index>(),
+        collapsed in any::<bool>(),
+        command in 0..COMMANDS.len(),
+    ) {
+        let source: String = lines
+            .iter()
+            .map(|(line, ending)| format!("{line}{}", if only_cr { "\r" } else { ending }))
+            .collect();
+        let offsets: Vec<usize> = (0..=source.len())
+            .filter(|&at| source.is_char_boundary(at))
+            .collect();
+        let head = ByteOffset::new(*head.get(&offsets));
+        let anchor = if collapsed { head } else { ByteOffset::new(*anchor.get(&offsets)) };
+        let mut doc = Document::from(source.as_str());
+        doc.set_selection(Selection::new(anchor, head));
+
+        let changed = COMMANDS[command](&mut doc);
+
+        if only_cr {
+            prop_assert!(!doc.to_string().contains('\n'), "{:?}", doc.to_string());
+        }
+        for end in [doc.selection().anchor(), doc.selection().head()] {
+            prop_assert!(!inside_crlf(&doc.to_string(), end));
+        }
+        if changed {
+            prop_assert!(doc.undo());
+        }
+        prop_assert_eq!(doc.to_string(), source);
+    }
+}
+
 /// The clamp is to the end of the last row, not past its ending.
 #[test]
 fn deleting_the_last_row_leaves_the_caret_on_the_one_before() {
@@ -438,5 +554,23 @@ fn table_commands_split_rows_at_a_lone_cr() {
         assert_eq!(doc.table_at(ByteOffset::ZERO).unwrap().rows.len(), 4);
         assert!(doc.undo());
         assert_eq!(doc.to_string(), source.replace('^', ""));
+    }
+}
+
+/// The one seam no command reaches: a single ending written over text that has a `\r` before it
+/// and an `\n` after it.
+#[test]
+fn an_ending_never_joins_the_one_beside_it() {
+    for (source, span, text, wanted) in [
+        ("a\rb", (2, 2), "\n\n", "\r\r"),
+        ("a\nb", (1, 1), "x\r\r", "x\n\n"),
+        ("a\rx\nb", (2, 3), "\r", "\r\n"),
+        ("a\rx\nb", (2, 3), "\n", "\r\n"),
+        ("a\r\nb", (3, 3), "\n", "\n"),
+        ("a\rb", (2, 2), "y\n", "y\n"),
+    ] {
+        let doc = Document::from(source);
+        let span = ByteSpan::new(ByteOffset::new(span.0), ByteOffset::new(span.1));
+        assert_eq!(doc.fit_endings(span, text), wanted, "{source:?} {text:?}");
     }
 }

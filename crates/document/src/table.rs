@@ -432,16 +432,12 @@ impl Document {
         let Some(table) = self.table_at(self.selection().head()) else {
             return false;
         };
-        let mut ending = self.ending_after(table.span.end()).len();
-        // A lone `\r` ends the last row too, and goes with it.
-        if ending == 0 && self.rope().bytes_at(table.span.end().get()).next() == Some(b'\r') {
-            ending = 1;
-        }
+        let ending = self.ending_after(table.span.end()).len();
         let end = ByteOffset::new(table.span.end().get() + ending);
         let span = ByteSpan::new(table.span.start(), end);
 
         self.transact(|doc| {
-            let ok = doc.replace(span, "").is_ok();
+            let ok = doc.remove_lines(span);
             if ok {
                 doc.set_selection(crate::Selection::caret(span.start()));
             }
@@ -461,6 +457,7 @@ impl Document {
             table.span.start(),
             ByteOffset::new(table.span.end().get() + following),
         );
+        let rendered = self.fit_endings(span, &rendered);
         let last = table.endings.last().map_or(0, |ending| ending.len());
 
         self.transact(|doc| {

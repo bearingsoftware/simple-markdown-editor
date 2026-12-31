@@ -14,6 +14,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use mdedit_app::config::Config;
 use mdedit_app::editor::Editor;
 use mdedit_app::field::Press;
 use mdedit_app::hit;
@@ -161,11 +162,6 @@ fn every_ending_behaves_as_lf_does() {
     for lines in documents() {
         let lf = join(&lines, &["\n"]);
         for endings in ENDINGS {
-            // Not yet right in a lone CR file, beyond the caret: `view::fence_of` and the table's
-            // row spans split on `\n` alone.
-            if endings == ["\r"] && (lines[0] == "```" || lines[0].starts_with('|')) {
-                continue;
-            }
             let other = join(&lines, endings);
             for plain in [false, true] {
                 let mut expected = editor(&lf, plain);
@@ -389,4 +385,113 @@ fn right_and_delete_take_a_lone_cr_alone() {
     place(&mut editor, 3);
     editor.press_delete();
     assert_eq!(editor.document().to_string(), "onetwo");
+}
+
+/// Every quad of a frame with the gutter on and the fence's colours in.
+fn frame(editor: &mut Editor<Grid>) -> Vec<([f32; 4], [f32; 4])> {
+    editor.build_frame(WIDTH, HEIGHT, 1.0);
+    editor.await_highlights(Duration::from_secs(30));
+    editor
+        .build_frame(WIDTH, HEIGHT, 1.0)
+        .iter()
+        .map(|quad| (quad.rect, quad.colour))
+        .collect()
+}
+
+fn numbered(text: &str) -> Editor<Grid> {
+    let mut editor = Editor::new(text, Grid::new());
+    editor.with_config(Config {
+        line_numbers: true,
+        ..Config::default()
+    });
+    editor
+}
+
+const DOCUMENT: [&str; 14] = [
+    "# Head",
+    "",
+    "```rust",
+    "// a comment",
+    "let x = 1;",
+    "```",
+    "",
+    "| a | b |",
+    "| - | - |",
+    "| c | d |",
+    "",
+    "> quoted",
+    "- item",
+    "last",
+];
+
+/// The gutter, the fence and the table are drawn as the LF file draws them (MDEDIT-249).
+#[test]
+fn a_lone_cr_file_draws_as_the_lf_file_does() {
+    let mut expected = numbered(&DOCUMENT.join("\n"));
+    let mut found = numbered(&DOCUMENT.join("\r"));
+    assert_eq!(frame(&mut found), frame(&mut expected));
+}
+
+/// Go to Line, a triple click there and Down through everything after it (MDEDIT-249).
+#[test]
+fn a_lone_cr_file_counts_the_lines_the_lf_file_has() {
+    for line in 1..=DOCUMENT.len() {
+        let mut expected = numbered(&DOCUMENT.join("\n"));
+        let mut found = numbered(&DOCUMENT.join("\r"));
+        for editor in [&mut expected, &mut found] {
+            editor.build_frame(WIDTH, HEIGHT, 1.0);
+            editor.apply_chord("g", false);
+            editor.press_find(&Press::Text(line.to_string()), false);
+            assert!(editor.go_to_line());
+        }
+        assert_eq!(ends(&found), ends(&expected), "go to line {line}");
+
+        // Fresh editors, because the Go to Line box has a caret of its own.
+        let at = ends(&found).1;
+        let mut expected = numbered(&DOCUMENT.join("\n"));
+        let mut found = numbered(&DOCUMENT.join("\r"));
+        let mut clicked = Vec::new();
+        for editor in [&mut expected, &mut found] {
+            place(editor, at);
+            let Some((x, top)) = caret_point(editor) else {
+                continue;
+            };
+            let now = Instant::now() + Duration::from_secs(10);
+            for _ in 0..3 {
+                editor.click_at_time(x + 1.0, top + 4.0, now);
+            }
+            editor.release_left();
+            clicked.push(ends(editor));
+        }
+        assert_eq!(clicked.first(), clicked.last(), "triple click on {line}");
+
+        for step in 0..DOCUMENT.len() {
+            for editor in [&mut expected, &mut found] {
+                let head = ends(editor).1;
+                make(editor, Gesture::Down, head);
+            }
+            assert_eq!(ends(&found), ends(&expected), "down {step} from {line}");
+        }
+    }
+}
+
+/// Enter in a mostly-CR file writes `\r`, which in front of an `\n` would be no new line at all.
+#[test]
+fn enter_and_paste_never_join_two_endings_into_one() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("mixed.md");
+    std::fs::write(&path, "a\rb\rc\nd").unwrap();
+    let mut workspace = Workspace::new();
+    workspace.add(path);
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
+    editor.build_frame(WIDTH, HEIGHT, 1.0);
+
+    place(&mut editor, 5);
+    editor.insert_newline();
+    assert_eq!(editor.document().to_string(), "a\rb\rc\n\nd");
+
+    place(&mut editor, 2);
+    editor.insert_text("\nx");
+    assert_eq!(editor.document().to_string(), "a\r\rxb\rc\n\nd");
 }

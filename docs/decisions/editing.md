@@ -122,14 +122,14 @@ of the pair**, in `set_selection` and after an edit, so a restored session, or a
 a `\r` and a `\n` together, cannot leave the caret there. Both are needed: without the steps, Right
 would be moved back to where it started.
 
-Still LF-only for a lone `\r`: ropey's line count (line numbers, Go to Line, triple-click),
-`view::fence_of` and a table's row spans.
+A lone `\r` was still not a line to ropey's line count, `view::fence_of` or a table's row spans;
+MDEDIT-249 changed that.
 
 ## MDEDIT-248: new text takes the ending around it, not the file's
 
 The formatting and table commands wrote `\n` into CRLF files. `Document::ending_at` now picks the
 ending: that of the line holding the edit, else the line before, else `\n`. There is no case for the
-line after: the rope breaks at `\n` alone, so a line with no ending is the last one.
+line after: a line with no ending is the last one.
 
 **Neighbours, not a majority**, so an edit in a mixed file matches what is beside it, and
 `mdedit-document` does not need the file's format from `mdedit-file`. Enter still writes the file's
@@ -138,10 +138,31 @@ own ending (MDEDIT-59).
 **A table edit keeps each surviving row's ending**, the delimiter row's included. A new row takes the
 ending of the row it was added beside. A table that ended without a line break still does.
 
-A lone `\r` is left where it is and never chosen (MDEDIT-249).
+A lone `\r` is a line's ending like the others, so new text in a CR file is written with it
+(MDEDIT-249).
 
 Removing a fence now finds the closing line from the block's last byte; the old arithmetic could land
 on the line after the block and delete the next block's fence.
+
+## MDEDIT-249: a lone `\r` ends a line everywhere
+
+The parser ends a line at a lone `\r`, and the table model did not, so Insert Row and Delete Row on a
+CR file panicked. The model now splits with `ending::lines_inclusive`, and a row or column the split
+does not have refuses the command.
+
+ropey's `cr_lines` feature is on, so the gutter, Go to Line and `source_line` count the same lines
+(not `unicode_lines`: U+2028 and form feed stay ordinary characters). Measured on 10 MB: building the
+rope is unchanged at 18.6 ms; 100,000 one-character edits went from 265 ms to 289 ms.
+
+Two parsers knew only `\n`. pulldown-cmark read a CR file's backtick fence as prose, so `markers` hands
+it a copy with each lone `\r` written `\n`, byte for byte. syntect coloured a whole CR fence as one line,
+and `highlight` does the same for it.
+
+**No edit makes one ending of two.** An `\r` written or left in front of an `\n` is a `\r\n`, and a
+line disappears. `Document::fit_endings` rewrites the ending being inserted, for the commands, Enter
+and paste. Where removing a line would bring the two together, the `\r`s before it become `\n`: the
+one case where a surviving line's ending changes. Backspace and Delete are as MDEDIT-244 left them.
+
 
 ## MDEDIT-255: the caret is never inside a character
 

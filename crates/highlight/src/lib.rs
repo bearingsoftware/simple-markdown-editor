@@ -170,6 +170,13 @@ pub fn highlight_within(info: &str, code: &str, max_work: u64) -> Option<Vec<(By
         return Some(Vec::new());
     }
 
+    // A lone `\r` ends a line too, and syntect knows only `\n`. Each is one byte, so no span moves.
+    let code = code
+        .split("\r\n")
+        .map(|part| part.replace('\r', "\n"))
+        .collect::<Vec<_>>()
+        .join("\r\n");
+
     let mut state = ParseState::new(syntax);
     let mut stack = ScopeStack::new();
     let mut spans: Vec<(ByteSpan, Token)> = Vec::new();

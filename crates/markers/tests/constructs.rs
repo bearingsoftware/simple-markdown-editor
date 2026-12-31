@@ -231,3 +231,17 @@ fn multibyte_characters_are_never_split() {
         }
     }
 }
+
+/// pulldown-cmark alone reads a lone `\r` file's backtick fence as prose (MDEDIT-249).
+#[test]
+fn a_lone_cr_file_has_the_blocks_the_lf_file_has() {
+    let lf = "```rust\nlet x = 1;\n```\n\ny\n\n```\nz\n```\n";
+    let blocks = |source: &str| {
+        mdedit_markers::analyze(source)
+            .blocks
+            .iter()
+            .map(|block| (block.kind(), block.span()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(blocks(&lf.replace('\n', "\r")), blocks(lf));
+}

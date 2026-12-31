@@ -3,6 +3,7 @@
 //! Works on a per-byte scratch array rather than by merging ranges, because tiling then holds by
 //! construction: every byte is written at most once per pass and read exactly once at the end.
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 use mdedit_offsets::{BlockId, ByteOffset, ByteSpan};
@@ -188,6 +189,18 @@ fn closes_block(tag: TagEnd) -> bool {
     )
 }
 
+/// `source` with every `\r` that is not half of a `\r\n` written as `\n`.
+fn lone_cr_as_lf(source: &str) -> Cow<'_, str> {
+    if !source.contains('\r') {
+        return Cow::Borrowed(source);
+    }
+    let pieces: Vec<String> = source
+        .split("\r\n")
+        .map(|piece| piece.replace('\r', "\n"))
+        .collect();
+    Cow::Owned(pieces.join("\r\n"))
+}
+
 /// Collects construct ranges and the content ranges that will be subtracted from them.
 fn walk(source: &str, options: Options) -> Walk {
     // Reserving up front matters more than it looks: on a 310 KiB document these reach five figures,
@@ -201,7 +214,12 @@ fn walk(source: &str, options: Options) -> Walk {
     let mut blocks: Vec<Block> = Vec::new();
     let mut depth: u16 = 0;
 
-    for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
+    // pulldown-cmark looks for `\n` alone when it checks a backtick fence's opening line, so a lone
+    // `\r` file's fences read as prose (MDEDIT-249). It is given `\n`s: each is one byte, so every
+    // range still addresses `source`, which is what everything below reads.
+    let parsed = lone_cr_as_lf(source);
+
+    for (event, range) in Parser::new_ext(&parsed, options).into_offset_iter() {
         match event {
             Event::Start(tag) => {
                 if matches!(tag, Tag::Item) {
