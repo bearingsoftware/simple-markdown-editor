@@ -3,7 +3,8 @@
 MDEDIT-236, measured 2026-12-30 and 31. **The answer is yes, with limits.** A hosted `windows-latest`
 runner installed the editor, opened a file in a real window, took `SendInput` keystrokes, saved on
 Ctrl+S with the expected bytes, closed with exit code 0 and uninstalled. In the second and third runs
-every required step passed in all 20 jobs.
+every required step passed in all 20 jobs. Only those two runs show that text reached the screen when
+the file opened: the first run's check of that was passed by the taskbar.
 
 **In the first run all 20 jobs failed**, on one step: typing `é`. The keystroke was sent as
 `VK_PACKET`; winit delivers the character in `KeyEvent.text`, and the editor read only `logical_key`,
@@ -54,13 +55,18 @@ The editor does not report which adapter wgpu chose. "WARP" rests on its process
 
 ## What changed in the driver
 
-The first driver had two weaknesses, neither of which changed a result.
+The first driver had two weaknesses.
 
-- **Its "drawn" check proved little.** The editor opens 900x700, which did not fit the desktop: the
-  taskbar covered the status bar and was inside the screen capture. The check passed on more than 16
-  colours, which the taskbar could supply by itself. Later runs fit the window to the work area
-  (client 1008x661) and count colours in the document area only, above 32, both on screen and through
-  `PrintWindow`. All 40 found 342 both ways, with the two images byte-identical.
+- **Its "drawn" check did not show that the editor had drawn.** The editor opens 900x700, which did not
+  fit the desktop: the taskbar covered the status bar and was inside the screen capture. The check
+  passed on more than 16 colours anywhere in that capture. In 19 of the 20 jobs the capture held no
+  editor at all above the taskbar, only white and black (2 colours in the document area, rows 78 to
+  460); job 10 alone showed the text. So all 20 "drawn" passes of the first run are void as evidence.
+  `PrintWindow`, taken just after, had the text in 20 of 20 (342 colours in the document area), and so
+  did the screen capture taken after typing. Later runs fit the window to the work area (client
+  1008x661) and count colours in the document area only, above 32, both on screen and through
+  `PrintWindow`, polling until both pass. All 40 found 342 both ways, with the two images
+  byte-identical.
 - **It did not record what it read**, which left the note below unexplained. It now records every read,
   takes its comparison read before sending input, and shares delete access so that a read cannot block
   the editor's rename.
@@ -68,6 +74,10 @@ The first driver had two weaknesses, neither of which changed a result.
 The later driver also requires `x`, CR, `y` as Unicode input to arrive with the file's CRLF, and from
 the third run `p`, TAB, `q` with its tab. The emoji probe sends the two surrogates, then a real `z` so
 that a save containing it proves they were handled. Nothing was inserted in any job.
+
+**After the third run**, the capture taken after typing (`drawn-after`) was made to fail at or below
+the same 32 colours; until then it only reported a number. No run has executed that assertion. The
+recorded figures, 346 in all of run two and 347 in all of run three, would have passed it.
 
 ## Time per step
 
@@ -80,7 +90,7 @@ p50 / max in milliseconds, from the result files.
 | start the process | 11 / 15 | 12 / 14 | 12 / 15 |
 | window with the expected title | 386 / 919 | 396 / 706 | 387 / 456 |
 | bring to the front | 9 / 12 | 9 / 12 | 10 / 13 |
-| drawn: captures and colour count | 1350 / 3436 | 1778 / 2285 | 1753 / 2165 |
+| drawn: captures and colour count (first run: proves nothing on screen) | 1350 / 3436 | 1778 / 2285 | 1753 / 2165 |
 | type `Run 42 ` | 82 / 139 | 80 / 95 | 77 / 94 |
 | Ctrl+S until the bytes match | 15 / 673 | 35 / 646 | 34 / 43 |
 | `é`, save | failed at 15 s | 4 / 626 | 4 / 75 |
@@ -125,9 +135,9 @@ If jobs were independent, no failure in n puts the per-job failure rate below th
 
 | steps | clean jobs | rate below |
 | --- | --- | --- |
-| all the first driver had except `é` | 60 | 5% |
-| `é` with the fix, line break | 40 | 7% |
-| tab | 20 | 14% |
+| install, launch, window, front, type, save, close, uninstall | 60 | 4.9% |
+| text drawn on screen, `é` with the fix, line break | 40 | 7.2% |
+| tab | 20 | 13.9% |
 
 A 5% flake still produces 60 clean jobs about one time in 22. Showing a rate under 1% takes about 300.
 
@@ -141,6 +151,12 @@ update, a busy day, or an event that depends on the time, such as a notification
 its title, keyboard input and chords, Unicode input within the Basic Multilingual Plane, the saved
 bytes, a normal close and its exit code, and "something was drawn" through `PrintWindow`, which captures
 the window alone. Fit the window to the work area before clicking anywhere.
+
+**A screen capture can be blank at first while `PrintWindow` is not**, as in the first run. So
+`PrintWindow` shows that the editor rendered a frame, not that anybody could see it. A test that means
+"it is on the screen" has to capture the screen, poll until the document area passes, and fail on a
+timeout; one capture taken as soon as the window appears can fail a working build, and a check that
+counts anything outside the document area can pass a blank one.
 
 **Possible but not measured:** the mouse and hit-testing, menus, dialogs, and opening several files from
 Explorer. Each needs its own trial before it is relied on.
