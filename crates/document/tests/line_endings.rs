@@ -575,3 +575,49 @@ fn an_ending_never_joins_the_one_beside_it() {
         assert_eq!(doc.fit_endings(span, text), wanted, "{source:?} {text:?}");
     }
 }
+
+/// Counted against the same edit made in LF: whatever is written beside a `\r`, an `\n` or both,
+/// no line is lost (MDEDIT-249).
+#[test]
+fn no_run_of_endings_written_over_a_span_loses_a_line() {
+    let lf = |text: &str| text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut texts = vec![String::new()];
+    for _ in 0..3 {
+        let longer: Vec<String> = texts
+            .iter()
+            .flat_map(|text| {
+                ["\r", "\n", "t\r", "t\n"]
+                    .iter()
+                    .map(move |next| format!("{text}{next}"))
+            })
+            .collect();
+        for text in &longer {
+            for (before, after) in [("a\r", "\nb"), ("a\r", "b"), ("a", "\nb")] {
+                for text in [text.clone(), format!("{text}t")] {
+                    let source = format!("{before}XX{after}");
+                    let doc = Document::from(source.as_str());
+                    let span = ByteSpan::new(
+                        ByteOffset::new(before.len()),
+                        ByteOffset::new(before.len() + 2),
+                    );
+                    let found = format!("{before}{}{after}", doc.fit_endings(span, &text));
+                    let wanted = format!("{}{}{}", lf(before), lf(&text), lf(after));
+                    assert_eq!(lf(&found), wanted, "{source:?} {text:?}");
+                }
+            }
+        }
+        texts = longer;
+    }
+}
+
+/// The quote's depth is read off the delimiter row, which a lone `\r` must end too (MDEDIT-249).
+#[test]
+fn a_quoted_tables_rows_leave_out_the_quote_in_a_cr_file() {
+    let cells = |source: &str| {
+        let table = Document::from(source).table_at(ByteOffset::new(4)).unwrap();
+        (0..table.rows.len())
+            .map(|row| table.row_span(row).unwrap().slice(source).to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(cells("> | a |\r> | - |\r> | b |\r"), [" a ", " b "]);
+}

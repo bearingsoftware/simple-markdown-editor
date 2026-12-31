@@ -42,28 +42,30 @@ pub(crate) fn line_body(line: &str) -> &str {
 impl Document {
     /// `text` as it must be written over `span` for none of its endings to join one already there
     /// into a single `\r\n` (MDEDIT-249): an `\n` behind a `\r` is written `\r`, and a `\r` in
-    /// front of an `\n` is written `\n`. One ending with both to meet is written `\r\n`.
+    /// front of an `\n` is written `\n`. Where the text is all endings with both to meet, the last is
+    /// written `\r\n`.
     #[must_use]
     pub fn fit_endings<'a>(&self, span: ByteSpan, text: &'a str) -> Cow<'a, str> {
         let after_cr = self.byte_before(span.start()) == Some(b'\r');
         let ahead_of_lf = self.byte_at(span.end()) == Some(b'\n');
-        let behind_cr_and_before_lf = after_cr && ahead_of_lf;
         let behind_cr = after_cr && text.starts_with('\n');
-        let before_lf = ahead_of_lf && text.ends_with('\r');
-        if !behind_cr && !before_lf {
+        if !behind_cr && !(ahead_of_lf && text.ends_with('\r')) {
             return Cow::Borrowed(text);
-        }
-        if behind_cr_and_before_lf && matches!(text, "\r" | "\n") {
-            return Cow::Borrowed("\r\n");
         }
         let mut text = text.to_owned();
         if behind_cr {
             let run = text.len() - text.trim_start_matches('\n').len();
             text.replace_range(..run, &"\r".repeat(run));
         }
-        if before_lf {
+        // Asked of the text as rewritten: the `\n`s just made `\r`s may be its last too.
+        if ahead_of_lf && text.ends_with('\r') {
             let run = text.len() - text.trim_end_matches('\r').len();
-            text.replace_range(text.len() - run.., &"\n".repeat(run));
+            if after_cr && run == text.len() {
+                // As `\n`s they would join the `\r` behind.
+                text.push('\n');
+            } else {
+                text.replace_range(text.len() - run.., &"\n".repeat(run));
+            }
         }
         Cow::Owned(text)
     }

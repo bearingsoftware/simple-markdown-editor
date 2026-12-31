@@ -161,10 +161,13 @@ Both borrow the source unless it holds a lone `\r`. One `markers` parse of a 1 M
 125,000 lines, in release: 35-37 ms before MDEDIT-249, 45 ms when every source with a `\r` was copied
 line by line, 37-38 ms borrowing.
 
-**No edit makes one ending of two.** An `\r` written or left in front of an `\n` is a `\r\n`, and a
-line disappears. `Document::fit_endings` rewrites the ending being inserted, for the commands, Enter
-and paste. Where removing a line would bring the two together, the `\r`s before it become `\n`: the
-one case where a surviving line's ending changes. Backspace and Delete are as MDEDIT-244 left them.
+**The formatting and table commands, Enter, typing and paste do not make one ending of two.** An `\r`
+written or left in front of an `\n` is a `\r\n`, and a line disappears. `Document::fit_endings`
+rewrites the endings being inserted. Where a command removing a line would bring the two together, the
+`\r`s before it become `\n`: the one case where a surviving line's ending changes.
+
+**Every plain deletion can still join them:** Backspace, Delete, Cut and a replacement with nothing,
+Replace All included, turn `a\rfoo\nb` into `a\r\nb` when `foo` goes. None of them is changed here.
 
 ## MDEDIT-255: the caret is never inside a character
 

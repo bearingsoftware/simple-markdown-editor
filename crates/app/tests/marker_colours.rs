@@ -404,3 +404,11 @@ fn a_closer_indented_four_spaces_does_not_close_the_fence() {
     let (_, body) = fence_in("```\ncode\n    ```\n").expect("a fence");
     assert_eq!(body, "code\n    ```\n");
 }
+
+/// The closing fence is the last line, which a lone `\r` starts too (MDEDIT-249).
+#[test]
+fn a_cr_files_fence_body_stops_before_the_closing_fence() {
+    let source = "```rust\rlet x = 1;\r```\r";
+    let (_, body) = fence_in(source).expect("a fence");
+    assert_eq!(body, "let x = 1;\r");
+}
