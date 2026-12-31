@@ -499,10 +499,11 @@ proptest! {
         collapsed in any::<bool>(),
         command in 0..COMMANDS.len(),
     ) {
-        let source: String = lines
-            .iter()
-            .map(|(line, ending)| format!("{line}{}", if only_cr { "\r" } else { ending }))
-            .collect();
+        let mut source = String::new();
+        for (line, ending) in lines {
+            source.push_str(line);
+            source.push_str(if only_cr { "\r" } else { ending });
+        }
         let offsets: Vec<usize> = (0..=source.len())
             .filter(|&at| source.is_char_boundary(at))
             .collect();

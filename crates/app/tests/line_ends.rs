@@ -390,7 +390,7 @@ fn right_and_delete_take_a_lone_cr_alone() {
 /// Every quad of a frame with the gutter on and the fence's colours in.
 fn frame(editor: &mut Editor<Grid>) -> Vec<([f32; 4], [f32; 4])> {
     editor.build_frame(WIDTH, HEIGHT, 1.0);
-    editor.await_highlights(Duration::from_secs(30));
+    let _ = editor.await_highlights(Duration::from_secs(30));
     editor
         .build_frame(WIDTH, HEIGHT, 1.0)
         .iter()
