@@ -20,8 +20,10 @@ on:
 permissions:
   contents: read
 
+# A later push to a pull request replaces its run. Every other run has a group of its own, so none is
+# cancelled or dropped from the queue and each result on main can be counted.
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -90,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [typing]
+        test: [typing, recovery]
     steps:
       - uses: actions/checkout@v7
 
@@ -101,7 +103,7 @@ jobs:
 
       - name: Test
         shell: pwsh
-        run: ./e2e/windows/${{ matrix.test }}.ps1 -Installer dist\mdedit-0.0.0-e2e-windows-x64-setup.exe -Out out
+        run: ./e2e/windows/${{ matrix.test }}.ps1 -Packages dist -Out out
 
       - uses: actions/upload-artifact@v7
         if: always()

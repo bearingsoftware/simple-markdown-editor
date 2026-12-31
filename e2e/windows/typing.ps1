@@ -1,7 +1,7 @@
 # MDEDIT-237, typing: in the installed editor, type plain text, a non-ASCII letter, a line break and a
 # tab, save, and compare every byte of the file.
 param(
-    [Parameter(Mandatory)] [string] $Installer,
+    [Parameter(Mandatory)] [string] $Packages,
     [Parameter(Mandatory)] [string] $Out
 )
 
@@ -13,14 +13,9 @@ $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot\E2E.psm1" -Force
 
 $utf8 = [System.Text.UTF8Encoding]::new($false)
-$dash = [string][char]0x2014
 $dot = [string][char]0x2022
 $eAcute = [string][char]0x00E9
-# CRLF, both emphasis tokens of each kind, non-ASCII text and no final newline. Plain text first, so
-# the caret's starting offset of zero is not next to a concealed marker.
-$original = "Plain first line with *star* and _underscore_, **stars** and __underscores__.`r`n" +
-    "`r`nNon-ASCII: caf$eAcute, $([char]0x6C49)$([char]0x5B57), $([char]0x03A9) $dash done.`r`n" +
-    "- last line without a final newline"
+$original = Get-SampleText
 
 $folder = Join-Path $env:RUNNER_TEMP 'e2e-typing'
 if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
@@ -34,18 +29,10 @@ function Save-AndCompare([string] $typed, [string] $label) {
     Wait-FileBytes $document $utf8.GetBytes($typed + $original) $label
 }
 
-$code = Invoke-EditorTest -Name 'typing' -Installer $Installer -Out $Out -Body {
-    Invoke-Step 'launch' {
-        $script:editor = Start-Editor $document
-        "pid $($editor.Id)"
-    }
-    Invoke-Step 'window' {
-        $script:window = Wait-EditorWindow $editor "typing.md $dash Simple Markdown Editor"
-        "window $window"
-    }
-    Invoke-Step 'front' { Set-Foreground $window }
-    # Also the sign that the editor is ready for input.
-    Invoke-Step 'drawn' { "$(Set-WorkArea $window); $(Wait-Drawn $window 'opened')" }
+$code = Invoke-EditorTest -Name 'typing' -Installer (Get-Package $Packages '-setup.exe') -Out $Out -Body {
+    $opened = Open-Editor '' $document (Get-TitleFor 'typing.md')
+    $editor = $opened.process
+    $window = $opened.window
 
     Invoke-Step 'type plain text' {
         Send-Keystrokes 'Run 42 '

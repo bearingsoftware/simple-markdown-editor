@@ -111,6 +111,12 @@ $StateDirs = @((Join-Path $env:LOCALAPPDATA 'SimpleMarkdownEditor'), (Join-Path 
 $DrawnAbove = 32
 $Run = $null
 
+# What the installer adds under a hive's Software key: see crates/shell-win/src/registry.rs, and
+# mdedit.iss for the uninstall entry.
+$Clsid = '{9F2B4C6D-1E3A-4F58-9B7C-2D5E8A0F1C34}'
+$ProgId = 'SimpleMarkdownEditor.Document'
+$UninstallKey = 'Microsoft\Windows\CurrentVersion\Uninstall\{6B1E2F84-3C5A-4D97-A0E8-7F2C9D41B365}_is1'
+
 # Runs one step and records it. A failure is never retried: it ends the test, unless the step is part
 # of the cleanup, which goes on.
 function Invoke-Step([string] $Name, [scriptblock] $Body, [switch] $Cleanup) {
@@ -200,9 +206,55 @@ function Send-Unicode([string] $Text) {
 
 function Send-Save { [Win]::Chord(0x11, 0x53) }
 
+# A document with CRLF, both emphasis tokens of each kind, non-ASCII text and no final newline. Plain
+# text first, so the caret's starting offset of zero is not next to a concealed marker.
+function Get-SampleText {
+    $eAcute = [char]0x00E9
+    "Plain first line with *star* and _underscore_, **stars** and __underscores__.`r`n" +
+    "`r`nNon-ASCII: caf$eAcute, $([char]0x6C49)$([char]0x5B57), $([char]0x03A9) $([char]0x2014) done.`r`n" +
+    "- last line without a final newline"
+}
+
+# The window title of a file that is the only tab: the marker between the two says whether it has
+# unsaved changes.
+function Get-TitleFor([string] $File, [switch] $Modified) {
+    $marker = if ($Modified) { [char]0x2022 } else { [char]0x2014 }
+    "$File $marker Simple Markdown Editor"
+}
+
+function Get-Package([string] $Folder, [string] $Suffix) {
+    $found = @(Get-ChildItem $Folder -File | Where-Object { $_.Name.EndsWith($Suffix) })
+    if ($found.Count -ne 1) { throw "wanted one *$Suffix in $Folder, got $($found.Count)" }
+    $found[0].FullName
+}
+
+# Which of the installer's keys and values a hive holds: 'HKCU' or 'HKLM'.
+function Get-EditorRegistry([string] $Hive) {
+    $software = "${Hive}:\Software"
+    foreach ($key in "Classes\CLSID\$Clsid", "Classes\$ProgId", $UninstallKey, "WOW6432Node\$UninstallKey") {
+        if (Test-Path -LiteralPath "$software\$key") { "$Hive $key" }
+    }
+    foreach ($extension in '.md', '.markdown') {
+        $key = "$software\Classes\$extension\OpenWithProgids"
+        if ((Test-Path -LiteralPath $key) -and (Get-Item -LiteralPath $key).GetValueNames() -contains $ProgId) {
+            "$Hive Classes\$extension\OpenWithProgids $ProgId"
+        }
+    }
+}
+
+# Fails unless the machine holds nothing an earlier editor or test could have left.
+function Assert-CleanStart {
+    $left = @(
+        Get-Process mdedit -ErrorAction SilentlyContinue | ForEach-Object { "process $($_.Id)" }
+        @($InstallDir) + $StateDirs | Where-Object { Test-Path $_ }
+        Get-EditorRegistry 'HKCU'
+    )
+    if ($left) { throw "wanted no editor process, folder or registry entry, got $($left -join '; ')" }
+    'no process, folder or registry entry'
+}
+
 function Install-Editor([string] $Installer) {
-    if (Test-Path $InstalledExe) { throw "wanted no installed editor before the test, got $InstalledExe" }
-    $setup = Start-Process (Resolve-Path $Installer).Path -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/LOG=`"$($script:Run.out)\install.log`""
+    $setup = Start-Process $Installer -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/LOG=`"$($script:Run.out)\install.log`""
     if ($setup.ExitCode -ne 0) { throw "wanted installer exit code 0, got $($setup.ExitCode)" }
     if (-not (Test-Path $InstalledExe)) { throw "wanted $InstalledExe after the install, got no file" }
     'exit 0'
@@ -221,9 +273,9 @@ function Reset-EditorState {
     }
 }
 
-# Starts the installed editor. The process is remembered, so the cleanup can end it.
-function Start-Editor([string[]] $Arguments) {
-    $start = [System.Diagnostics.ProcessStartInfo]::new($InstalledExe)
+# Starts the installed editor, or the exe given. The process is remembered, so the cleanup can end it.
+function Start-Editor([string[]] $Arguments, [string] $Exe = $InstalledExe) {
+    $start = [System.Diagnostics.ProcessStartInfo]::new($Exe)
     $start.UseShellExecute = $false
     foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
     $process = [System.Diagnostics.Process]::Start($start)
@@ -319,7 +371,46 @@ function Close-Editor([System.Diagnostics.Process] $Process, [IntPtr] $Window) {
     'exit 0'
 }
 
-# One test: clean state, install, the body, then the cleanup and the result file whatever happened.
+# Starts the editor and waits until it is in front and has drawn, which is also the sign that it is
+# ready for input. The label tells one start from another in the steps and pictures.
+function Open-Editor([string] $Label, [string[]] $Arguments, [string] $Title, [string] $Exe = $InstalledExe) {
+    $opened = @{}
+    Invoke-Step "launch$Label" {
+        $opened.process = Start-Editor $Arguments $Exe
+        "pid $($opened.process.Id)"
+    }
+    Invoke-Step "window$Label" {
+        $opened.window = Wait-EditorWindow $opened.process $Title
+        "'$Title'"
+    }
+    Invoke-Step "front$Label" { Set-Foreground $opened.window }
+    Invoke-Step "drawn$Label" { "$(Set-WorkArea $opened.window); $(Wait-Drawn $opened.window "opened$Label")" }
+    $opened
+}
+
+function Wait-Title([IntPtr] $Window, [string] $Title) {
+    [void](Wait-Until 10 "the title '$Title'" { [Win]::Title($Window) -ceq $Title } { "'$([Win]::Title($Window))'" })
+    "'$Title'"
+}
+
+# One read, for what has to be true already.
+function Assert-FileBytes([string] $Path, [byte[]] $Expected) {
+    $read = Read-File $Path
+    if ($null -eq $read.bytes) { throw "wanted $($Expected.Length) bytes in $(Split-Path $Path -Leaf), got $($read.state)" }
+    if ($read.hex -cne [Convert]::ToHexString($Expected)) {
+        throw "wanted $($Expected.Length) bytes in $(Split-Path $Path -Leaf), got $($read.state), $(Format-Difference $Expected $read.bytes)"
+    }
+    "$($Expected.Length) bytes match"
+}
+
+# Kills the process, as a crash would end it.
+function Stop-Editor([System.Diagnostics.Process] $Process) {
+    $Process.Kill()
+    if (-not $Process.WaitForExit(10000)) { throw "wanted process $($Process.Id) gone, got it still running" }
+    "killed pid $($Process.Id)"
+}
+
+# One test: clean state, install if an installer is given, the body, then the cleanup and the result file whatever happened.
 # Returns the exit code for the script.
 function Invoke-EditorTest([string] $Name, [string] $Installer, [string] $Out, [scriptblock] $Body) {
     New-Item -ItemType Directory -Force $Out | Out-Null
@@ -339,7 +430,8 @@ function Invoke-EditorTest([string] $Name, [string] $Installer, [string] $Out, [
     }
     try {
         Reset-EditorState
-        Invoke-Step 'install' { Install-Editor $Installer }
+        Invoke-Step 'clean start' { Assert-CleanStart }
+        if ($Installer) { Invoke-Step 'install' { Install-Editor $Installer } }
         & $Body | Out-Host
     }
     catch {
@@ -359,6 +451,11 @@ function Invoke-EditorTest([string] $Name, [string] $Installer, [string] $Out, [
             $process.Kill()
             $process.WaitForExit()
         }
+        # Any the test did not start itself, such as one Windows started for it.
+        foreach ($process in @(Get-Process mdedit -ErrorAction SilentlyContinue)) {
+            $process.Kill()
+            $process.WaitForExit()
+        }
         if (Test-Path "$InstallDir\unins000.exe") { Invoke-Step 'uninstall' { Uninstall-Editor } -Cleanup }
         $log = Join-Path $StateDirs[0] 'mdedit.log'
         if (Test-Path $log) { Copy-Item $log $script:Run.out }
@@ -373,5 +470,6 @@ function Invoke-EditorTest([string] $Name, [string] $Installer, [string] $Out, [
     return 1
 }
 
-Export-ModuleMember -Function Invoke-EditorTest, Invoke-Step, Wait-Until, Read-File, Wait-FileBytes, Send-Keystrokes, Send-Unicode, Send-Save,
-    Start-Editor, Wait-EditorWindow, Set-Foreground, Set-WorkArea, Wait-Drawn, Close-Editor
+Export-ModuleMember -Function Invoke-EditorTest, Invoke-Step, Wait-Until, Read-File, Wait-FileBytes, Assert-FileBytes, Send-Keystrokes,
+    Send-Unicode, Send-Save, Open-Editor, Wait-EditorWindow, Wait-Title, Set-Foreground, Close-Editor, Stop-Editor, Uninstall-Editor,
+    Get-SampleText, Get-TitleFor, Get-Package, Get-EditorRegistry
