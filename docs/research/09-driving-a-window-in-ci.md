@@ -1,145 +1,168 @@
 # 09 — Driving a window in CI
 
-MDEDIT-236, measured 2026-12-30. **The answer is yes, with limits.** A hosted `windows-latest`
+MDEDIT-236, measured 2026-12-30 and 31. **The answer is yes, with limits.** A hosted `windows-latest`
 runner installed the editor, opened a file in a real window, took `SendInput` keystrokes, saved on
-Ctrl+S with the expected bytes, closed with exit code 0 and uninstalled, 20 times out of 20.
+Ctrl+S with the expected bytes, closed with exit code 0 and uninstalled. In the second and third runs
+every required step passed in all 20 jobs.
 
-**All 20 runs are marked failed**, and the pass rule that marked them was left as it is. One step,
-typing `é`, failed every time. The keystroke was sent as `VK_PACKET`; winit delivers the character
-in `KeyEvent.text`, and the editor reads only `logical_key`, so it is dropped. That is a defect in the
-editor, not a limit of the runner: the same window took the ASCII keys and the Ctrl+S around it in
-every run. The trial found it on its first measured run.
+**In the first run all 20 jobs failed**, on one step: typing `é`. The keystroke was sent as
+`VK_PACKET`; winit delivers the character in `KeyEvent.text`, and the editor read only `logical_key`,
+so it was dropped. That was a defect in the editor, not a limit of the runner, and the trial found it
+on its first measured run. MDEDIT-245 fixes it.
+
+**An emoji sent as Unicode input is still lost**, in 40 of 40. It is logged as its own bug, and was
+measured by a probe that does not count in pass or fail.
 
 The limits: the runner's account is elevated, nothing here used a mouse, an input method or a menu,
-and the window does not fit the desktop.
+and all 60 jobs ran on one image version.
 
-[Run 52851791091](https://github.com/bearingsoftware/simple-markdown-editor/actions/runs/52851791091),
-commit `9750937`: one job builds the release exe and the installer, 20 jobs each drive it on a fresh
-runner. The workflow is `.github/workflows/window-trial.yml` and the driver
-`spikes/window-ci/drive.ps1`, on the branch `spike/mdedit-236-window`.
+## The three runs
 
-## What was measured
+| | first | second | third |
+| --- | --- | --- | --- |
+| run | [52851791091](https://github.com/bearingsoftware/simple-markdown-editor/actions/runs/52851791091) | [52868658676](https://github.com/bearingsoftware/simple-markdown-editor/actions/runs/52868658676) | [52943407591](https://github.com/bearingsoftware/simple-markdown-editor/actions/runs/52943407591) |
+| commit | `9750937` | `578a8ef` | `95ac2a0` |
+| editor | without the fix | with the `é` and line break fix | and with the tab fix |
+| started (UTC) | 12-30 22:19 | 12-31 00:14 | 12-31 09:54 |
+| jobs passed | 0 of 20 | 20 of 20 | 20 of 20 |
+| failing step | `é`, 20 of 20 | none | none |
 
-| | all 20 runs |
+In each, one job builds the release exe and installer, and 20 jobs each drive it on a fresh runner.
+The workflow is `.github/workflows/window-trial.yml`, the driver `spikes/window-ci/drive.ps1`.
+
+**The second run did not cover tabs.** The third added a step for one.
+
+## The runner
+
+The same in all 60 result files, except where noted.
+
+| | |
 | --- | --- |
-| runner image | `win25-vs2026` 20261213.340.1, Windows 10.0.26100 |
+| image | `win25-vs2026` 20261213.340.1, Windows 10.0.26100 |
 | session | 2, interactive, window station `WinSta0`, input desktop `Default` |
-| desktop | 1024x768 |
+| desktop | 1024x768; 96 DPI (recorded in runs two and three) |
 | display controller | Microsoft Hyper-V Video |
+| adapter | WARP (runs two and three) |
 | foreground | `SetForegroundWindow` succeeded and `GetForegroundWindow` agreed |
 | elevation | driver and editor both elevated |
 | input route | `SendInput`; the posted-message fallback never ran |
 | errors in the app's log | none |
 
-The display controller is what Windows reports. **The adapter wgpu chose was not recorded.**
-MDEDIT-123 found that hosted runners offer only the software Basic Render Driver on DX12
-([07](07-rendering-in-ci.md)), which is probably what drew these windows.
+The editor does not report which adapter wgpu chose. "WARP" rests on its process having loaded
+`d3d10warp.dll` and no GPU vendor's driver, which agrees with MDEDIT-123
+([07](07-rendering-in-ci.md)).
 
-### Time per step
+## What changed in the driver
 
-From the 20 result files, in milliseconds.
+The first driver had two weaknesses, neither of which changed a result.
 
-| step | passed | p50 | max |
+- **Its "drawn" check proved little.** The editor opens 900x700, which did not fit the desktop: the
+  taskbar covered the status bar and was inside the screen capture. The check passed on more than 16
+  colours, which the taskbar could supply by itself. Later runs fit the window to the work area
+  (client 1008x661) and count colours in the document area only, above 32, both on screen and through
+  `PrintWindow`. All 40 found 342 both ways, with the two images byte-identical.
+- **It did not record what it read**, which left the note below unexplained. It now records every read,
+  takes its comparison read before sending input, and shares delete access so that a read cannot block
+  the editor's rename.
+
+The later driver also requires `x`, CR, `y` as Unicode input to arrive with the file's CRLF, and from
+the third run `p`, TAB, `q` with its tab. The emoji probe sends the two surrogates, then a real `z` so
+that a save containing it proves they were handled. Nothing was inserted in any job.
+
+## Time per step
+
+p50 / max in milliseconds, from the result files.
+
+| step | first | second | third |
 | --- | --- | --- | --- |
-| silent per-user install | 20 | 2830 | 4777 |
-| per-user mode and registry check | 20 | 50 | 69 |
-| start the process | 20 | 11 | 15 |
-| window visible with the expected title | 20 | 386 | 919 |
-| bring to the front | 20 | 9 | 12 |
-| text drawn, then two captures and a colour count | 20 | 1350 | 3436 |
-| type `Run 42 ` until the title shows modified | 20 | 82 | 139 |
-| Ctrl+S until the bytes match | 20 | 15 | 673 |
-| type `é`, save, wait for the bytes | **0** | 15051 | 15085 |
-| capture after typing | 20 | 350 | 455 |
-| close, exit code 0 | 20 | 105 | 289 |
-| silent uninstall | 20 | 1043 | 1549 |
+| silent per-user install | 2830 / 4777 | 2890 / 4435 | 2757 / 3212 |
+| per-user mode and registry check | 50 / 69 | 50 / 65 | 53 / 60 |
+| start the process | 11 / 15 | 12 / 14 | 12 / 15 |
+| window with the expected title | 386 / 919 | 396 / 706 | 387 / 456 |
+| bring to the front | 9 / 12 | 9 / 12 | 10 / 13 |
+| drawn: captures and colour count | 1350 / 3436 | 1778 / 2285 | 1753 / 2165 |
+| type `Run 42 ` | 82 / 139 | 80 / 95 | 77 / 94 |
+| Ctrl+S until the bytes match | 15 / 673 | 35 / 646 | 34 / 43 |
+| `é`, save | failed at 15 s | 4 / 626 | 4 / 75 |
+| `x`, CR, `y`, save | | 548 / 640 | 514 / 657 |
+| `p`, TAB, `q`, save | | | 578 / 768 |
+| capture after typing | 350 / 455 | 374 / 650 | 400 / 710 |
+| close, exit code 0 | 105 / 289 | 320 / 498 | 289 / 525 |
+| silent uninstall | 1043 / 1549 | 1068 / 1210 | 1074 / 1176 |
 
-The `é` figures are the driver's 15 s timeout. The other steps add up to 6.5 s a run at the median
-and 10.9 s at most. Capture time is mostly the driver counting pixels one at a time, so it says
-nothing about how fast the editor draws.
+In the third run the required steps add up to 7.7 s a job at the median and 8.5 s at most; the probe
+adds 1.2 s. Capture time is mostly the driver counting pixels, so none of this says how fast the editor
+draws. The Unicode steps take about half a second to reach the file; the cause was not looked into.
 
-### Job time and queue time
+## Job time and queue time
 
-| | |
-| --- | --- |
-| whole run, created to finished | 5 min 49 s |
-| build job (no cargo cache) | 275 s, of which `cargo build` 188 s |
-| drive job | p50 40.5 s, 36 to 46 s; 818 s for all 20 |
-| queued before starting | 2 to 3 s for the build and each drive job, 7 s for the summary |
+| | first | second | third |
+| --- | --- | --- | --- |
+| whole run | 5 min 49 s | 5 min 22 s | 5 min 53 s |
+| build job, no cargo cache (`cargo build`) | 275 s (188) | 254 s (178) | 276 s (176) |
+| drive job, p50 (range) | 40.5 s (36–46) | 27 s (23–41) | 25.5 s (23–55) |
+| queued, build and drive jobs | 2–3 s | 2–6 s | 2–5 s |
 
-All 20 drive jobs ran at once. The queue times are one afternoon's and are not a promise.
+All 20 drive jobs ran at once. Queue times from three runs are not a promise.
 
-### What the screenshots show
+## The "file changed" note
 
-The editor opens 900x700, which with its title bar and menu **does not fit a 1024x768 desktop**. In
-the screen captures the taskbar covers the bottom of the window, the status bar with it. The text
-under test is at the top and is visibly drawn, including the CJK characters and both emphasis styles.
+In the first run's `é` step, jobs 11 and 16 reported "file changed" and the other 18 "file not changed",
+although all 20 ended with the same bytes, those of the earlier save.
 
-This also weakens the driver's own check. It passes on more than 16 distinct colours on screen, and
-the taskbar is on screen: the check alone does not prove the editor drew anything. `PrintWindow` does:
-it captures the window by itself, found 750 colours and produced a byte-identical image in all 20
-runs, status bar included. A test built on this should assert on `PrintWindow`, and should size the
-window to fit before it clicks anywhere.
+That driver sent Ctrl+S and then read the file once for comparison, getting nothing if the file was in
+use. The editor saves even unchanged text, by writing a temporary file and renaming it over the
+document, so a read that collided with the rename would be empty and the later read would differ.
 
-### Runs 11 and 16
+**The read records do not settle this.** None of the reads in the second and third runs found the file
+locked or missing. They do show a save is often complete by the first read (30 of 40 in the `é` step),
+so a read made just after Ctrl+S can fall on the rename. The explanation stays likely and unproven. It
+affected no result.
 
-In the `é` step, 18 runs report "file not changed while waiting" and runs 11 and 16 report "file
-changed", although all 20 ended with the same 163 bytes, those of the earlier save.
+## What 60 jobs can and cannot show
 
-The driver sends Ctrl+S, then reads the file once to have something to compare with, and returns
-nothing for that read if the file is in use. The editor saves even when the text has not changed, by
-writing a temporary file and renaming it over the document. A first read that collided with that
-rename would be empty, and the unchanged file read 15 s later would then count as "changed". **That
-is the likely explanation and it is not proven**: the driver did not record the first read. A partly
-written document is not a candidate, because the rename replaces the file whole. The message is a
-fault in the driver's diagnostics; it did not affect any result.
+If jobs were independent, no failure in n puts the per-job failure rate below these, at 95% confidence:
 
-## What 20 runs can and cannot show
+| steps | clean jobs | rate below |
+| --- | --- | --- |
+| all the first driver had except `é` | 60 | 5% |
+| `é` with the fix, line break | 40 | 7% |
+| tab | 20 | 14% |
 
-No step other than `é` failed in 20 tries. If runs were independent, that puts the per-run failure
-rate **below about 14%, at 95% confidence**, and no lower: 20 clean runs are what a 5% flake produces
-more than one time in three. Showing a rate under 1% takes about 300 clean runs.
+A 5% flake still produces 60 clean jobs about one time in 22. Showing a rate under 1% takes about 300.
 
-They are also not independent. All 20 ran within one minute, on one image version. They say nothing
-about an image update, a busy day, or a step that depends on the time, such as a notification taking
-the foreground.
+The 60 are not one sample: the editor and the driver changed between runs. Nor are they independent:
+they ran in three bursts within twelve hours on one image version. They say nothing about an image
+update, a busy day, or an event that depends on the time, such as a notification taking the foreground.
 
 ## What this means for MDEDIT-237
 
-**Test this way**, because it was measured here: install and uninstall, launch with a file, the
-window and its title, keyboard input and chords, the saved bytes, a normal close and its exit code,
-and "something was drawn" through `PrintWindow`.
+**Test this way**, because it was measured: install and uninstall, launch with a file, the window and
+its title, keyboard input and chords, Unicode input within the Basic Multilingual Plane, the saved
+bytes, a normal close and its exit code, and "something was drawn" through `PrintWindow`, which captures
+the window alone. Fit the window to the work area before clicking anywhere.
 
-**Possible but not measured:** mouse clicks and hit-testing, native menus, dialogs, and opening
-several files from Explorer. Each needs its own trial before it is relied on.
+**Possible but not measured:** the mouse and hit-testing, menus, dialogs, and opening several files from
+Explorer. Each needs its own trial before it is relied on.
 
 **Still needs a person:**
 
-- A non-elevated user. The runner's account is elevated, so the editor ran elevated. The installer
-  ran in per-user mode and wrote only per-user registry entries, but "no UAC prompt" and drag and
-  drop from Explorer were not exercised.
-- Real GPUs, other display scales and more than one monitor. One 1024x768 software-drawn desktop is
-  all there was.
+- A non-elevated user. The installer ran in per-user mode and wrote only per-user registry entries, but
+  "no UAC prompt" and drag and drop from Explorer were not exercised.
+- Real GPUs, other display scales and more than one monitor.
 - Input methods, dead keys and non-US layouts.
 - Whether the picture looks right, and how fast it feels.
 
-**Cost per pull request**, for one drive job and not twenty: a release build and installer (about
-4 min 35 s uncached) then about 40 s of driving, so a little over 5 minutes before the result, beside
-the existing jobs rather than after them. About 15 s of the 40 is the `é` timeout. Hosted runners are
-free for a public repository, so the cost is waiting time.
+**Cost per pull request**, for one drive job: a release build and installer (four to five minutes
+uncached) then about 30 s of driving, beside the existing jobs. Hosted runners are free for a public
+repository, so the cost is waiting time.
 
-Start it as a check that does not block merging, and count its failures over some weeks before it
-does. Do not retry a failed step: a retry would hide the rate the check is there to measure.
-
-## Second run
-
-> **Not run yet.** To be filled in after the trial is repeated on a build that fixes the dropped `é`:
-> the run link and commit, how many of 20 passed, every failing step, and any change to the times
-> above.
+Start it as a check that does not block merging, and count its failures for some weeks before it does.
+Do not retry a failed step: a retry would hide the rate the check is there to measure.
 
 ## Re-running it
 
-Push to `spike/mdedit-236-window`. The summary job prints the table, and each drive job uploads its
-`result.json`, screenshots and logs for seven days. Do not run `drive.ps1` on a machine somebody is
-using: it types into the desktop and replaces the installed editor, and it refuses to start outside
-GitHub Actions.
+Start the "Window trial" workflow by hand (`gh workflow run window-trial.yml --ref <branch>`); it has
+no other trigger. The summary job prints the tables, and each drive job uploads its `result.json`,
+screenshots and logs for seven days. Do not run `drive.ps1` on a machine somebody is using: it types
+into the desktop and replaces the installed editor, and it refuses to start outside GitHub Actions.

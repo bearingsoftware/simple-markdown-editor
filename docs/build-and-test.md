@@ -260,7 +260,7 @@ checkouts default to `core.autocrlf=true`.
 ## The gap none of this closes
 
 **CI does not open a window.** It could: MDEDIT-236 had a hosted runner install the editor, type into
-its window, save and uninstall, 20 times of 20, with one typing defect found on the way
+its window, save and uninstall, with a typing defect found on the way
 ([`docs/research/09-driving-a-window-in-ci.md`](research/09-driving-a-window-in-ci.md)). No check does
 this yet, and mouse input was not measured. And it took MDEDIT-146 to show how much of "rendering"
 that sentence was quietly being read to cover, and the answer was too much — see
