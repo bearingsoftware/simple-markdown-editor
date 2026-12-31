@@ -307,3 +307,17 @@ fn the_sample_document_draws_without_panicking_at_every_caret() {
         assert!(!runs.is_empty(), "caret {caret} produced nothing to draw");
     }
 }
+
+/// A lone `\r` ends what a line carries, inline emphasis included, as `\n` does (MDEDIT-249).
+#[test]
+fn a_lone_cr_ends_a_lines_style() {
+    let styles = |source: &str| {
+        let doc = Document::from(source);
+        build_runs(&doc, &Theme::default(), source)
+            .iter()
+            .map(|run| format!("{:?} {:?}", run.style, run.source))
+            .collect::<Vec<_>>()
+    };
+    let lf = "# Head\nunder **bold\nacross** lines\n";
+    assert_eq!(styles(&lf.replace('\n', "\r")), styles(lf));
+}
