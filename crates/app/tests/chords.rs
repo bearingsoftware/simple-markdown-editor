@@ -15,12 +15,13 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use mdedit_app::editor::Editor;
+use mdedit_app::editor::{Editor, typed_key};
 use mdedit_app::view::Mode;
 use mdedit_document::Selection;
 use mdedit_offsets::ByteOffset;
 use mdedit_session::Workspace;
 use tempfile::TempDir;
+use winit::keyboard::{Key, NamedKey, NativeKey};
 
 use crate::chordlist;
 use crate::stub;
@@ -122,6 +123,89 @@ fn shift_turns_undo_into_redo() {
 /// The gate reads a winit `Modifiers` and a winit `KeyEvent` cannot be constructed by a test, so
 /// what is held up here is the predicate. That it is the predicate the gate calls is a one-line
 /// reading; that `AltGr` arrives as Ctrl+Alt at a real keyboard is on the manual checklist.
+/// Text sent with no key, as `SendInput`'s Unicode input is, types; everything else keeps its key
+/// (MDEDIT-245).
+#[test]
+fn text_with_no_key_is_typed_unless_it_is_a_chord_or_a_control() {
+    let none = || Key::Unidentified(NativeKey::Windows(0xE7));
+    // Outside the document unless a case says otherwise.
+    let key_of = |key, text, control, alt| typed_key(key, text, control, alt, false);
+    let typed = |text: &str| Key::Character(text.into());
+
+    for text in ["a", "@", " ", "é", "汉", "😀", "ab"] {
+        assert_eq!(key_of(none(), Some(text), false, false), typed(text));
+    }
+    assert_eq!(key_of(none(), Some("@"), true, true), typed("@"), "AltGr");
+    for (control, alt) in [(true, false), (false, true)] {
+        assert_eq!(key_of(none(), Some("a"), control, alt), none());
+    }
+    for text in ["", "\u{8}", "\u{7f}", "\u{1b}", "a\r", "a\t", "\r\n"] {
+        assert_eq!(key_of(none(), Some(text), false, false), none(), "{text:?}");
+    }
+    for (text, named) in [
+        ("\r", NamedKey::Enter),
+        ("\n", NamedKey::Enter),
+        ("\t", NamedKey::Tab),
+    ] {
+        assert_eq!(
+            key_of(none(), Some(text), false, false),
+            Key::Named(named),
+            "{text:?}"
+        );
+        for (control, alt) in [(true, false), (false, true), (true, true)] {
+            assert_eq!(key_of(none(), Some(text), control, alt), none(), "{text:?}");
+        }
+    }
+    assert_eq!(key_of(none(), None, false, false), none());
+
+    // A key winit did name is left to say what it means, whatever text came with it.
+    for key in [
+        Key::Named(NamedKey::Enter),
+        typed("e"),
+        Key::Dead(Some('´')),
+    ] {
+        assert_eq!(key_of(key.clone(), Some("é"), false, false), key);
+    }
+}
+
+/// In the document a sent tab is text, since the real Tab key does nothing there (MDEDIT-245).
+#[test]
+fn a_sent_tab_is_typed_in_the_document() {
+    let none = || Key::Unidentified(NativeKey::Windows(0xE7));
+    let tab = Key::Character("\t".into());
+
+    assert_eq!(typed_key(none(), Some("\t"), false, false, true), tab);
+    for (control, alt) in [(true, false), (false, true), (true, true)] {
+        assert_eq!(typed_key(none(), Some("\t"), control, alt, true), none());
+    }
+    // The real Tab key arrives named, and stays as it was.
+    let real = Key::Named(NamedKey::Tab);
+    assert_eq!(
+        typed_key(real.clone(), Some("\t"), false, false, true),
+        real
+    );
+    assert_eq!(
+        typed_key(none(), Some("\r"), false, false, true),
+        Key::Named(NamedKey::Enter)
+    );
+}
+
+/// What the document's `Character` arm does with that tab, over a selection, in one undo step.
+#[test]
+fn a_typed_tab_replaces_a_selection_and_undoes_at_once() {
+    let mut editor = Editor::new("one two", Grid::new());
+    editor
+        .document_mut()
+        .set_selection(Selection::new(ByteOffset::new(3), ByteOffset::new(4)));
+
+    editor.insert_text("\t");
+    assert_eq!(editor.document().to_string(), "one\ttwo");
+
+    assert!(editor.document_mut().undo());
+    assert_eq!(editor.document().to_string(), "one two");
+    assert!(!editor.document().can_undo());
+}
+
 #[test]
 fn a_chord_is_ctrl_without_alt() {
     assert!(
