@@ -15,12 +15,13 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use mdedit_app::editor::Editor;
+use mdedit_app::editor::{Editor, typed_key};
 use mdedit_app::view::Mode;
 use mdedit_document::Selection;
 use mdedit_offsets::ByteOffset;
 use mdedit_session::Workspace;
 use tempfile::TempDir;
+use winit::keyboard::{Key, NamedKey, NativeKey};
 
 use crate::chordlist;
 use crate::stub;
@@ -122,6 +123,61 @@ fn shift_turns_undo_into_redo() {
 /// The gate reads a winit `Modifiers` and a winit `KeyEvent` cannot be constructed by a test, so
 /// what is held up here is the predicate. That it is the predicate the gate calls is a one-line
 /// reading; that `AltGr` arrives as Ctrl+Alt at a real keyboard is on the manual checklist.
+/// Text sent with no key, as `SendInput`'s Unicode input is, types; everything else keeps its key
+/// (MDEDIT-245).
+#[test]
+fn text_with_no_key_is_typed_unless_it_is_a_chord_or_a_control() {
+    let none = || Key::Unidentified(NativeKey::Windows(0xE7));
+    let typed = |text: &str| Key::Character(text.into());
+
+    for text in ["a", "@", " ", "é", "汉", "😀", "ab"] {
+        assert_eq!(typed_key(none(), Some(text), false, false), typed(text));
+    }
+    assert_eq!(
+        typed_key(none(), Some("@"), true, true),
+        typed("@"),
+        "AltGr"
+    );
+    for (control, alt) in [(true, false), (false, true)] {
+        assert_eq!(typed_key(none(), Some("a"), control, alt), none());
+    }
+    for text in ["", "\u{8}", "\u{7f}", "\u{1b}", "a\r", "a\t", "\r\n"] {
+        assert_eq!(
+            typed_key(none(), Some(text), false, false),
+            none(),
+            "{text:?}"
+        );
+    }
+    for (text, named) in [
+        ("\r", NamedKey::Enter),
+        ("\n", NamedKey::Enter),
+        ("\t", NamedKey::Tab),
+    ] {
+        assert_eq!(
+            typed_key(none(), Some(text), false, false),
+            Key::Named(named),
+            "{text:?}"
+        );
+        for (control, alt) in [(true, false), (false, true), (true, true)] {
+            assert_eq!(
+                typed_key(none(), Some(text), control, alt),
+                none(),
+                "{text:?}"
+            );
+        }
+    }
+    assert_eq!(typed_key(none(), None, false, false), none());
+
+    // A key winit did name is left to say what it means, whatever text came with it.
+    for key in [
+        Key::Named(NamedKey::Enter),
+        typed("e"),
+        Key::Dead(Some('´')),
+    ] {
+        assert_eq!(typed_key(key.clone(), Some("é"), false, false), key);
+    }
+}
+
 #[test]
 fn a_chord_is_ctrl_without_alt() {
     assert!(

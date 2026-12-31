@@ -214,6 +214,21 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   which in one process COM routes directly, as above. The decision and the bound are pure functions
   with fakes, including one that never returns.
 
+## Unicode input is typed text (MDEDIT-245)
+
+`SendInput` with `KEYEVENTF_UNICODE` arrives as `VK_PACKET`: winit 0.30.13 gives
+`Key::Unidentified` and puts the character in `KeyEvent.text`. `editor::typed_key` turns printable
+text on such a press into `Key::Character` before any key path reads it, so the document, find, Go to
+Line and dialog fields need no code of their own. Ctrl or Alt alone does not type; both are AltGr.
+
+From winit's source, not yet seen at a window: a character outside the BMP arrives as two presses of
+one surrogate each, neither of which winit can decode, so it is expected to be lost.
+
+With no modifier held, a lone `\r` or `\n` becomes Enter and a lone `\t` becomes Tab, doing what the
+key does where focus is: dropping them ran the lines of an expansion together. So Enter writes the
+document's own ending, and a sender that sends both `\r` and `\n` for one break gets two. Backspace
+and other control characters are ignored.
+
 ## A stray Win32 call goes in mdedit-menu-win
 
   **`mdedit-menu-win` is where a stray Win32 call goes**, despite its name, and that is deliberate:

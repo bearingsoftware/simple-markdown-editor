@@ -377,3 +377,16 @@ fn a_point_past_a_rows_text_is_before_its_line_ending() {
         assert_eq!(offset.get(), 3, "{text:?}");
     }
 }
+
+/// A lone `\r` is one ending on its own, so a step over it takes nothing with it.
+#[test]
+fn right_and_delete_take_a_lone_cr_alone() {
+    let mut editor = editor("one\rtwo", false);
+    place(&mut editor, 3);
+    editor.press_right(false);
+    assert_eq!(ends(&editor), (4, 4));
+
+    place(&mut editor, 3);
+    editor.press_delete();
+    assert_eq!(editor.document().to_string(), "onetwo");
+}
