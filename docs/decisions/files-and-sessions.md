@@ -85,7 +85,9 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   with the one the timer last *tried*. Tried rather than stored, so a copy that cannot be written or
   removed wakes nothing until the next edit or key press. It compares counters only, because
   `Tab::is_modified` copies the whole buffer and this runs on every pointer move. A successful save
-  removes its copy at once; a failed one keeps it. A new way of editing needs no call of its own.
+  removes its copy at once; a failed one keeps it. A new way of editing needs no call of its own. No test can see
+  `reschedule` calling `next_wake` instead, so check by hand: paste from the menu, wait two seconds,
+  kill the process, relaunch.
 - **A crash is told from a quit by a marker in the session file**, not by whether anything was left
   behind — that stopped working the moment the store outlived a quit. `clean_exit` is written by the
   exit path and **cleared at startup**, so it describes the run in progress. The clearing is not

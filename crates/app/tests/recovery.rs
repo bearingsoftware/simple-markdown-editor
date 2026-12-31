@@ -1078,3 +1078,65 @@ fn a_buffer_whose_file_was_deleted_is_stored() {
 
     assert_eq!(stored(&dir), ["PASTED notes\n"]);
 }
+
+/// Ids start again each run, so what is stored under a clean tab's id may be some other buffer's.
+#[test]
+fn saving_a_clean_tab_leaves_another_buffers_copy_alone() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+    let id = editor.workspace().tabs()[0].snapshot_id();
+    Store::in_directory(dir.path().join("recovery"))
+        .write(id, None, None, "another buffer")
+        .unwrap();
+
+    editor.apply_command(Command::Save);
+
+    assert_eq!(stored(&dir), ["another buffer"]);
+}
+
+/// A leading U+FEFF is written as a byte order mark and read back as one, so the buffer still
+/// differs from what the file says and its copy stays.
+#[test]
+fn a_save_that_leaves_the_tab_modified_keeps_the_copy() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "notes\n");
+    paste(&mut editor, "\u{feff}");
+    idle(&mut editor);
+
+    editor.apply_command(Command::Save);
+
+    assert!(editor.is_modified(), "the premise");
+    assert_eq!(stored(&dir), ["\u{feff}notes\n"]);
+}
+
+#[test]
+fn a_file_never_edited_and_then_deleted_is_stored() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, path) = settled(&dir, "notes\n");
+
+    std::fs::remove_file(path).unwrap();
+    editor.check_disk();
+    idle(&mut editor);
+
+    assert_eq!(stored(&dir), ["notes\n"]);
+}
+
+/// Validate, from the menu, checks the edit and leaves the whole-document parse still owed.
+#[test]
+fn a_part_parsed_document_is_owed_the_beat_after_it_has_been_checked() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("long.md");
+    std::fs::write(&path, "a line of prose\n\n".repeat(2000)).unwrap();
+    let mut workspace = Workspace::new();
+    workspace.add(path);
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
+
+    paste(&mut editor, "word ");
+    editor.apply_command(Command::Validate);
+    assert!(editor.document().is_scoped(), "the premise");
+
+    assert!(editor.wake_after_event().is_some());
+    idle(&mut editor);
+    assert!(!editor.document().is_scoped());
+}
