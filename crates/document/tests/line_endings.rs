@@ -397,3 +397,13 @@ proptest! {
         prop_assert_eq!(doc.to_string(), source);
     }
 }
+
+/// The clamp is to the end of the last row, not past its ending.
+#[test]
+fn deleting_the_last_row_leaves_the_caret_on_the_one_before() {
+    let mut doc = marked("| a   |\r\n| --- |\r\n| c   |\r\n| e  ^ |\r\n");
+    assert!(doc.delete_table_row());
+    let text = doc.to_string();
+    assert_eq!(text, "| a   |\r\n| --- |\r\n| c   |\r\n");
+    assert_eq!(doc.selection().head().get(), text.len() - 2);
+}
