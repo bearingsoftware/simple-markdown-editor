@@ -1435,14 +1435,14 @@ fn a_tie_between_two_copies_goes_to_the_later_entry() {
 }
 
 #[test]
-fn a_changed_file_is_asked_about_once_and_declining_removes_every_copy() {
+fn a_changed_file_is_asked_about_once_and_declining_removes_copies_of_that_text() {
     let dir = TempDir::new().unwrap();
     let path = file(&dir, "notes.md");
     left_behind(&dir, &[]);
     let mut store = Store::in_directory(dir.path().join("recovery"));
     let stale = Some(mdedit_file::Stamp::from_parts(Some(1), 1));
-    store.write(1, Some(&path), stale, "one").unwrap();
-    store.write(2, Some(&path), stale, "two").unwrap();
+    store.write(1, Some(&path), stale, "declined").unwrap();
+    store.write(2, Some(&path), stale, "declined").unwrap();
 
     let conflict = Conflicted::saying(mdedit_app::prompt::Conflict::Reload);
     let editor = launch(&dir, &[&path], &conflict);
@@ -1536,4 +1536,36 @@ fn three_relaunches_keep_one_copy_for_each_unsaved_tab() {
         assert_eq!(snapshot_files(&dir), 2);
         assert_eq!(stored(&dir).len(), 2);
     }
+}
+
+/// Two copies of `notes.md` from a file since changed: `older`, then `newest`.
+fn two_stale_copies(dir: &TempDir, path: &std::path::Path) {
+    left_behind(dir, &[]);
+    let mut store = Store::in_directory(dir.path().join("recovery"));
+    let stale = Some(mdedit_file::Stamp::from_parts(Some(1), 1));
+    for (id, text) in [(1, "older"), (2, "newest")] {
+        store.write(id, Some(path), stale, text).unwrap();
+        let snapshot = dir.path().join("recovery").join(format!("{id}.snapshot"));
+        let at = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000 * id);
+        let handle = std::fs::File::options().write(true).open(snapshot);
+        handle.unwrap().set_modified(at).unwrap();
+    }
+}
+
+#[test]
+fn declining_the_newest_keeps_an_older_copy_nobody_has_seen() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    two_stale_copies(&dir, &path);
+
+    let conflict = Conflicted::saying(mdedit_app::prompt::Conflict::Reload);
+    let mut editor = launch(&dir, &[&path], &conflict);
+
+    assert_eq!(conflict.asked(), 1);
+    assert_eq!(unsaved(&editor), ["older"]);
+    assert_eq!(snapshot_file(&dir, 1).as_deref(), Some("older"));
+    assert_eq!(snapshot_file(&dir, 2), None);
+    assert_eq!(editor.workspace().tabs().len(), 2);
+    assert!(editor.show_tab(0));
+    assert_eq!(editor.document().to_string(), "on disk\n");
 }

@@ -2154,22 +2154,18 @@ impl<T: TextLayout> Editor<T> {
     /// Restores every copy stored for one file, newest first, and returns how many came back.
     ///
     /// The newest goes into the file's tab. An older one with other text comes back untitled, and
-    /// one whose text is already back is removed.
+    /// one whose text is already back is removed. Declining the newest removes only the copies
+    /// holding its text: nobody has seen the others.
     fn restore_copies(&mut self, copies: &[mdedit_session::snapshot::Recovered]) -> usize {
         // A stored edit is only about the bytes it was taken from. If something else has written the
         // file since, reinstating it silently would put an edit back on top of somebody's work — the
         // same hazard MDEDIT-55 answers when the editor is running, answered here the same way.
-        if copies
+        let declined = copies
             .first()
-            .is_some_and(|newest| !self.stored_edit_is_wanted(newest))
-        {
-            for copy in copies {
-                self.drop_snapshot(copy.id);
-            }
-            return 0;
-        }
+            .filter(|newest| !self.stored_edit_is_wanted(newest));
 
-        let mut back: Vec<&str> = Vec::new();
+        // Text that needs no restoring again: what was declined, then what has come back.
+        let mut back: Vec<&str> = declined.iter().map(|copy| copy.text.as_str()).collect();
         for (age, copy) in copies.iter().enumerate() {
             if back.contains(&copy.text.as_str()) {
                 self.drop_snapshot(copy.id);
@@ -2180,7 +2176,7 @@ impl<T: TextLayout> Editor<T> {
                 back.push(&copy.text);
             }
         }
-        back.len()
+        back.len() - usize::from(declined.is_some())
     }
 
     /// Puts one recovered buffer back, into the tab for `path` or else an untitled one. The tab
@@ -2261,7 +2257,7 @@ impl<T: TextLayout> Editor<T> {
         match self.conflict.ask(&name, Conflicting::Found) {
             // Take the stored edit, which is what restoring is.
             Conflict::Cancel => true,
-            // Take what is on disk. The stored copies go, or the same question would be asked on
+            // Take what is on disk. The stored copy goes, or the same question would be asked on
             // every launch from now on — which is how a safeguard becomes a nuisance and then
             // becomes something people click through without reading.
             Conflict::Reload | Conflict::Overwrite => {
