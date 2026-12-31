@@ -54,6 +54,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+mod ending;
 pub mod format;
 mod history;
 pub mod outline;

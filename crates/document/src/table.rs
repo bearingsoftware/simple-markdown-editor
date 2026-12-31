@@ -97,6 +97,14 @@ pub struct Table {
     pub alignments: Vec<Alignment>,
     /// Each row's span in the source as read, parallel to `rows`. Not updated by edits to `rows`.
     row_spans: Vec<ByteSpan>,
+    /// What each source line ends with: the header, the delimiter, then each body row. The last is
+    /// whatever follows `span` in the buffer, which may be nothing.
+    endings: Vec<&'static str>,
+}
+
+/// Which source line row `row` is on. The delimiter is line one.
+const fn line_of(row: usize) -> usize {
+    if row == 0 { 0 } else { row + 1 }
 }
 
 impl Table {
@@ -123,7 +131,43 @@ impl Table {
         self.row_spans.get(row).copied()
     }
 
-    /// Writes the table back out with its pipes aligned.
+    /// Keeps the line endings in step with a row inserted at `at`, beside row `beside`.
+    fn add_ending(&mut self, at: usize, beside: usize, fallback: &'static str) {
+        let ending = self
+            .endings
+            .get(line_of(beside))
+            .copied()
+            .filter(|ending| !ending.is_empty())
+            .unwrap_or(fallback);
+        let line = line_of(at);
+        let length = self.endings.len();
+        match self.endings.last_mut() {
+            // Added after a last line with no ending: that one now needs one, and the new one has
+            // none.
+            Some(last) if last.is_empty() && line >= length => {
+                *last = ending;
+                self.endings.push("");
+            }
+            _ => self.endings.insert(line.min(length), ending),
+        }
+    }
+
+    /// Drops the ending of the deleted row `row`. A table that ended without one still does.
+    fn remove_ending(&mut self, row: usize) {
+        let line = line_of(row);
+        if line >= self.endings.len() {
+            return;
+        }
+        let removed = self.endings.remove(line);
+        if removed.is_empty()
+            && line == self.endings.len()
+            && let Some(last) = self.endings.last_mut()
+        {
+            *last = "";
+        }
+    }
+
+    /// Writes the table back out with its pipes aligned, each line ending as it did.
     ///
     /// Widths are counted in **characters, not bytes or display columns**. Bytes would misalign
     /// every non-ASCII table; true display width needs the font, which this crate deliberately
@@ -135,11 +179,17 @@ impl Table {
         let mut out = String::new();
         for (index, row) in self.rows.iter().enumerate() {
             out.push_str(&Self::write_row(row, &widths));
+            out.push_str(self.ending(line_of(index)));
             if index == 0 {
                 out.push_str(&self.write_delimiter(&widths));
+                out.push_str(self.ending(1));
             }
         }
         out
+    }
+
+    fn ending(&self, line: usize) -> &'static str {
+        self.endings.get(line).copied().unwrap_or("\n")
     }
 
     /// The width each column is written to: its widest cell, and never under [`MIN_WIDTH`].
@@ -167,7 +217,6 @@ impl Table {
             out.push_str(&" ".repeat(pad));
             out.push_str(" |");
         }
-        out.push('\n');
         out
     }
 
@@ -183,7 +232,6 @@ impl Table {
             out.push_str(&alignment.write(*width));
             out.push_str(" |");
         }
-        out.push('\n');
         out
     }
 }
@@ -203,12 +251,20 @@ impl Document {
 
         let text = self.rope().byte_slice(table.range()).to_string();
         // The span may take in the newline that ends the last row; the model is the rows themselves.
+        let body = text.trim_end_matches(['\r', '\n']);
         let span = ByteSpan::new(
             table.start(),
-            ByteOffset::new(table.start().get() + text.trim_end_matches('\n').len()),
+            ByteOffset::new(table.start().get() + body.len()),
         );
+        let mut endings: Vec<&'static str> = body
+            .split_inclusive('\n')
+            .map(|line| if line.ends_with("\r\n") { "\r\n" } else { "\n" })
+            .collect();
+        if let Some(last) = endings.last_mut() {
+            *last = self.ending_after(span.end());
+        }
 
-        let mut lines = text.trim_end_matches('\n').lines();
+        let mut lines = body.lines();
         let header = split_row(lines.next()?);
         let alignments: Vec<Alignment> = split_row(lines.next()?)
             .iter()
@@ -225,6 +281,7 @@ impl Document {
             rows,
             alignments,
             row_spans,
+            endings,
         })
     }
 
@@ -287,6 +344,7 @@ impl Document {
 
         let at = if below || row == 0 { row + 1 } else { row };
         table.rows.insert(at, vec![String::new(); table.columns()]);
+        table.add_ending(at, row, self.ending_at(self.selection().head()));
         self.rewrite(&table)
     }
 
@@ -327,6 +385,7 @@ impl Document {
         };
 
         table.rows.remove(row);
+        table.remove_ending(row);
         self.rewrite(&table)
     }
 
@@ -361,7 +420,12 @@ impl Document {
         let Some(table) = self.table_at(self.selection().head()) else {
             return false;
         };
-        let end = ByteOffset::new((table.span.end().get() + 1).min(self.rope().len_bytes()));
+        let mut ending = self.ending_after(table.span.end()).len();
+        // A lone `\r` ends the last row too, and goes with it.
+        if ending == 0 && self.rope().bytes_at(table.span.end().get()).next() == Some(b'\r') {
+            ending = 1;
+        }
+        let end = ByteOffset::new(table.span.end().get() + ending);
         let span = ByteSpan::new(table.span.start(), end);
 
         self.transact(|doc| {
@@ -379,16 +443,21 @@ impl Document {
     /// re-padding on every edit is inside the byte-preservation rule rather than an exception to it.
     fn rewrite(&mut self, table: &Table) -> bool {
         let rendered = table.render();
-        // `render` ends every row with a newline; the span does not include the last one.
-        let rendered = rendered.trim_end_matches('\n').to_owned();
+        // `render` ends with the last line's ending, which `span` leaves out.
+        let following = self.ending_after(table.span.end()).len();
+        let span = ByteSpan::new(
+            table.span.start(),
+            ByteOffset::new(table.span.end().get() + following),
+        );
+        let last = table.endings.last().map_or(0, |ending| ending.len());
 
         self.transact(|doc| {
             let at = doc.selection().head();
-            let ok = doc.replace(table.span, &rendered).is_ok();
+            let ok = doc.replace(span, &rendered).is_ok();
             if ok {
                 // The caret's byte moved with the padding around it. Clamping to the table keeps it
                 // in the table rather than wherever the old offset now points.
-                let end = ByteOffset::new(table.span.start().get() + rendered.len());
+                let end = ByteOffset::new(span.start().get() + rendered.len() - last);
                 doc.set_selection(crate::Selection::caret(at.min(end)));
             }
             ok

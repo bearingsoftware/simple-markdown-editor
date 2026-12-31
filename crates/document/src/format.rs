@@ -45,6 +45,7 @@
 use mdedit_language::{BlockKind, Marker, Segment, SegmentKind};
 use mdedit_offsets::{ByteOffset, ByteSpan};
 
+use crate::ending::strip_ending;
 use crate::{Document, Selection};
 
 /// Whether `text` looks enough like a URL to use as a link destination without asking.
@@ -902,15 +903,17 @@ impl Document {
         let text = self.to_string();
         // A fence has to start its own line, and the closing one has to end with a newline or the
         // text after it joins the fence.
+        let ending = self.ending_at(last.start());
         let closing = if text[..last.end().get()].ends_with('\n') {
-            "```\n".to_owned()
+            format!("```{ending}")
         } else {
-            "\n```\n".to_owned()
+            format!("{ending}```{ending}")
         };
+        let opening = format!("```{}", self.ending_at(first.start()));
 
         self.transact(|doc| {
             let _ = doc.replace(ByteSpan::new(last.end(), last.end()), &closing);
-            let _ = doc.replace(ByteSpan::new(first.start(), first.start()), "```\n");
+            let _ = doc.replace(ByteSpan::new(first.start(), first.start()), &opening);
             // On the info string: immediately after the opening backticks, before the newline.
             doc.set_selection(Selection::caret(ByteOffset::new(first.start().get() + 3)));
         });
@@ -926,20 +929,20 @@ impl Document {
         let text = self.to_string();
         let at = line.end();
 
-        let before = if text[..at.get()].ends_with("\n\n") || at.get() == 0 {
-            ""
-        } else if text[..at.get()].ends_with('\n') {
-            "\n"
-        } else {
-            "\n\n"
+        let ending = self.ending_at(self.selection().head());
+        let before = match strip_ending(&text.as_bytes()[..at.get()]) {
+            _ if at.get() == 0 => String::new(),
+            Some(rest) if strip_ending(rest).is_some() => String::new(),
+            Some(_) => ending.to_owned(),
+            None => ending.repeat(2),
         };
         // The blank line *after* only matters when something follows, and CommonMark needs one there
         // for the same reason as above. At the end of the document it would be litter.
         let rest = &text[at.get()..];
-        let after = if rest.is_empty() || rest.starts_with('\n') {
-            "---\n"
+        let after = if rest.is_empty() || !self.ending_after(at).is_empty() {
+            format!("---{ending}")
         } else {
-            "---\n\n"
+            format!("---{ending}{ending}")
         };
 
         let rule = format!("{before}{after}");
@@ -971,46 +974,43 @@ impl Document {
         let line = self.source_line(self.selection().head());
         let at = line.end();
 
-        // Read the two bytes before the insertion point out of the rope rather than out of a copy of
-        // the whole document: nothing about deciding a separator needs the other end of the file.
-        let prev = self
-            .rope()
-            .byte_slice(at.get().saturating_sub(2)..at.get())
-            .to_string();
-        let before = if at.get() == 0 || prev.ends_with("\n\n") {
-            ""
-        } else if prev.ends_with('\n') {
-            "\n"
-        } else {
-            "\n\n"
+        // Read the bytes before the insertion point out of the rope rather than out of a copy of the
+        // whole document: nothing about deciding a separator needs the other end of the file. Bytes
+        // and not a slice, which may not start inside a character.
+        let from = at.get().saturating_sub(4);
+        let prev: Vec<u8> = self.rope().bytes_at(from).take(at.get() - from).collect();
+        let ending = self.ending_at(self.selection().head());
+        let before = match strip_ending(&prev) {
+            _ if at.get() == 0 => String::new(),
+            Some(rest) if strip_ending(rest).is_some() => String::new(),
+            Some(_) => ending.to_owned(),
+            None => ending.repeat(2),
         };
         // A blank line *after* only matters when something follows. At the end of the document it
         // would be litter.
-        let after = if at.get() == self.rope().len_bytes()
-            || self.rope().byte_slice(at.get()..=at.get()) == "\n"
-        {
+        let after = if at.get() == self.rope().len_bytes() || !self.ending_after(at).is_empty() {
             ""
         } else {
-            "\n"
+            ending
         };
+        // Inside the first cell, which is one byte past the pipe and the space that follows it.
+        let caret = ByteOffset::new(at.get() + before.len() + 2);
 
-        let mut table = String::from(before);
+        let mut table = before;
         // The width of `---`, which is what the delimiter row needs and so what every other row is
         // padded to.
-        let blank = "|".to_owned() + &"     |".repeat(columns) + "\n";
+        let blank = "|".to_owned() + &"     |".repeat(columns) + ending;
         table.push_str(&blank);
         table.push('|');
         for _ in 0..columns {
             table.push_str(" --- |");
         }
-        table.push('\n');
+        table.push_str(ending);
         for _ in 1..rows {
             table.push_str(&blank);
         }
         table.push_str(after);
 
-        // Inside the first cell, which is one byte past the pipe and the space that follows it.
-        let caret = ByteOffset::new(at.get() + before.len() + 2);
         self.transact(|doc| {
             let _ = doc.replace(ByteSpan::new(at, at), &table);
             doc.set_selection(Selection::caret(caret));
@@ -1045,16 +1045,7 @@ impl Document {
 
         let opening = self.source_line(span.start());
         // The last line of the block, which for a well-formed fence is the closing one.
-        let closing_start = ByteOffset::new(
-            span.end().get()
-                - body
-                    .strip_suffix('\n')
-                    .unwrap_or(body)
-                    .rsplit('\n')
-                    .next()
-                    .map_or(0, str::len),
-        );
-        let closing = self.source_line(closing_start);
+        let closing = self.source_line(ByteOffset::new(span.end().get().saturating_sub(1)));
         if closing.start() <= opening.start() {
             // One line: a fence with nothing in it and no separate closing line to remove.
             return false;
@@ -1153,7 +1144,7 @@ impl Document {
         }
 
         // Whether the block ended with a newline, so the document does not lose or gain one.
-        let trailing = if body.ends_with('\n') { "\n" } else { "" };
+        let trailing = &body[strip_ending(body.as_bytes()).map_or(body.len(), <[u8]>::len)..];
         let replacement = format!("{}{trailing}", parts.joined());
 
         self.transact(|doc| {
