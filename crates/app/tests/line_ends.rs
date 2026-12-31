@@ -407,8 +407,9 @@ fn numbered(text: &str) -> Editor<Grid> {
     editor
 }
 
-const DOCUMENT: [&str; 14] = [
+const DOCUMENT: [&str; 15] = [
     "# Head",
+    "under",
     "",
     "```rust",
     "// a comment",
