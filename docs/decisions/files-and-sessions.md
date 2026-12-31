@@ -79,6 +79,13 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   installs — which, when the call sat *below* the restore, was always still the inert `ChangeNothing`.
   No work was ever lost by it (that inert answer is Cancel, which keeps the buffer), but the question
   MDEDIT-66 documents was not being asked.
+- **The idle beat is armed by what is owed, not by which event arrived** (MDEDIT-247). Only the
+  keyboard armed it, so work done with the mouse was never stored and a mouse save left its copy
+  behind. `wake_after_event`, asked as the loop picks its next wake, compares each tab's revision
+  with the one the timer last *tried*. Tried rather than stored, so a copy that cannot be written or
+  removed wakes nothing until the next edit or key press. It compares counters only, because
+  `Tab::is_modified` copies the whole buffer and this runs on every pointer move. A successful save
+  removes its copy at once; a failed one keeps it. A new way of editing needs no call of its own.
 - **A crash is told from a quit by a marker in the session file**, not by whether anything was left
   behind — that stopped working the moment the store outlived a quit. `clean_exit` is written by the
   exit path and **cleared at startup**, so it describes the run in progress. The clearing is not
