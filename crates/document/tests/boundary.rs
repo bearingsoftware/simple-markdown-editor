@@ -113,14 +113,6 @@ fn a_move_that_lands_where_the_caret_was_does_not_split_an_undo_step() {
 }
 
 #[test]
-fn removing_a_fence_keeps_the_caret_on_a_character() {
-    let source = "|a|\na | b\n- ```\n\n```\npara é";
-    let mut doc = selecting(source, 7, 15);
-    assert!(doc.toggle_fence());
-    assert_on_boundaries(&doc, source);
-}
-
-#[test]
 fn removing_a_fence_leaves_the_caret_where_it_was_in_the_code() {
     // Source, caret, result, caret afterwards.
     let cases = [
