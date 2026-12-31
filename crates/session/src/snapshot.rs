@@ -31,7 +31,9 @@
 //! arbitrary text that is shown to the user as unsaved work, never executed and never a path, so it
 //! needs only a size cap.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
@@ -51,8 +53,12 @@ pub struct Recovered {
     /// Without this a stored edit the user declined would be offered again on every launch, which
     /// turns a safeguard into a nuisance and then into something people click through.
     pub id: u64,
-    /// The file it belonged to, or `None` if it was never saved anywhere.
+    /// The file it belonged to, or `None` if it was never saved anywhere or the file has gone.
     pub path: Option<PathBuf>,
+    /// The file the manifest names, whether or not it is still there.
+    pub named: Option<PathBuf>,
+    /// When the copy was last written, by the snapshot file's own modification time.
+    pub stored_at: Option<SystemTime>,
     /// What was in the buffer when it was last snapshotted.
     pub text: String,
     /// What the file looked like when this copy was stored.
@@ -192,6 +198,26 @@ impl Store {
         self.write_manifest()
     }
 
+    /// Every number something is stored under, in the manifest or only as a file beside it. Call
+    /// after [`Store::read_all`], which loads the manifest.
+    #[must_use]
+    pub fn used_ids(&self) -> BTreeSet<u64> {
+        let files = std::fs::read_dir(&self.directory)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .filter_map(|file| {
+                let name = file.file_name();
+                name.to_str()?.strip_suffix(".snapshot")?.parse().ok()
+            });
+        self.manifest
+            .entries
+            .iter()
+            .map(|entry| entry.id)
+            .chain(files)
+            .collect()
+    }
+
     /// Reads whatever survived, and reports anything refused.
     ///
     /// Nothing here is fatal: a manifest that will not parse, an entry whose path is hostile, a
@@ -219,7 +245,7 @@ impl Store {
             skipped.push(format!("could not read {}", manifest_path.display()));
             return (recovered, skipped);
         };
-        let manifest: Manifest = match serde_json::from_slice(&bytes) {
+        let mut manifest: Manifest = match serde_json::from_slice(&bytes) {
             Ok(manifest) => manifest,
             Err(error) => {
                 skipped.push(format!("{} is malformed: {error}", manifest_path.display()));
@@ -227,6 +253,7 @@ impl Store {
             }
         };
 
+        let mut missing = BTreeSet::new();
         for entry in &manifest.entries {
             // The same boundary the session file has, for the same reason: this is a file this
             // process wrote into a directory something else may be able to write too.
@@ -259,16 +286,30 @@ impl Store {
             }
 
             let snapshot = self.snapshot_path(entry.id);
-            let readable =
-                std::fs::metadata(&snapshot).is_ok_and(|data| data.len() <= MAX_SNAPSHOT_BYTES);
-            if !readable {
+            let metadata = std::fs::metadata(&snapshot);
+            if metadata
+                .as_ref()
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+            {
+                missing.insert(entry.id);
+            }
+            let Some(metadata) = metadata
+                .ok()
+                .filter(|data| data.len() <= MAX_SNAPSHOT_BYTES)
+            else {
                 skipped.push(format!("{} is missing or too large", snapshot.display()));
+                continue;
+            };
+            // Two entries under one number share one file, so there is one text to give back.
+            if recovered.iter().any(|one: &Recovered| one.id == entry.id) {
                 continue;
             }
             match std::fs::read_to_string(&snapshot) {
                 Ok(text) => recovered.push(Recovered {
                     id: entry.id,
                     path,
+                    named: entry.path.clone(),
+                    stored_at: metadata.modified().ok(),
                     text,
                     // Both halves or neither: a length with no time, or the other way round, is not
                     // a stamp and must not be treated as one.
@@ -280,6 +321,9 @@ impl Store {
             }
         }
 
+        manifest
+            .entries
+            .retain(|entry| !missing.contains(&entry.id));
         self.manifest = manifest;
         (recovered, skipped)
     }

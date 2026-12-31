@@ -17,6 +17,7 @@
 //! fails is skipped rather than taking the whole session down with it. See that module for the
 //! threat model, which on Windows is mostly about UNC paths rather than traversal.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use mdedit_document::{Document, Selection};
@@ -202,6 +203,8 @@ pub struct Workspace {
     /// across a close-and-reopen of its neighbours — an index would not, because closing tab 0
     /// renumbers every tab after it.
     next_snapshot_id: u64,
+    /// Numbers an earlier run stored something under. Never handed out as fresh.
+    reserved_snapshot_ids: BTreeSet<u64>,
     /// How a path becomes a language, or `None` to read everything as the document's default.
     ///
     /// Injected rather than decided here. Choosing a language means knowing which languages exist,
@@ -270,8 +273,34 @@ impl Workspace {
 
     /// The next unused snapshot id.
     fn take_snapshot_id(&mut self) -> u64 {
-        self.next_snapshot_id = self.next_snapshot_id.saturating_add(1);
-        self.next_snapshot_id
+        loop {
+            self.next_snapshot_id += 1;
+            if !self.reserved_snapshot_ids.contains(&self.next_snapshot_id) {
+                return self.next_snapshot_id;
+            }
+        }
+    }
+
+    /// Keeps `stored` out of the fresh numbers, and renumbers any tab already holding one of them.
+    /// Call before anything is stored under a tab's number.
+    pub fn reserve_snapshot_ids(&mut self, stored: impl IntoIterator<Item = u64>) {
+        self.reserved_snapshot_ids.extend(stored);
+        for index in 0..self.tabs.len() {
+            if self
+                .reserved_snapshot_ids
+                .contains(&self.tabs[index].snapshot_id)
+            {
+                self.tabs[index].snapshot_id = self.take_snapshot_id();
+            }
+        }
+    }
+
+    /// Gives tab `index` the number its recovery copy is already stored under. `id` must have been
+    /// reserved, and be adopted by one tab only.
+    pub fn adopt_snapshot_id(&mut self, index: usize, id: u64) {
+        if let Some(tab) = self.tabs.get_mut(index) {
+            tab.snapshot_id = id;
+        }
     }
 
     /// Sets how a path chooses a language. Without one, every file is read as Markdown.

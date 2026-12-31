@@ -17,7 +17,7 @@ use mdedit_app::clipboard::Clipboard as _;
 use mdedit_app::editor::Editor;
 use mdedit_app::field::Press;
 use mdedit_app::find::Key;
-use mdedit_app::prompt::{Conflict, Conflicting};
+use mdedit_app::prompt::{Closing, Conflict, Conflicting, Unsaved, UnsavedPrompt};
 use mdedit_app::view::Mode;
 use mdedit_document::Selection;
 use mdedit_menu_win::Command;
@@ -311,6 +311,52 @@ fn quit(world: &mut Scenario) {
 #[when("I start the editor again")]
 fn start_again(world: &mut Scenario) {
     world.launch(&[]);
+}
+
+#[when(expr = "I start the editor again with {string} and {string}")]
+fn start_again_naming(world: &mut Scenario, first: String, second: String) {
+    let named = [world.path(&first), world.path(&second)];
+    world.launch(&named);
+}
+
+/// Stands a directory where the second tab's next copy is written from.
+#[when("the store fails after its next write")]
+fn store_fails(world: &mut Scenario) {
+    let next = world.editor().workspace().tabs()[1].snapshot_id();
+    let block = world.path("recovery").join(format!("{next}.tmp"));
+    std::fs::create_dir(block).unwrap();
+}
+
+#[when(expr = "I start a new document reading {string}")]
+fn new_document(world: &mut Scenario, text: String) {
+    assert!(world.editor().apply_command(Command::New));
+    world.editor().insert_text(&text);
+    world.draw();
+}
+
+#[when("I close the tab and discard its work")]
+fn close_and_discard(world: &mut Scenario) {
+    world.editor().with_prompt(Box::new(Discards));
+    assert!(world.editor().apply_command(Command::Close));
+    world.draw();
+}
+
+#[derive(Debug)]
+struct Discards;
+
+impl UnsavedPrompt for Discards {
+    fn ask(&mut self, _: &str, _: Closing) -> Unsaved {
+        Unsaved::Discard
+    }
+}
+
+#[then(expr = "no tab contains {string}")]
+fn no_tab_contains(world: &mut Scenario, text: String) {
+    let held = world.editor().workspace().tabs().iter().any(|tab| {
+        tab.open()
+            .is_some_and(|open| open.document.to_string().contains(&text))
+    });
+    assert!(!held, "a tab still holds {text:?}");
 }
 
 #[when("I return to the editor")]
