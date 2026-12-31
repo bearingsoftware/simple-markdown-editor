@@ -2141,9 +2141,9 @@ impl<T: TextLayout> Editor<T> {
 
     /// Restores every copy stored for one file, newest first, and returns how many came back.
     ///
-    /// The newest goes into the file's tab, which is the one left showing. An older one with other text comes back untitled, and
-    /// one whose text is already back is removed. Declining the newest removes only the copies
-    /// holding its text: nobody has seen the others.
+    /// The newest goes into the file's tab, which is the one left showing. An older one with other
+    /// text comes back untitled, and one whose text is already back is removed. Declining the newest
+    /// removes only the copies holding its text: nobody has seen the others.
     fn restore_copies(&mut self, copies: &[mdedit_session::snapshot::Recovered]) -> usize {
         // A stored edit is only about the bytes it was taken from. If something else has written the
         // file since, reinstating it silently would put an edit back on top of somebody's work — the

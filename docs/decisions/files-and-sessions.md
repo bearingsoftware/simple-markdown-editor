@@ -84,8 +84,9 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   another's only copy. Adopting the number moves nothing on disk, so there is no moment without a
   copy. Every number in the manifest or on a `N.snapshot` file is reserved before anything is
   restored, including when the manifest cannot be read. An unreadable manifest is replaced by the
-  next write, so its copies stay on disk but are not offered again (MDEDIT-258). A restored tab counts as having a copy:
-  saving or closing it removes the copy, and the next beat rewrites it with the tab's path and stamp.
+  next write, so its copies stay on disk but are not offered again (MDEDIT-258). A restored tab
+  counts as having a copy: saving or closing it removes the copy, and the next beat rewrites it with
+  the tab's path and stamp.
 
   Several copies of one file, which the old numbering left behind, are taken newest first by the
   snapshot file's modification time, a tie going to the later entry. The newest goes into the file's
