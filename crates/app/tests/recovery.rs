@@ -1140,3 +1140,396 @@ fn a_part_parsed_document_is_owed_the_beat_after_it_has_been_checked() {
     idle(&mut editor);
     assert!(!editor.document().is_scoped());
 }
+
+// ---- the number a copy is stored under, across launches (MDEDIT-252) ----
+
+/// A launch in `main`'s order: the files opened, then whatever the store holds.
+fn launch(dir: &TempDir, files: &[&std::path::Path], conflict: &Conflicted) -> Editor<Grid> {
+    let mut workspace = Workspace::new();
+    for file in files {
+        workspace.add(file.to_path_buf());
+    }
+    let mut editor = Editor::with_workspace(workspace, Grid::new());
+    editor.activate_saved_tab();
+    editor.with_snapshot_store(Store::in_directory(dir.path().join("recovery")));
+    editor.with_conflict_prompt(Box::new(conflict.share()));
+    editor.restore_unsaved_work(true);
+    editor
+}
+
+fn unasked() -> Conflicted {
+    Conflicted::saying(mdedit_app::prompt::Conflict::Cancel)
+}
+
+fn file(dir: &TempDir, name: &str) -> std::path::PathBuf {
+    let path = dir.path().join(name);
+    std::fs::write(&path, "on disk\n").unwrap();
+    path
+}
+
+fn new_tab(editor: &mut Editor<Grid>, text: &str) {
+    assert!(editor.apply_command(Command::New));
+    type_into(editor, text);
+}
+
+/// The text of every tab holding unsaved work, in strip order.
+fn unsaved(editor: &Editor<Grid>) -> Vec<String> {
+    editor
+        .workspace()
+        .tabs()
+        .iter()
+        .filter(|tab| tab.is_modified())
+        .filter_map(mdedit_session::Tab::open)
+        .map(|open| open.document.to_string())
+        .collect()
+}
+
+fn numbers(editor: &Editor<Grid>) -> Vec<u64> {
+    let tabs = editor.workspace().tabs();
+    tabs.iter().map(mdedit_session::Tab::snapshot_id).collect()
+}
+
+/// A store as an earlier run left it: each entry's number, file, text and age in seconds.
+fn left_behind(dir: &TempDir, copies: &[(u64, Option<&std::path::Path>, &str, u64)]) {
+    let recovery = dir.path().join("recovery");
+    std::fs::create_dir_all(&recovery).unwrap();
+    let entries: Vec<String> = copies
+        .iter()
+        .map(|&(id, path, text, age)| {
+            let snapshot = recovery.join(format!("{id}.snapshot"));
+            std::fs::write(&snapshot, text).unwrap();
+            let at = std::time::SystemTime::UNIX_EPOCH
+                + std::time::Duration::from_secs(1_000_000_000 - age);
+            let handle = std::fs::File::options().write(true).open(&snapshot);
+            handle.unwrap().set_modified(at).unwrap();
+            entry(id, path)
+        })
+        .collect();
+    manifest(dir, &entries);
+}
+
+fn entry(id: u64, path: Option<&std::path::Path>) -> String {
+    match path {
+        Some(path) => {
+            let path = path.display().to_string().replace('\\', "\\\\");
+            format!(r#"{{"id":{id},"path":"{path}"}}"#)
+        }
+        None => format!(r#"{{"id":{id}}}"#),
+    }
+}
+
+fn manifest(dir: &TempDir, entries: &[String]) {
+    let json = format!(r#"{{"entries":[{}]}}"#, entries.join(","));
+    std::fs::create_dir_all(dir.path().join("recovery")).unwrap();
+    std::fs::write(dir.path().join("recovery").join("manifest.json"), json).unwrap();
+}
+
+fn snapshot_file(dir: &TempDir, id: u64) -> Option<String> {
+    let snapshot = dir.path().join("recovery").join(format!("{id}.snapshot"));
+    std::fs::read_to_string(snapshot).ok()
+}
+
+fn snapshot_files(dir: &TempDir) -> usize {
+    std::fs::read_dir(dir.path().join("recovery"))
+        .unwrap()
+        .filter(|file| {
+            let path = file.as_ref().unwrap().path();
+            path.extension().is_some_and(|ext| ext == "snapshot")
+        })
+        .count()
+}
+
+#[test]
+fn a_restored_tab_that_is_saved_leaves_nothing_to_restore() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    let mut first = launch(&dir, &[&path], &unasked());
+    type_into(&mut first, "UNSAVED ");
+    first.on_idle();
+    drop(first);
+
+    let mut second = launch(&dir, &[&path], &unasked());
+    second.apply_command(Command::Save);
+    drop(second);
+
+    let conflict = unasked();
+    let third = launch(&dir, &[&path], &conflict);
+    assert_eq!(conflict.asked(), 0);
+    assert_eq!(unsaved(&third), [""; 0]);
+    assert_eq!(stored(&dir), [""; 0]);
+}
+
+#[test]
+fn a_restored_untitled_tab_that_is_closed_stays_closed() {
+    let dir = TempDir::new().unwrap();
+    let mut first = launch(&dir, &[], &unasked());
+    new_tab(&mut first, "a thought");
+    first.on_idle();
+    drop(first);
+
+    let mut second = launch(&dir, &[], &unasked());
+    assert_eq!(unsaved(&second), ["a thought"]);
+    second.with_prompt(Box::new(AlwaysDiscard));
+    assert!(second.apply_command(Command::Close));
+    drop(second);
+
+    assert_eq!(unsaved(&launch(&dir, &[], &unasked())), [""; 0]);
+}
+
+/// Each file's copy is stored under the number the other file's tab is given this time.
+#[test]
+fn two_tabs_whose_numbers_swapped_keep_both_texts_whenever_the_editor_is_killed() {
+    for writes in [0, 1, 2] {
+        let dir = TempDir::new().unwrap();
+        let (a, b) = (file(&dir, "a.md"), file(&dir, "b.md"));
+        let mut first = launch(&dir, &[&b, &a], &unasked());
+        type_into(&mut first, "B ");
+        assert!(first.show_tab(1));
+        type_into(&mut first, "A ");
+        first.on_idle();
+        drop(first);
+
+        let mut second = launch(&dir, &[&a, &b], &unasked());
+        if writes == 1 {
+            // Every write but the first tab's fails.
+            let next = numbers(&second)[1];
+            let block = dir.path().join("recovery").join(format!("{next}.tmp"));
+            std::fs::create_dir(block).unwrap();
+        }
+        if writes > 0 {
+            second.on_idle();
+        }
+        drop(second);
+
+        let third = launch(&dir, &[&a, &b], &unasked());
+        assert_eq!(
+            unsaved(&third),
+            ["A on disk\n", "B on disk\n"],
+            "{writes} writes"
+        );
+    }
+}
+
+/// Nothing says what the file beside the manifest belongs to, and it is still not written over.
+#[test]
+fn a_new_tab_never_takes_the_number_of_a_file_already_there() {
+    for manifest in [None, Some("{not json"), Some(r#"{"entries":[]}"#)] {
+        let dir = TempDir::new().unwrap();
+        left_behind(&dir, &[(1, None, "orphan", 0)]);
+        let listing = dir.path().join("recovery").join("manifest.json");
+        match manifest {
+            Some(json) => std::fs::write(listing, json).unwrap(),
+            None => std::fs::remove_file(listing).unwrap(),
+        }
+        let path = file(&dir, "notes.md");
+
+        let mut editor = launch(&dir, &[&path], &unasked());
+        type_into(&mut editor, "NEW ");
+        editor.on_idle();
+
+        assert_eq!(snapshot_file(&dir, 1).as_deref(), Some("orphan"));
+        assert_ne!(numbers(&editor), [1]);
+    }
+}
+
+#[test]
+fn hostile_numbers_in_the_manifest_hand_no_number_out_twice() {
+    let dir = TempDir::new().unwrap();
+    left_behind(
+        &dir,
+        &[
+            (u64::MAX, None, "most", 0),
+            (0, None, "least", 0),
+            (2, None, "twice", 0),
+            (2, None, "twice", 0),
+        ],
+    );
+
+    let mut editor = launch(&dir, &[], &unasked());
+    assert_eq!(unsaved(&editor), ["most", "least", "twice"]);
+    for text in ["one", "two", "three"] {
+        new_tab(&mut editor, text);
+    }
+
+    let mut all = numbers(&editor);
+    assert_eq!(all[..3], [u64::MAX, 0, 2]);
+    all.sort_unstable();
+    all.dedup();
+    assert_eq!(all.len(), 6);
+}
+
+/// The text a restore puts back is rewritten once, under the number it had, with where the tab's
+/// file now stands, so an answered question is not asked again.
+#[test]
+fn an_answered_conflict_is_not_asked_again() {
+    let dir = TempDir::new().unwrap();
+    let path = stored_edit(&dir, "# Notes\n");
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&path, "something else wrote this\n").unwrap();
+
+    let mut second = launch(&dir, &[&path], &unasked());
+    idle(&mut second);
+    assert_eq!(snapshot_files(&dir), 1);
+    drop(second);
+
+    let conflict = unasked();
+    let third = launch(&dir, &[&path], &conflict);
+    assert_eq!(conflict.asked(), 0);
+    assert_eq!(unsaved(&third), ["# MY EDITNotes\n"]);
+}
+
+#[test]
+fn a_file_that_has_gone_is_not_reported_again() {
+    let dir = TempDir::new().unwrap();
+    let path = stored_edit(&dir, "# Notes\n");
+    std::fs::remove_file(&path).unwrap();
+
+    let mut second = launch(&dir, &[], &unasked());
+    idle(&mut second);
+    drop(second);
+
+    let (recovered, skipped) = Store::in_directory(dir.path().join("recovery")).read_all();
+    assert_eq!(skipped, [""; 0]);
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].path, None);
+}
+
+#[test]
+fn the_newest_of_several_copies_goes_into_the_file_tab() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    let at = Some(path.as_path());
+    left_behind(
+        &dir,
+        &[
+            (1, at, "older", 20),
+            (2, at, "newest", 0),
+            (3, at, "newest", 10),
+            (4, at, "older", 30),
+        ],
+    );
+
+    let mut editor = launch(&dir, &[&path], &unasked());
+
+    let tabs = editor.workspace().tabs();
+    assert_eq!(tabs.len(), 2);
+    assert_eq!(tabs[0].path(), at);
+    assert_eq!(tabs[1].path(), None);
+    assert_eq!(unsaved(&editor), ["newest", "older"]);
+    assert_eq!(numbers(&editor), [2, 1]);
+    assert_eq!(snapshot_files(&dir), 2, "identical copies are removed");
+    idle(&mut editor);
+    assert_eq!(stored(&dir).len(), 2);
+}
+
+#[test]
+fn a_tie_between_two_copies_goes_to_the_later_entry() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    let at = Some(path.as_path());
+    left_behind(&dir, &[(1, at, "earlier", 0), (2, at, "later", 0)]);
+
+    let editor = launch(&dir, &[&path], &unasked());
+
+    assert_eq!(unsaved(&editor), ["later", "earlier"]);
+}
+
+#[test]
+fn a_changed_file_is_asked_about_once_and_declining_removes_every_copy() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    left_behind(&dir, &[]);
+    let mut store = Store::in_directory(dir.path().join("recovery"));
+    let stale = Some(mdedit_file::Stamp::from_parts(Some(1), 1));
+    store.write(1, Some(&path), stale, "one").unwrap();
+    store.write(2, Some(&path), stale, "two").unwrap();
+
+    let conflict = Conflicted::saying(mdedit_app::prompt::Conflict::Reload);
+    let editor = launch(&dir, &[&path], &conflict);
+
+    assert_eq!(conflict.asked(), 1);
+    assert_eq!(unsaved(&editor), [""; 0]);
+    assert_eq!(snapshot_files(&dir), 0);
+}
+
+#[test]
+fn an_entry_whose_file_is_missing_is_dropped() {
+    let dir = TempDir::new().unwrap();
+    manifest(&dir, &[entry(9, None)]);
+
+    let mut editor = launch(&dir, &[], &unasked());
+    new_tab(&mut editor, "new");
+    editor.on_idle();
+
+    let (recovered, skipped) = Store::in_directory(dir.path().join("recovery")).read_all();
+    assert_eq!(skipped, [""; 0]);
+    assert_eq!(recovered.len(), 1);
+}
+
+#[test]
+fn a_skipped_copy_keeps_its_file_its_entry_and_its_number() {
+    let dir = TempDir::new().unwrap();
+    let recovery = dir.path().join("recovery");
+    left_behind(
+        &dir,
+        &[
+            (1, Some(std::path::Path::new("relative.md")), "refused", 0),
+            (2, None, "", 0),
+        ],
+    );
+    std::fs::write(recovery.join("2.snapshot"), [0xff, 0xfe]).unwrap();
+    let path = file(&dir, "notes.md");
+
+    let mut editor = launch(&dir, &[&path], &unasked());
+    type_into(&mut editor, "NEW ");
+    new_tab(&mut editor, "another");
+    editor.on_idle();
+    editor.apply_command(Command::Save);
+
+    assert_eq!(snapshot_file(&dir, 1).as_deref(), Some("refused"));
+    assert_eq!(
+        std::fs::read(recovery.join("2.snapshot")).unwrap(),
+        [0xff, 0xfe]
+    );
+    let listed = std::fs::read_to_string(recovery.join("manifest.json")).unwrap();
+    assert!(listed.contains("relative.md"), "{listed}");
+    assert!(listed.contains("\"id\": 2"), "{listed}");
+}
+
+/// A file that cannot be read as text leaves its copy to an untitled tab, under the same number.
+#[test]
+fn a_copy_whose_file_will_not_open_keeps_its_number() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    left_behind(&dir, &[(7, Some(&path), "kept", 0)]);
+    std::fs::write(&path, [0xff, 0x00, 0xfe]).unwrap();
+
+    let mut editor = launch(&dir, &[], &unasked());
+    assert_eq!(unsaved(&editor), ["kept"]);
+    assert_eq!(numbers(&editor).last(), Some(&7));
+    new_tab(&mut editor, "new");
+    editor.on_idle();
+
+    assert_eq!(snapshot_file(&dir, 7).as_deref(), Some("kept"));
+    assert_eq!(snapshot_files(&dir), 2);
+}
+
+#[test]
+fn three_relaunches_keep_one_copy_for_each_unsaved_tab() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    let mut editor = launch(&dir, &[&path], &unasked());
+    type_into(&mut editor, "UNSAVED ");
+    new_tab(&mut editor, "a thought");
+    editor.on_idle();
+
+    for _ in 0..3 {
+        drop(editor);
+        editor = launch(&dir, &[&path], &unasked());
+        idle(&mut editor);
+
+        assert_eq!(unsaved(&editor), ["UNSAVED on disk\n", "a thought"]);
+        assert_eq!(snapshot_files(&dir), 2);
+        assert_eq!(stored(&dir).len(), 2);
+    }
+}

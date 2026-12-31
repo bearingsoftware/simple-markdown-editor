@@ -1143,3 +1143,24 @@ fn a_command_line_argument_naming_a_directory_is_refused() {
     let error = path::from_command_line(dir.path()).unwrap_err();
     assert!(matches!(error, PathRejected::NotAFile(_)));
 }
+
+/// A stored copy's number goes to the tab it is restored into, and to no other (MDEDIT-252).
+#[test]
+fn a_reserved_number_is_taken_from_its_holder_and_never_handed_out() {
+    let mut workspace = Workspace::new();
+    workspace.add_untitled();
+    workspace.add_untitled();
+
+    let renumbered = workspace.reserve_snapshot_ids([0, 2, 3, u64::MAX]);
+
+    assert_eq!(renumbered, [(2, 4)]);
+    assert_eq!(workspace.adopt_snapshot_id(1, u64::MAX), Some(4));
+    assert_eq!(workspace.adopt_snapshot_id(9, 2), None);
+    workspace.add_untitled();
+    let ids: Vec<u64> = workspace
+        .tabs()
+        .iter()
+        .map(mdedit_session::Tab::snapshot_id)
+        .collect();
+    assert_eq!(ids, [1, u64::MAX, 5]);
+}

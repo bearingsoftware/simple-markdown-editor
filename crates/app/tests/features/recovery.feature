@@ -127,3 +127,62 @@ Feature: Unsaved work after a crash
     Then the document contains "short from the menu"
     And there are unsaved changes
     And the file "notes.md" is byte for byte as it was
+
+  Scenario: Restored work that is saved is not brought back
+    Given a file "notes.md" containing:
+      """
+      short
+      """
+    And I have launched the editor with "notes.md"
+    When I type " and unsaved" at the end of line 1
+    And I pause long enough for the editor to store my work
+    And the editor is killed
+    And I start the editor again
+    And I save
+    And the editor is killed
+    And I start the editor again
+    Then I was not asked anything
+    And the document contains "short and unsaved"
+    And there are no unsaved changes
+
+  Scenario: A restored new document that is closed stays closed
+    Given a file "notes.md" containing:
+      """
+      short
+      """
+    And I have launched the editor with "notes.md"
+    When I start a new document reading "a passing thought"
+    And I pause long enough for the editor to store my work
+    And the editor is killed
+    And I start the editor again
+    Then the document contains "a passing thought"
+    When I close the tab and discard its work
+    And the editor is killed
+    And I start the editor again
+    Then no tab contains "a passing thought"
+
+  Scenario: Files reopened in the other order keep their own work through a crash
+    Given a file "a.md" containing:
+      """
+      first
+      """
+    And a file "b.md" containing:
+      """
+      second
+      """
+    And I have launched the editor with "b.md"
+    And I have opened "a.md"
+    When I type " of a" at the end of line 1
+    And I switch to the tab for "b.md"
+    And I type " of b" at the end of line 1
+    And I pause long enough for the editor to store my work
+    And the editor is killed
+    And I start the editor again with "a.md" and "b.md"
+    And the store fails after its next write
+    And I pause long enough for the editor to store my work
+    And the editor is killed
+    And I start the editor again
+    And I switch to the tab for "a.md"
+    Then the document contains "first of a"
+    When I switch to the tab for "b.md"
+    Then the document contains "second of b"

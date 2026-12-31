@@ -164,6 +164,28 @@ enum Snapshotting {
     Forget(u64),
 }
 
+/// The copies gathered by the file they belong to, each file's newest first and a tie going to the
+/// later entry. A copy that belongs to no file is on its own.
+fn by_file(
+    recovered: Vec<mdedit_session::snapshot::Recovered>,
+) -> Vec<Vec<mdedit_session::snapshot::Recovered>> {
+    let mut files: Vec<Vec<mdedit_session::snapshot::Recovered>> = Vec::new();
+    for copy in recovered {
+        let same = files.iter_mut().find(|copies| {
+            copy.named.is_some() && copies.first().is_some_and(|one| one.named == copy.named)
+        });
+        match same {
+            Some(copies) => copies.push(copy),
+            None => files.push(vec![copy]),
+        }
+    }
+    for copies in &mut files {
+        copies.reverse();
+        copies.sort_by_key(|copy| std::cmp::Reverse(copy.stored_at));
+    }
+    files
+}
+
 /// A revision no buffer reaches: whatever is recorded under it no longer matches the tab.
 const STALE: u64 = u64::MAX;
 
@@ -2031,8 +2053,8 @@ impl<T: TextLayout> Editor<T> {
             return;
         };
         let id = tab.snapshot_id();
-        // Only a copy this run wrote: ids are reused across runs, so another under this id may be
-        // some other restored tab's only one. Still modified means the file could not be re-read.
+        // Only a copy this run wrote or restored: anything else under this id is not this tab's.
+        // Still modified means the file could not be re-read.
         if !self.snapshotted.contains_key(&id) || tab.is_modified() {
             return;
         }
@@ -2086,16 +2108,21 @@ impl<T: TextLayout> Editor<T> {
             return;
         };
         let (recovered, skipped) = store.read_all();
+        let stored = store.used_ids();
         for reason in skipped {
             crate::log_error!("stored buffer skipped: {reason}");
+        }
+        // Before any tab is restored or made, so that none is handed a number something is under.
+        for (old, new) in self.workspace.reserve_snapshot_ids(stored) {
+            self.renumber(old, new);
         }
         if recovered.is_empty() {
             return;
         }
 
-        let count = recovered.len();
-        for entry in recovered {
-            self.restore_one(&entry);
+        let mut count = 0;
+        for copies in by_file(recovered) {
+            count += self.restore_copies(&copies);
         }
 
         // The two cases deserve different words. Coming back to your own unsaved edits after an
@@ -2114,24 +2141,64 @@ impl<T: TextLayout> Editor<T> {
         }
     }
 
-    /// Puts one recovered buffer back, into the tab it belongs to.
+    /// Keeps what is recorded under a tab's number with the tab when the number changes.
+    fn renumber(&mut self, old: u64, new: u64) {
+        if let Some(revision) = self.snapshotted.remove(&old) {
+            self.snapshotted.insert(new, revision);
+        }
+        if let Some(tried) = self.attempted.remove(&old) {
+            self.attempted.insert(new, tried);
+        }
+    }
+
+    /// Restores every copy stored for one file, newest first, and returns how many came back.
+    ///
+    /// The newest goes into the file's tab. An older one with other text comes back untitled, and
+    /// one whose text is already back is removed.
+    fn restore_copies(&mut self, copies: &[mdedit_session::snapshot::Recovered]) -> usize {
+        // A stored edit is only about the bytes it was taken from. If something else has written the
+        // file since, reinstating it silently would put an edit back on top of somebody's work — the
+        // same hazard MDEDIT-55 answers when the editor is running, answered here the same way.
+        if copies
+            .first()
+            .is_some_and(|newest| !self.stored_edit_is_wanted(newest))
+        {
+            for copy in copies {
+                self.drop_snapshot(copy.id);
+            }
+            return 0;
+        }
+
+        let mut back: Vec<&str> = Vec::new();
+        for (age, copy) in copies.iter().enumerate() {
+            if back.contains(&copy.text.as_str()) {
+                self.drop_snapshot(copy.id);
+                continue;
+            }
+            let path = copy.path.as_deref().filter(|_| age == 0);
+            if self.restore_one(copy, path) {
+                back.push(&copy.text);
+            }
+        }
+        back.len()
+    }
+
+    /// Puts one recovered buffer back, into the tab for `path` or else an untitled one. The tab
+    /// takes the copy's number, so nothing stored has to move.
     ///
     /// Recovery runs after the session has been restored, so the file it is recovering is usually
     /// *already* open. `Workspace::add` returns the existing tab for a path it already holds, which
     /// is what stops a recovered file appearing twice — once showing the recovered text and once
     /// showing what is on disk. Relied on rather than re-implemented here; pinned by a test, because
     /// it is a guarantee of `add` that this depends on rather than an accident.
-    fn restore_one(&mut self, entry: &mdedit_session::snapshot::Recovered) {
-        // A stored edit is only about the bytes it was taken from. If something else has written the
-        // file since, reinstating it silently would put an edit back on top of somebody's work — the
-        // same hazard MDEDIT-55 answers when the editor is running, answered here the same way.
-        if !self.stored_edit_is_wanted(entry) {
-            return;
-        }
-
-        let index = match &entry.path {
+    fn restore_one(
+        &mut self,
+        entry: &mdedit_session::snapshot::Recovered,
+        path: Option<&Path>,
+    ) -> bool {
+        let index = match path {
             Some(path) => {
-                let index = self.workspace.add(path.clone());
+                let index = self.workspace.add(path.to_path_buf());
                 if self.workspace.activate(index).is_err() {
                     // The file has gone since. The text still matters, so it comes back as an
                     // untitled buffer rather than being dropped — which is what MDEDIT-55 already
@@ -2146,15 +2213,22 @@ impl<T: TextLayout> Editor<T> {
 
         if self.workspace.activate(index).is_err() {
             crate::log_error!("could not open a tab to recover into");
-            return;
+            return false;
         }
         let Some(open) = self.workspace.active_open_mut() else {
-            return;
+            return false;
         };
         let whole = ByteSpan::new(ByteOffset::ZERO, ByteOffset::new(open.document.len_bytes()));
         if let Err(error) = open.document.replace(whole, &entry.text) {
             crate::log_error!("could not restore a recovered buffer: {error}");
+            return false;
         }
+        if let Some(old) = self.workspace.adopt_snapshot_id(index, entry.id) {
+            self.renumber(old, entry.id);
+        }
+        // It has a copy, which the next beat brings up to date with the tab's path and stamp.
+        self.snapshotted.insert(entry.id, STALE);
+        true
     }
 
     /// Whether a stored edit should be put back, asking if the file has moved on since.
@@ -2169,7 +2243,7 @@ impl<T: TextLayout> Editor<T> {
     ///   running; a copy that has been sitting on disk since the last session is if anything more
     ///   likely to be stale.
     /// - **Unchanged, or gone** — restored. Gone is not a conflict: the stored text is then the only
-    ///   copy, and `restore_one` brings it back as a scratch buffer that remembers its path.
+    ///   copy, and `restore_one` brings it back as a scratch buffer.
     fn stored_edit_is_wanted(&mut self, entry: &mdedit_session::snapshot::Recovered) -> bool {
         let (Some(path), Some(stamp)) = (entry.path.as_deref(), entry.stamp) else {
             return true;
@@ -2187,18 +2261,13 @@ impl<T: TextLayout> Editor<T> {
         match self.conflict.ask(&name, Conflicting::Found) {
             // Take the stored edit, which is what restoring is.
             Conflict::Cancel => true,
-            // Take what is on disk. The stored copy goes, or the same question would be asked on
+            // Take what is on disk. The stored copies go, or the same question would be asked on
             // every launch from now on — which is how a safeguard becomes a nuisance and then
             // becomes something people click through without reading.
             Conflict::Reload | Conflict::Overwrite => {
                 crate::log_error!(
                     "{name} changed on disk; keeping the file rather than the stored edit"
                 );
-                if let Some(store) = self.snapshots.as_mut()
-                    && let Err(error) = store.forget(entry.id)
-                {
-                    crate::log_error!("could not remove the stored edit: {error}");
-                }
                 false
             }
         }

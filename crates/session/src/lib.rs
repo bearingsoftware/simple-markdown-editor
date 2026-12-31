@@ -17,6 +17,7 @@
 //! fails is skipped rather than taking the whole session down with it. See that module for the
 //! threat model, which on Windows is mostly about UNC paths rather than traversal.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use mdedit_document::{Document, Selection};
@@ -202,6 +203,8 @@ pub struct Workspace {
     /// across a close-and-reopen of its neighbours — an index would not, because closing tab 0
     /// renumbers every tab after it.
     next_snapshot_id: u64,
+    /// Numbers an earlier run stored something under. Never handed out as fresh.
+    reserved_snapshot_ids: BTreeSet<u64>,
     /// How a path becomes a language, or `None` to read everything as the document's default.
     ///
     /// Injected rather than decided here. Choosing a language means knowing which languages exist,
@@ -270,8 +273,38 @@ impl Workspace {
 
     /// The next unused snapshot id.
     fn take_snapshot_id(&mut self) -> u64 {
-        self.next_snapshot_id = self.next_snapshot_id.saturating_add(1);
-        self.next_snapshot_id
+        loop {
+            self.next_snapshot_id += 1;
+            if !self.reserved_snapshot_ids.contains(&self.next_snapshot_id) {
+                return self.next_snapshot_id;
+            }
+        }
+    }
+
+    /// Keeps `stored` out of the fresh numbers, and renumbers any tab already holding one of them.
+    /// Returns each change as `(old, new)`.
+    pub fn reserve_snapshot_ids(
+        &mut self,
+        stored: impl IntoIterator<Item = u64>,
+    ) -> Vec<(u64, u64)> {
+        self.reserved_snapshot_ids.extend(stored);
+        let mut renumbered = Vec::new();
+        for index in 0..self.tabs.len() {
+            let old = self.tabs[index].snapshot_id;
+            if self.reserved_snapshot_ids.contains(&old) {
+                let new = self.take_snapshot_id();
+                self.tabs[index].snapshot_id = new;
+                renumbered.push((old, new));
+            }
+        }
+        renumbered
+    }
+
+    /// Gives tab `index` the number its recovery copy is already stored under, and returns the one
+    /// it had. `id` must have been reserved, and be adopted by one tab only.
+    pub fn adopt_snapshot_id(&mut self, index: usize, id: u64) -> Option<u64> {
+        let tab = self.tabs.get_mut(index)?;
+        Some(std::mem::replace(&mut tab.snapshot_id, id))
     }
 
     /// Sets how a path chooses a language. Without one, every file is read as Markdown.

@@ -354,3 +354,41 @@ fn the_default_store_sits_beside_the_session_file() {
         (expected, described) => panic!("{expected:?} but {described:?}"),
     }
 }
+
+// ---- numbers already in use (MDEDIT-252) ----
+
+#[test]
+fn a_number_is_used_whether_the_manifest_or_only_a_file_holds_it() {
+    let dir = TempDir::new().unwrap();
+    let recovery = dir.path().join("recovery");
+    std::fs::create_dir_all(&recovery).unwrap();
+    std::fs::write(recovery.join("manifest.json"), r#"{"entries":[{"id":3}]}"#).unwrap();
+    std::fs::write(recovery.join("5.snapshot"), "orphan").unwrap();
+    std::fs::write(recovery.join("7.tmp"), "half written").unwrap();
+
+    let mut reader = store(&dir);
+    assert_eq!(Vec::from_iter(reader.used_ids()), [5]);
+    let _ = reader.read_all();
+
+    // Entry 3 had no file, so reading dropped it.
+    assert_eq!(Vec::from_iter(reader.used_ids()), [5]);
+    std::fs::write(recovery.join("3.snapshot"), "kept").unwrap();
+    let _ = reader.read_all();
+    assert_eq!(Vec::from_iter(reader.used_ids()), [3, 5]);
+}
+
+#[test]
+fn two_entries_under_one_number_give_one_text_back() {
+    let dir = TempDir::new().unwrap();
+    let recovery = dir.path().join("recovery");
+    std::fs::create_dir_all(&recovery).unwrap();
+    std::fs::write(recovery.join("2.snapshot"), "once").unwrap();
+    std::fs::write(
+        recovery.join("manifest.json"),
+        r#"{"entries":[{"id":2},{"id":2}]}"#,
+    )
+    .unwrap();
+
+    let (recovered, _) = store(&dir).read_all();
+    assert_eq!(recovered.len(), 1);
+}

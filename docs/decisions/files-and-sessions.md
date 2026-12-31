@@ -79,6 +79,21 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   installs — which, when the call sat *below* the restore, was always still the inert `ChangeNothing`.
   No work was ever lost by it (that inert answer is Cancel, which keeps the buffer), but the question
   MDEDIT-66 documents was not being asked.
+- **A restored tab takes the number its copy is stored under** (MDEDIT-252). Numbers count from one
+  each launch, so restoring into a fresh one orphaned the old copy and could write one tab over
+  another's only copy. Adopting the number moves nothing on disk, so there is no moment without a
+  copy. Every number in the manifest or on a `N.snapshot` file is reserved before anything is
+  restored, including when the manifest cannot be read. A restored tab counts as having a copy:
+  saving or closing it removes the copy, and the next beat rewrites it with the tab's path and stamp.
+
+  Several copies of one file, which the old numbering left behind, are taken newest first by the
+  snapshot file's modification time, a tie going to the later entry. The newest goes into the file's
+  tab and one with different text comes back untitled. **Declining the conflict question, asked once
+  per file, removes every copy of that file**, the different ones included.
+
+  **A skipped entry is kept unless its file is missing.** A refused path, or a file too large or
+  unreadable, keeps its file, entry and number: it may be the only record of an edit. An entry with
+  no file has nothing to protect and is dropped.
 - **The idle beat is armed by what is owed, not by which event arrived** (MDEDIT-247). Only the
   keyboard armed it, so work done with the mouse was never stored and a mouse save left its copy
   behind. `wake_after_event`, asked as the loop picks its next wake, compares each tab's revision
