@@ -248,10 +248,8 @@ impl Document {
         let end = caret + delimiter.len();
 
         let text = self.to_string();
-        if !text.is_char_boundary(start) || end > text.len() {
-            return None;
-        }
-        if &text[start..caret] != delimiter || &text[caret..end] != delimiter {
+        // `get`, because either end may be inside a character or past the buffer.
+        if text.get(start..caret) != Some(delimiter) || text.get(caret..end) != Some(delimiter) {
             return None;
         }
 
@@ -1057,20 +1055,20 @@ impl Document {
         // common state rather than a pathological one. The line has to *be* a fence to be removed as
         // one, which is the same "point at it rather than guess" rule the inline toggles rest on.
         let closes = fence_line(line_body(closing.slice(&text)));
-        let caret = ByteOffset::new(
-            self.selection()
-                .head()
-                .get()
-                .saturating_sub(opening.end().get() - opening.start().get()),
-        );
+        // The caret moves back by what is removed before it, and no further.
+        let head = self.selection().head().get();
+        let before_head = |line: ByteSpan| {
+            head.min(line.end().get())
+                .saturating_sub(line.start().get())
+        };
+        let removed = before_head(opening) + if closes { before_head(closing) } else { 0 };
+        let caret = ByteOffset::new(head - removed);
         self.transact(|doc| {
             if closes {
                 let _ = doc.replace(closing, "");
             }
             let _ = doc.replace(opening, "");
-            doc.set_selection(Selection::caret(ByteOffset::new(
-                caret.get().min(doc.len_bytes()),
-            )));
+            doc.set_selection(Selection::caret(caret));
         });
         true
     }

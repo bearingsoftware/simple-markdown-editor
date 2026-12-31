@@ -899,18 +899,27 @@ impl Document {
 
     /// Moves the caret or changes the selection.
     ///
+    /// Each end is kept inside the buffer and on a character boundary, moving back to the start of
+    /// the character, so a caller's arithmetic cannot leave one where slicing would panic.
+    ///
     /// Ends the current undo group. Moving away from what you were typing is exactly the moment a
     /// timer-based implementation is trying to detect, and the caret says so without a clock.
     pub fn set_selection(&mut self, selection: Selection) {
         let selection = Selection {
-            anchor: self.outside_crlf(selection.anchor),
-            head: self.outside_crlf(selection.head),
+            anchor: self.outside_crlf(self.start_of_char(selection.anchor)),
+            head: self.outside_crlf(self.start_of_char(selection.head)),
             ..selection
         };
         if selection != self.selection {
             self.history.break_group();
         }
         self.selection = selection;
+    }
+
+    /// The start of the character `at` is in, or the end of the buffer if it is past it.
+    fn start_of_char(&self, at: ByteOffset) -> ByteOffset {
+        let index = at.get().min(self.text.len_bytes());
+        ByteOffset::new(self.text.char_to_byte(self.text.byte_to_char(index)))
     }
 
     /// `at`, moved before the `\r` when it is between the two bytes of a `\r\n` (MDEDIT-244).
