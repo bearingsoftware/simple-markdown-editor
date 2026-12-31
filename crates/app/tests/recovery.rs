@@ -1615,3 +1615,36 @@ fn the_last_file_restored_is_still_the_one_showing() {
 
     assert_eq!(editor.workspace().active_path(), Some(b.as_path()));
 }
+
+/// An untitled tab holding a copy from an earlier run.
+fn a_restored_thought(dir: &TempDir) -> Editor<Grid> {
+    let mut first = launch(dir, &[], &unasked());
+    new_tab(&mut first, "a thought");
+    first.on_idle();
+    drop(first);
+    launch(dir, &[], &unasked())
+}
+
+#[test]
+fn save_as_of_a_restored_untitled_tab_leaves_no_copy_behind() {
+    let dir = TempDir::new().unwrap();
+    let target = dir.path().join("thought.md");
+    let mut second = a_restored_thought(&dir);
+    assert!(second.save_as(&target));
+    assert_eq!(stored(&dir), [""; 0]);
+    drop(second);
+
+    let third = launch(&dir, &[&target], &unasked());
+    assert_eq!(third.workspace().tabs().len(), 1);
+    assert_eq!(unsaved(&third), [""; 0]);
+}
+
+#[test]
+fn a_failed_save_as_keeps_the_copy() {
+    let dir = TempDir::new().unwrap();
+    let mut second = a_restored_thought(&dir);
+    assert!(!second.save_as(&dir.path().join("no such folder").join("thought.md")));
+    drop(second);
+
+    assert_eq!(stored(&dir), ["a thought"]);
+}
