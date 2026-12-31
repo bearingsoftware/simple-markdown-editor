@@ -110,3 +110,17 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   `handle_chord` hands Enter on to `apply_chord` as `"\n"`, as it hands Tab on as `"\t"`, so a test
   can press it. That one mapping stays a manual check, because a test cannot construct the winit
   `KeyEvent` it reads.
+
+## MDEDIT-244: a `\r\n` is one step, and the caret is never inside it
+
+`hit.rs` ended a row before the `\n` only, so End in a CRLF file put the caret after the `\r` and
+typing split the ending. Rows now end as `blocks::ends_line` says: before the `\r\n`, and at a lone
+`\r`.
+
+Left, Right, Backspace and Delete take the pair as one. **`Document` also moves a selection end out
+of the pair**, in `set_selection` and after an edit, so a restored session, or a deletion that brings
+a `\r` and a `\n` together, cannot leave the caret there. Both are needed: without the steps, Right
+would be moved back to where it started.
+
+Still LF-only for a lone `\r`: ropey's line count (line numbers, Go to Line, triple-click),
+`view::fence_of` and a table's row spans.

@@ -546,7 +546,8 @@ impl Document {
 
         // The caret lands after what was inserted, which is where a typist expects it and what
         // makes a run of insertions coalesce into one undo step.
-        let after = Selection::caret(ByteOffset::new(span.start().get() + replacement.len()));
+        let end = ByteOffset::new(span.start().get() + replacement.len());
+        let after = Selection::caret(self.outside_crlf(end));
         self.selection = after;
 
         self.history.record(
@@ -900,10 +901,32 @@ impl Document {
     /// Ends the current undo group. Moving away from what you were typing is exactly the moment a
     /// timer-based implementation is trying to detect, and the caret says so without a clock.
     pub fn set_selection(&mut self, selection: Selection) {
+        let selection = Selection {
+            anchor: self.outside_crlf(selection.anchor),
+            head: self.outside_crlf(selection.head),
+            ..selection
+        };
         if selection != self.selection {
             self.history.break_group();
         }
         self.selection = selection;
+    }
+
+    /// `at`, moved before the `\r` when it is between the two bytes of a `\r\n` (MDEDIT-244).
+    ///
+    /// Typing there would split the ending. An edit can also put the caret there, by removing what
+    /// stood between a `\r` and a `\n`.
+    fn outside_crlf(&self, at: ByteOffset) -> ByteOffset {
+        let index = at.get();
+        if index > 0
+            && index < self.text.len_bytes()
+            && self.text.byte(index - 1) == b'\r'
+            && self.text.byte(index) == b'\n'
+        {
+            ByteOffset::new(index - 1)
+        } else {
+            at
+        }
     }
 
     /// Whether there is anything to undo.

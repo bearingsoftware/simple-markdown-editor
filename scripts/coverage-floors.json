@@ -4,12 +4,17 @@
     "app": 78,
     "document": 96,
     "file": 95,
+    "highlight": 93,
+    "image": 90,
+    "ini": 97,
     "json": 97,
     "language": 82,
     "markers": 96,
     "offsets": 79,
     "session": 88,
     "text": 80,
+    "toml": 97,
+    "xml": 96,
     "yaml": 97
   }
 }

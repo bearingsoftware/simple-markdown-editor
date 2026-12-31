@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use mdedit_app::editor::Editor;
 use mdedit_app::image::Drawn;
+use mdedit_app::view::Theme;
 use mdedit_document::Selection;
 use mdedit_offsets::{ByteOffset, ByteSpan};
 use mdedit_session::Workspace;
@@ -1073,4 +1074,29 @@ fn the_device_scale_multiplies_where_the_picture_is_too() {
     assert!(at_one[0] > 0.0 && at_one[1] > 0.0, "{at_one:?}");
     assert_eq!(at_two[0], at_one[0] * 2.0, "x");
     assert_eq!(at_two[1], at_one[1] * 2.0, "y");
+}
+
+/// A lone `\r` ends a line under a picture as `\n` does, so the chunk has the same rows (MDEDIT-244).
+#[test]
+fn a_picture_in_a_lone_cr_file_is_as_tall_as_in_an_lf_file() {
+    let dir = TempDir::new().unwrap();
+    write_png(&dir.path().join("cat.png"), 100, 100);
+    let after = |source: &str| {
+        let (mut editor, _) = editor_on(&dir, source);
+        once_decoded(&mut editor);
+        let at = ByteOffset::new(source.find("After").unwrap());
+        editor.document_mut().set_selection(Selection::caret(at));
+        let caret = Theme::default().caret;
+        let wanted = [caret.r, caret.g, caret.b, caret.a];
+        editor
+            .build_frame(WIDTH, HEIGHT, 1.0)
+            .iter()
+            .find(|quad| quad.colour == wanted && quad.rect[3] > quad.rect[2])
+            .map(|quad| quad.rect[1])
+            .unwrap()
+    };
+    assert_eq!(
+        after("![a cat](cat.png)\r\rAfter.\r"),
+        after("![a cat](cat.png)\n\nAfter.\n")
+    );
 }

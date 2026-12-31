@@ -64,15 +64,16 @@ impl Chunk<'_> {
         Some((at(span.start()), at(span.end())))
     }
 
-    /// Every source line in [`text`](Self::text), as `(start, end)` with the newline excluded.
+    /// Every source line in [`text`](Self::text), as `(start, end)` with the line ending excluded:
+    /// both bytes of a `\r\n` (MDEDIT-244).
     fn line_spans(&self) -> Vec<(usize, usize)> {
         let mut spans = Vec::new();
         let mut start = 0;
-        for (index, byte) in self.text.bytes().enumerate() {
-            if byte == b'\n' {
-                spans.push((start, index));
-                start = index + 1;
-            }
+        let bytes = self.text.as_bytes();
+        for index in (0..bytes.len()).filter(|&index| crate::blocks::ends_line(bytes, index)) {
+            let crlf = bytes[index] == b'\n' && bytes[..index].ends_with(b"\r");
+            spans.push((start, index - usize::from(crlf)));
+            start = index + 1;
         }
         spans.push((start, self.text.len()));
         spans
