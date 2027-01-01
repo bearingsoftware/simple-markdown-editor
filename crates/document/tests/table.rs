@@ -772,8 +772,8 @@ fn a_table_that_cannot_be_taken_out_safely_stays() {
         "p\n- |a|\n  |---|\n\n  more\n",
         "- a\n  * |a|\n    |---|\n\n    more\n",
         "> p\n> - |a|\n>   |---|\n>\n>   more\n",
-        // Without its marker the rest would pass to the item above.
-        "- x\n* |a|\n  |---|\n\n  more\n",
+        // Emptied, the item would start further left and take in the line after it.
+        "- - x\n -   |a|\n     |---|\n     - sub\n    - sub\n",
     ] {
         let mut doc = at(source, "a|");
         assert!(!doc.delete_table(), "{source:?}");
