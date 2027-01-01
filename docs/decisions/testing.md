@@ -17,3 +17,11 @@ Cargo rejects a cycle and accepts every other edge. The check is a test rather t
 job because it then runs wherever the tests run, needs no tool to install, and its comparison can be
 tested on made-up graphs. The list is exact both ways, so it cannot go stale by allowing what is no
 longer there.
+
+## MDEDIT-237: the end-to-end check asks from outside, and does not retry
+
+The tests know the editor only by what a person or Windows can see: its window title, the bytes on
+disk, its state folder, its log and the registry. Nothing was added to the editor for them. They use
+what `docs/research/09-driving-a-window-in-ci.md` measured; what they need beyond that fails loudly
+rather than falling back to a weaker check. No branch rule requires the workflow until its failure
+rate has been counted, which is also why no step is retried and why runs on `main` are not cancelled.

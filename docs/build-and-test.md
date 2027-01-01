@@ -810,6 +810,37 @@ test. A scenario that expects nothing to change first shows that the attempt was
 "The screen shows" reads the frame's quads inside the document area back into text, using a stub
 whose glyph ids are characters (`Grid::lettered`), so chrome cannot satisfy it.
 
+## End to end (MDEDIT-237)
+
+`.github/workflows/e2e.yml` builds the exe, installer and zip, then drives them on a hosted Windows
+runner, one job per script in `e2e/windows/`. It runs on pull requests and on `main`, and no branch
+rule requires it. **Never run these scripts on a machine somebody is using**: they type into the
+desktop and replace the installed editor, and they refuse to start outside GitHub Actions.
+
+| Test | What it covers |
+| --- | --- |
+| `typing` | typed text, a non-ASCII letter, a line break and a tab, saved byte for byte; exit code 0 |
+| `recovery` | unsaved text survives a killed process with the file untouched; saved text does not come back |
+| `portable` | the zip runs from a path with a space and a non-ASCII letter, saves, and adds no registry key; its session is in `%LOCALAPPDATA%\SimpleMarkdownEditor` |
+| `install` | files, shortcut and HKCU entries of a silent per-user install, a file opened and drawn, and all of it gone after uninstall |
+
+**It does not cover these, which still need a person:**
+
+- A non-elevated user: the UAC prompt, and drag and drop from Explorer.
+- Selecting files in Explorer itself, above all more than fifteen.
+- The mouse, menus, the toolbar and dialogs.
+- Input methods, dead keys, non-US layouts and emoji. The line break and tab are sent as Unicode
+  input, not as the Enter and Tab keys.
+- Real GPUs, other display scales and more than one monitor.
+- The installer's wizard, an upgrade over an earlier version, and SmartScreen.
+- Whether the picture looks right, and how fast it feels.
+
+**Reading a failure.** The job is named for the test. Its log has one `ok` or `FAIL` line a step,
+and a failure says what was wanted and what was there. The first `FAIL` is the one to read: the test
+stops there and only cleans up. The job's artifact, kept seven days, has `result.json`, the
+screenshots, the editor's log, the setup logs and, when bytes differ, `mismatch-*.bin`. **No step is
+retried**, so a flake shows as a failure; count it rather than re-running it away.
+
 ## Layer check (MDEDIT-235)
 
 `crates/app/tests/layers.rs` compares every direct dependency `cargo metadata` reports for each
