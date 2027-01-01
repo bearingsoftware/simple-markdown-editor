@@ -180,3 +180,19 @@ removing a fence works its own out, and block and table commands still approxima
 
 Snapping cannot cover an offset that is not a caret. `empty_pair` adds a delimiter's length to one,
 so it reads with `str::get`.
+
+## MDEDIT-254: a table in a quote or list item keeps each line's prefix
+
+The table's block starts after the first line's prefix, and every later line still has its own. Those
+were read as part of the first cell and dropped on the way out, so a row insert could nest the quote
+deeper or move rows out of a list item. Each line's prefix is now on the model, as written, and goes
+back byte for byte. A new row takes the prefix of the line above it, never the header's, which may
+hold a list marker. The indent of an ordinary table is kept the same way.
+
+**A table the split reads differently from the parser is not rewritten.** The parser takes `\\|` for
+an escaped pipe and the split does not. A row missing its quote marker needs no such check: the
+parser ends the table there.
+
+**Delete Table in a container leaves an empty line of it**, so nothing after can join the first
+line's prefix. A list item may open with only one blank line, so where the marker was all that stood
+before the table, the blank lines after it go too.

@@ -13,6 +13,7 @@
 
 use mdedit_document::table::Alignment;
 use mdedit_document::{Document, Selection};
+use mdedit_language::BlockKind;
 use mdedit_offsets::ByteOffset;
 use proptest::prelude::*;
 
@@ -456,4 +457,380 @@ fn a_table_in_a_nested_quote_is_spanned_after_both_prefixes() {
         ),
         [" a | b ", " longer | x "]
     );
+}
+
+// ---- tables in quotes and list items (MDEDIT-254) ----
+
+const COMMANDS: [fn(&mut Document) -> bool; 6] = [
+    |doc| doc.insert_table_row(false),
+    |doc| doc.insert_table_row(true),
+    |doc| doc.insert_table_column(false),
+    |doc| doc.insert_table_column(true),
+    Document::delete_table_row,
+    Document::delete_table_column,
+];
+
+/// A table somewhere, as the bytes around it. Lines are written `\n` and the test converts them.
+struct Layout {
+    /// Everything before the header's first pipe, its prefix included.
+    before: &'static str,
+    /// The delimiter's prefix, then each body row's, all different from one another where the
+    /// container allows it.
+    prefixes: [&'static str; 3],
+    after: &'static str,
+    /// What Delete Table leaves.
+    deleted: &'static str,
+}
+
+const LAYOUTS: &[Layout] = &[
+    Layout {
+        before: "> ",
+        prefixes: ["> ", ">  ", ">\t"],
+        after: "\n",
+        deleted: "> \n",
+    },
+    Layout {
+        before: "out\n\n> in\n>\n> ",
+        prefixes: ["> ", "> ", "> "],
+        after: "\n>\n> tail\n\nout\n",
+        deleted: "out\n\n> in\n>\n> \n>\n> tail\n\nout\n",
+    },
+    Layout {
+        before: "> > ",
+        prefixes: ["> > ", ">> ", "> >"],
+        after: "\n> >\n> > tail\n",
+        deleted: "> > \n> >\n> > tail\n",
+    },
+    Layout {
+        before: ">",
+        prefixes: [">", ">  ", ">"],
+        after: "",
+        deleted: ">",
+    },
+    Layout {
+        before: "- para\n\n  ",
+        prefixes: ["  ", "   ", "  "],
+        after: "\n\n  more\n\nout\n",
+        deleted: "- para\n\n  \n\n  more\n\nout\n",
+    },
+    Layout {
+        before: "- ",
+        prefixes: ["  ", "   ", "    "],
+        after: "\n\n  more\n\nout\n",
+        deleted: "- \n  more\n\nout\n",
+    },
+    Layout {
+        before: "1. ",
+        prefixes: ["   ", "    ", "   "],
+        after: "\n2. next\n",
+        deleted: "1. \n2. next\n",
+    },
+    Layout {
+        before: "> - ",
+        prefixes: [">   ", ">    ", ">   "],
+        after: "\n>\n>   more\n> - next\n",
+        deleted: "> - \n>   more\n> - next\n",
+    },
+    Layout {
+        before: "- > ",
+        prefixes: ["  > ", "  >  ", "  >"],
+        after: "\n\n  more\n",
+        deleted: "- > \n\n  more\n",
+    },
+    Layout {
+        before: "- a\n\n  > ",
+        prefixes: ["  > ", "  > ", "  > "],
+        after: "",
+        deleted: "- a\n\n  > ",
+    },
+    Layout {
+        before: "-\n  ",
+        prefixes: ["  ", "  ", "  "],
+        after: "\n\n  more\n",
+        deleted: "-\n  more\n",
+    },
+    Layout {
+        before: "x\n\n  ",
+        prefixes: [" ", "  ", "   "],
+        after: "\n\ny\n",
+        deleted: "x\n\n\ny\n",
+    },
+    Layout {
+        before: "- a\n\nx\n\n",
+        prefixes: ["", "", ""],
+        after: "\n\ny",
+        deleted: "- a\n\nx\n\n\ny",
+    },
+];
+
+#[test]
+fn every_operation_keeps_each_lines_container_prefix() {
+    // Per command: the lines written, each with the source line whose prefix it keeps.
+    let expected: [&[(usize, &str)]; 6] = [
+        &[
+            (0, "| a   | b   |"),
+            (1, "| --- | --- |"),
+            (1, "|     |     |"),
+            (2, "| c   | d   |"),
+            (3, "| e   | f   |"),
+        ],
+        &[
+            (0, "| a   | b   |"),
+            (1, "| --- | --- |"),
+            (2, "| c   | d   |"),
+            (2, "|     |     |"),
+            (3, "| e   | f   |"),
+        ],
+        &[
+            (0, "|     | a   | b   |"),
+            (1, "| --- | --- | --- |"),
+            (2, "|     | c   | d   |"),
+            (3, "|     | e   | f   |"),
+        ],
+        &[
+            (0, "| a   |     | b   |"),
+            (1, "| --- | --- | --- |"),
+            (2, "| c   |     | d   |"),
+            (3, "| e   |     | f   |"),
+        ],
+        &[
+            (0, "| a   | b   |"),
+            (1, "| --- | --- |"),
+            (3, "| e   | f   |"),
+        ],
+        &[
+            (0, "| b   |"),
+            (1, "| --- |"),
+            (2, "| d   |"),
+            (3, "| f   |"),
+        ],
+    ];
+
+    for layout in LAYOUTS {
+        for eol in ["\n", "\r\n", "\r"] {
+            let ends = |text: &str| text.replace('\n', eol);
+            let table = |lines: &[(usize, &str)]| {
+                let lines: Vec<String> = lines
+                    .iter()
+                    .map(|&(from, line)| {
+                        let prefix = from.checked_sub(1).map_or("", |at| layout.prefixes[at]);
+                        format!("{prefix}{line}")
+                    })
+                    .collect();
+                format!(
+                    "{}{}{}",
+                    ends(layout.before),
+                    lines.join(eol),
+                    ends(layout.after)
+                )
+            };
+            let source = table(&[(0, "|a|b|"), (1, "|---|---|"), (2, "|c|d|"), (3, "|e|f|")]);
+
+            for (command, lines) in COMMANDS.iter().zip(expected) {
+                let mut doc = at(&source, "c|");
+                assert!(command(&mut doc), "{source:?}");
+                assert_eq!(doc.to_string(), table(lines), "from {source:?}");
+                assert!(doc.undo());
+                assert_eq!(doc.to_string(), source);
+            }
+
+            let mut doc = at(&source, "c|");
+            assert!(doc.delete_table(), "{source:?}");
+            assert_eq!(doc.to_string(), ends(layout.deleted), "from {source:?}");
+            assert!(doc.undo());
+            assert_eq!(doc.to_string(), source);
+        }
+    }
+}
+
+#[test]
+fn deleting_a_table_leaves_the_text_around_it_where_it_was() {
+    for (source, wanted) in [
+        ("> |^a|\n> |---|\nafter\n", "> \nafter\n"),
+        ("before\n\n> |^a|\n> |---|\n", "before\n\n> \n"),
+        ("- |^a|\n  |---|\n", "- \n"),
+        ("- |^a|\n  |---|\n\nout\n", "- \n\nout\n"),
+        ("- |^a|\n  |---|\n  ## h\n", "- \n  ## h\n"),
+        ("1) |^a|\n   |---|\n\n\n   more\n", "1) \n   more\n"),
+        ("- x\n- |^a|\n  |---|\n\n- y\n", "- x\n- \n\n- y\n"),
+        ("- - |^a|\n    |---|\n\n  out\n", "- - \n\n  out\n"),
+        ("> -\n>   |^a|\n>   |---|\n>\n>   m\n", "> -\n>   m\n"),
+    ] {
+        let mut doc = at(&source.replace('^', ""), "a|");
+        assert!(doc.delete_table(), "{source:?}");
+        assert_eq!(doc.to_string(), wanted, "from {source:?}");
+    }
+}
+
+#[test]
+fn a_cell_may_begin_with_a_quote_marker() {
+    let mut doc = at("> | a | b |\n> |---|---|\n> | > x | d |\n", "d");
+    assert!(doc.insert_table_row(true));
+    assert_eq!(
+        doc.to_string(),
+        "> | a   | b   |\n> | --- | --- |\n> | > x | d   |\n> |     |     |\n"
+    );
+}
+
+#[test]
+fn rows_without_outer_pipes_keep_their_prefix() {
+    let mut doc = at("> - a | b\n>   --|--\n>   c | d\n", "c");
+    assert!(doc.insert_table_row(true));
+    assert_eq!(
+        doc.to_string(),
+        "> - | a   | b   |\n>   | --- | --- |\n>   | c   | d   |\n>   |     |     |\n"
+    );
+}
+
+/// A line without the quote's marker ends the table there, so it is never rewritten.
+#[test]
+fn a_line_that_left_the_quote_is_left_alone() {
+    let mut doc = at("> | a |\n> |---|\n| c |\n", "a");
+    assert!(doc.insert_table_row(true));
+    assert_eq!(doc.to_string(), "> | a   |\n> | --- |\n> |     |\n| c |\n");
+}
+
+/// The parser reads `\\|` as an escaped pipe and the split does not, so a rewrite would add a column.
+#[test]
+fn a_table_the_split_reads_differently_is_not_rewritten() {
+    for source in [
+        "| a | b |\n|---|---|\n| c \\\\| d | e |\n",
+        "> | a | b |\n> |---|---|\n> | c | d \\\\| e |\n",
+    ] {
+        for command in COMMANDS {
+            let mut doc = at(source, "c");
+            assert!(!command(&mut doc), "{source:?}");
+            assert_eq!(doc.to_string(), source);
+            assert!(!doc.undo(), "no step was left");
+        }
+        let mut doc = at(source, "c");
+        assert!(doc.caret_cell().is_some());
+        assert!(doc.table_at(doc.selection().head()).is_some());
+        assert!(
+            doc.delete_table(),
+            "removing it moves no text between cells"
+        );
+    }
+}
+
+/// The re-pad moves rows under the caret's byte, which can leave it among a prefix's markers.
+#[test]
+fn the_caret_is_never_left_in_a_prefix() {
+    let source =
+        "> > |aaaaaaaa|b|\n> > |------------------------|---|\n> >      |c|d|\n> >      |e|f|\n";
+    for offset in 0..source.len() {
+        for command in COMMANDS {
+            let mut doc = Document::from(source);
+            doc.set_selection(Selection::caret(ByteOffset::new(offset)));
+            if !command(&mut doc) {
+                continue;
+            }
+            let text = doc.to_string();
+            let head = doc.selection().head().get();
+            let line = text[..head].rfind('\n').map_or(0, |at| at + 1);
+            let pipe = line + text[line..].find('|').unwrap_or(0);
+            assert!(
+                line == 0 || head >= pipe,
+                "caret at {head} is in a prefix of {text:?}, from {offset}"
+            );
+        }
+    }
+}
+
+/// Before the table, the prefix of its other lines, and after it.
+const CONTAINERS: &[(&str, &str, &str)] = &[
+    ("", "", "\n"),
+    ("> ", "> ", "\n\nout\n"),
+    ("> > ", ">> ", "\n> >\n> > tail\n"),
+    (">", ">", ""),
+    ("- ", "  ", "\n\nout\n"),
+    ("1. ", "   ", "\n2. next\n"),
+    ("> - ", ">   ", "\n"),
+    ("- > ", "  > ", "\n"),
+    ("- para\n\n  ", "  ", "\n\n  more\n"),
+    ("x\n\n  ", " ", "\n"),
+];
+
+/// A caret in the cell at `row` and `column`.
+fn enter(doc: &mut Document, row: usize, column: usize) {
+    let found = (0..doc.to_string().len()).any(|offset| {
+        doc.set_selection(Selection::caret(ByteOffset::new(offset)));
+        doc.caret_cell() == Some((row, column))
+    });
+    assert!(found, "no cell {row},{column} in {:?}", doc.to_string());
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+
+    #[test]
+    fn a_contained_table_survives_any_sequence_of_operations(
+        container in prop::sample::select(CONTAINERS),
+        eol in prop::sample::select(&["\n", "\r\n", "\r"][..]),
+        rows in 1_usize..4,
+        columns in 1_usize..4,
+        operations in prop::collection::vec(
+            (0..COMMANDS.len(), any::<prop::sample::Index>(), any::<prop::sample::Index>()),
+            1..6,
+        ),
+    ) {
+        let (before, prefix, after) = container;
+        let (before, after) = (before.replace('\n', eol), after.replace('\n', eol));
+        let mut model: Vec<Vec<String>> = (0..rows)
+            .map(|row| (0..columns).map(|column| format!("v{row}{column}")).collect())
+            .collect();
+        let line = |cells: &[String]| format!("|{}|", cells.join("|"));
+        let mut lines = vec![line(&model[0]), line(&vec!["---".to_owned(); columns])];
+        lines.extend(model.iter().skip(1).map(|row| line(row)));
+        let source = format!("{before}{}{after}", lines.join(&format!("{eol}{prefix}")));
+
+        let mut doc = Document::from(source.as_str());
+        let mut steps = 0;
+        for (command, row, column) in operations {
+            let (row, column) = (row.index(model.len()), column.index(model[0].len()));
+            enter(&mut doc, row, column);
+            let did = COMMANDS[command](&mut doc);
+            let allowed = match command {
+                4 => row > 0,
+                5 => model[0].len() > 1,
+                _ => true,
+            };
+            prop_assert_eq!(did, allowed);
+            if !did {
+                continue;
+            }
+            steps += 1;
+            match command {
+                0 | 1 => {
+                    let at = if command == 1 || row == 0 { row + 1 } else { row };
+                    model.insert(at, vec![String::new(); model[0].len()]);
+                }
+                2 | 3 => {
+                    for cells in &mut model {
+                        cells.insert(column + command - 2, String::new());
+                    }
+                }
+                4 => {
+                    model.remove(row);
+                }
+                _ => {
+                    for cells in &mut model {
+                        cells.remove(column);
+                    }
+                }
+            }
+
+            let text = doc.to_string();
+            prop_assert!(text.starts_with(&before) && text.ends_with(&after), "{:?}", text);
+            let tables = doc.blocks().iter().filter(|b| b.kind() == BlockKind::Table).count();
+            let parsed = doc.blocks().iter().filter(|b| b.kind() == BlockKind::TableRow).count();
+            prop_assert_eq!((tables, parsed), (1, model.len()), "{:?}", &text);
+            let table = doc.table_at(ByteOffset::new(before.len())).expect("a table");
+            prop_assert_eq!(&table.rows, &model, "{:?}", &text);
+        }
+        for _ in 0..steps {
+            prop_assert!(doc.undo());
+        }
+        prop_assert_eq!(doc.to_string(), source);
+    }
 }
