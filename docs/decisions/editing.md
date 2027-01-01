@@ -211,4 +211,4 @@ the table in a list at the end of the file (short paragraphs / mixed content), i
 | 1 MB | 18 / 35 | 39 / 93 | 65 / 135 | 132 / 271 |
 | 5 MB | 97 / 178 | 223 / 446 | 321 / 651 | 638 / 1235 |
 
-Only the four innermost markers of a line are tried, which bounds the count at seven.
+Only the four innermost markers of a line are tried, which bounds the count at six.
