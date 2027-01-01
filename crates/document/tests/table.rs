@@ -1665,3 +1665,94 @@ fn deleting_a_top_level_table_moves_nothing() {
     }
     assert_eq!(tested, 3_520);
 }
+
+// ---- two tables sharing a byte (MDEDIT-263) ----
+
+/// A document with the caret at byte `at`.
+fn at_byte(text: &str, at: usize) -> Document {
+    let mut doc = Document::from(text);
+    doc.set_selection(Selection::caret(ByteOffset::new(at)));
+    doc
+}
+
+/// A list item's table, then a top-level one that starts on the byte the first ends on.
+const STACKED: &str = "- |a|\n  |-|\n|b|\n|-|\n";
+/// Where the lower table starts, which is also where the upper one ends.
+const SHARED: usize = 12;
+
+#[test]
+fn the_table_starting_on_a_shared_byte_is_the_one_in_charge() {
+    for (at, cell) in [(SHARED, "b"), (SHARED + 1, "b"), (4, "a")] {
+        let doc = at_byte(STACKED, at);
+        let table = doc.table_at(doc.selection().head()).expect("in a table");
+        assert_eq!(table.rows, vec![vec![cell.to_owned()]], "caret at {at}");
+    }
+    assert_eq!(at_byte(STACKED, SHARED + 1).caret_cell(), Some((0, 0)));
+    assert_eq!(at_byte(STACKED, 4).caret_cell(), Some((0, 0)));
+    let doc = at_byte(STACKED, 20);
+    let table = doc.table_at(doc.selection().head()).expect("at its end");
+    assert_eq!(table.rows, vec![vec!["b".to_owned()]]);
+}
+
+#[test]
+fn delete_table_at_the_start_of_the_lower_table_keeps_the_upper() {
+    for at in [SHARED, SHARED + 1] {
+        let mut doc = at_byte(STACKED, at);
+        assert!(doc.delete_table(), "caret at {at}");
+        assert_eq!(doc.to_string(), "- |a|\n  |-|\n", "caret at {at}");
+        assert!(doc.undo());
+        assert_eq!(doc.to_string(), STACKED);
+    }
+}
+
+#[test]
+fn delete_table_in_the_upper_table_leaves_the_lower() {
+    let mut doc = at_byte(STACKED, 4);
+    assert!(doc.delete_table());
+    assert_eq!(doc.to_string(), "- \n|b|\n|-|\n");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), STACKED);
+}
+
+#[test]
+fn delete_table_at_the_end_of_the_lower_table_removes_it() {
+    let mut doc = at_byte(STACKED, 20);
+    assert!(doc.delete_table());
+    assert_eq!(doc.to_string(), "- |a|\n  |-|\n");
+}
+
+#[test]
+fn a_row_span_comes_from_the_table_the_caret_is_in() {
+    let doc = at_byte(STACKED, SHARED);
+    let table = doc.table_at(doc.selection().head()).expect("in a table");
+    let span = table.row_span(0).expect("a header");
+    assert_eq!(doc.rope().byte_slice(span.range()).to_string(), "b");
+}
+
+#[test]
+fn a_quote_table_then_a_top_level_table_is_acted_on_by_the_lower_one() {
+    let source = "> |a|\n> |-|\n|b|\n|-|\n";
+    let mut doc = at_byte(source, 14);
+    assert!(doc.delete_table());
+    assert_eq!(doc.to_string(), "> |a|\n> |-|\n");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), source);
+}
+
+#[test]
+fn a_crlf_stacked_pair_is_acted_on_by_the_lower_one() {
+    let source = "- |a|\r\n  |-|\r\n|b|\r\n|-|\r\n";
+    let mut doc = at_byte(source, 14);
+    assert!(doc.delete_table());
+    assert_eq!(doc.to_string(), "- |a|\r\n  |-|\r\n");
+}
+
+#[test]
+fn a_table_alone_at_its_very_end_is_still_its_table() {
+    for source in ["|a|\n|-|\n", "|a|\n|-|"] {
+        let mut doc = at_byte(source, source.len());
+        assert!(doc.table_at(doc.selection().head()).is_some(), "{source:?}");
+        assert!(doc.delete_table(), "{source:?}");
+        assert_eq!(doc.to_string(), "", "{source:?}");
+    }
+}
