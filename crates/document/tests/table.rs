@@ -1757,8 +1757,11 @@ fn a_table_alone_at_its_very_end_is_still_its_table() {
     }
 }
 
+/// A table command, as the document exposes it.
+type Operation = fn(&mut Document) -> bool;
+
 /// Each operation in the order the stacked-table matrix expects them.
-const OPERATIONS: [(&str, fn(&mut Document) -> bool); 6] = [
+const OPERATIONS: [(&str, Operation); 6] = [
     ("row below", |doc| doc.insert_table_row(true)),
     ("row above", |doc| doc.insert_table_row(false)),
     ("column right", |doc| doc.insert_table_column(true)),
@@ -1772,17 +1775,14 @@ const OPERATIONS: [(&str, fn(&mut Document) -> bool); 6] = [
 fn each_operation(source: &str, at: usize, expected: [Option<&str>; 6]) {
     for ((name, operation), wanted) in OPERATIONS.into_iter().zip(expected) {
         let mut doc = at_byte(source, at);
-        match wanted {
-            Some(text) => {
-                assert!(operation(&mut doc), "{name} at {at} in {source:?}");
-                assert_eq!(doc.to_string(), text, "{name} at {at} in {source:?}");
-                assert!(doc.undo(), "{name} at {at}");
-                assert_eq!(doc.to_string(), source, "{name} undone at {at}");
-            }
-            None => {
-                assert!(!operation(&mut doc), "{name} at {at} in {source:?}");
-                assert_eq!(doc.to_string(), source, "{name} at {at} in {source:?}");
-            }
+        if let Some(text) = wanted {
+            assert!(operation(&mut doc), "{name} at {at} in {source:?}");
+            assert_eq!(doc.to_string(), text, "{name} at {at} in {source:?}");
+            assert!(doc.undo(), "{name} at {at}");
+            assert_eq!(doc.to_string(), source, "{name} undone at {at}");
+        } else {
+            assert!(!operation(&mut doc), "{name} at {at} in {source:?}");
+            assert_eq!(doc.to_string(), source, "{name} at {at} in {source:?}");
         }
     }
 }
@@ -1861,10 +1861,18 @@ fn sibling_item_tables_are_edited_as_their_own() {
 fn a_crlf_stacked_pair_is_edited_as_its_own() {
     let source = "- |a|\r\n  |-|\r\n|b|x|\r\n|-|-|\r\n|c|y|\r\n";
     let lower_c = [
-        Some("- |a|\r\n  |-|\r\n| b   | x   |\r\n| --- | --- |\r\n| c   | y   |\r\n|     |     |\r\n"),
-        Some("- |a|\r\n  |-|\r\n| b   | x   |\r\n| --- | --- |\r\n|     |     |\r\n| c   | y   |\r\n"),
-        Some("- |a|\r\n  |-|\r\n| b   |     | x   |\r\n| --- | --- | --- |\r\n| c   |     | y   |\r\n"),
-        Some("- |a|\r\n  |-|\r\n|     | b   | x   |\r\n| --- | --- | --- |\r\n|     | c   | y   |\r\n"),
+        Some(
+            "- |a|\r\n  |-|\r\n| b   | x   |\r\n| --- | --- |\r\n| c   | y   |\r\n|     |     |\r\n",
+        ),
+        Some(
+            "- |a|\r\n  |-|\r\n| b   | x   |\r\n| --- | --- |\r\n|     |     |\r\n| c   | y   |\r\n",
+        ),
+        Some(
+            "- |a|\r\n  |-|\r\n| b   |     | x   |\r\n| --- | --- | --- |\r\n| c   |     | y   |\r\n",
+        ),
+        Some(
+            "- |a|\r\n  |-|\r\n|     | b   | x   |\r\n| --- | --- | --- |\r\n|     | c   | y   |\r\n",
+        ),
         Some("- |a|\r\n  |-|\r\n| b   | x   |\r\n| --- | --- |\r\n"),
         Some("- |a|\r\n  |-|\r\n| x   |\r\n| --- |\r\n| y   |\r\n"),
     ];
