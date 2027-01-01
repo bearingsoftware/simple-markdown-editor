@@ -556,8 +556,8 @@ impl Document {
             .any(|block| block.kind() == BlockKind::ListItem && block.span().start() == item)
     }
 
-    /// Whether only a list marker, a task's box with it or not, stands between the item starting at `item` and `table`. A quote
-    /// opening between them is content of the item.
+    /// Whether only a list marker, with or without a task's box, stands between the item starting
+    /// at `item` and `table`. A quote opening between them is content of the item.
     fn is_bare_marker(&self, item: ByteOffset, table: ByteOffset) -> bool {
         let quoted = self.blocks().iter().any(|block| {
             block.kind() == BlockKind::BlockQuote
@@ -569,7 +569,10 @@ impl Document {
         }
         // Any `>` left is the prefix of the table's own line, below the marker's.
         let text = self.rope().byte_slice(item.get()..table.get()).to_string();
-        let text = text.trim_end_matches(|c: char| c.is_whitespace() || c == '>');
+        // A top-level item's span takes in its indent.
+        let text = text
+            .trim_start()
+            .trim_end_matches(|c: char| c.is_whitespace() || c == '>');
         let text = ["[ ]", "[x]", "[X]"]
             .iter()
             .find_map(|task| text.strip_suffix(task))
