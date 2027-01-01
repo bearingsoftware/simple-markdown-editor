@@ -16,69 +16,78 @@ use crate::table::{Table, prefix_len};
 /// `span` written over with `left`.
 pub(crate) type Edit = (ByteSpan, String);
 
-/// A quote or list item, and where it starts in the text.
+/// A quote, list item, footnote or definition, and where it starts in the text.
 type Container = (BlockKind, usize);
 
-/// What a parse says is in a text, and where.
-struct Shape {
-    /// Each quote and list item, outermost first, with the byte after it.
+/// A block's start, the byte after it, and its text.
+type Extent<'a> = (usize, usize, &'a str);
+
+/// How many of a line's markers are tried for removal, each at the cost of a parse.
+const MARKERS_TRIED: usize = 4;
+
+/// What a parse says is in a text, and where. Every list is in the order of its starts.
+struct Shape<'a> {
+    /// Each block that others can be inside, outermost first, with the byte after it.
     containers: Vec<(Container, usize)>,
-    /// Every other block but a paragraph, which a list loses on turning tight, and a list, which
-    /// its items stand for.
-    leaves: Vec<(BlockKind, usize, String)>,
-    paragraphs: Vec<(usize, usize, String)>,
+    /// Every block but a paragraph, which a list loses on turning tight, a list, which its items
+    /// stand for, and quotes and items, which are containers.
+    leaves: Vec<(BlockKind, Extent<'a>)>,
+    paragraphs: Vec<Extent<'a>>,
 }
 
-impl Shape {
-    fn of(doc: &Document, text: &str) -> Self {
+impl<'a> Shape<'a> {
+    fn of(doc: &Document, text: &'a str) -> Self {
         let mut shape = Self {
             containers: Vec::new(),
             leaves: Vec::new(),
             paragraphs: Vec::new(),
         };
         for block in doc.blocks() {
-            let (start, end) = (block.span().start().get(), block.span().end().get());
+            let (kind, end) = (block.kind(), block.span().end().get());
             let slice = block.span().slice(text);
             // The parser starts some blocks on the blanks, `>` or line break before them.
-            let content =
-                |skip: fn(char) -> bool| start + slice.len() - slice.trim_start_matches(skip).len();
-            let blank: fn(char) -> bool = char::is_whitespace;
-            match block.kind() {
-                BlockKind::ListItem => {
-                    let at = content(|c| c.is_whitespace() || c == '>');
-                    shape.containers.push(((block.kind(), at), end));
+            let from = |rest: &str| block.span().start().get() + slice.len() - rest.len();
+            let start = from(if kind == BlockKind::ListItem {
+                slice.trim_start_matches(|c: char| c.is_whitespace() || c == '>')
+            } else {
+                slice.trim_start()
+            });
+            match kind {
+                BlockKind::ListItem | BlockKind::BlockQuote => {
+                    shape.containers.push(((kind, start), end));
                 }
-                BlockKind::BlockQuote => {
-                    shape.containers.push(((block.kind(), content(blank)), end));
-                }
-                BlockKind::Paragraph => {
-                    shape
-                        .paragraphs
-                        .push((content(blank), end, slice.trim().to_owned()));
-                }
+                BlockKind::Paragraph => shape.paragraphs.push((start, end, slice.trim())),
                 BlockKind::List | BlockKind::TableRow | BlockKind::TableCell => {}
-                kind => shape
-                    .leaves
-                    .push((kind, content(blank), slice.trim().to_owned())),
+                _ => {
+                    // A footnote or a definition: a leaf for its own sake, and around others.
+                    if kind == BlockKind::Other {
+                        shape.containers.push(((kind, start), end));
+                    }
+                    shape.leaves.push((kind, (start, end, slice.trim())));
+                }
             }
         }
         shape
     }
 
     /// The containers around each of `points`, which are in order.
-    fn around(&self, points: &[usize]) -> Vec<Vec<Container>> {
+    fn around<'s>(&'s self, points: &'s [usize]) -> impl Iterator<Item = Vec<Container>> + 's {
         let mut next = self.containers.iter().peekable();
         let mut open: Vec<(Container, usize)> = Vec::new();
-        points
-            .iter()
-            .map(|&at| {
-                while let Some(&container) = next.next_if(|((_, start), _)| *start <= at) {
-                    open.push(container);
-                }
-                open.retain(|&(_, end)| at < end);
-                open.iter().map(|&(container, _)| container).collect()
-            })
-            .collect()
+        points.iter().map(move |&at| {
+            while let Some(&container) = next.next_if(|((_, start), _)| *start <= at) {
+                open.push(container);
+            }
+            open.retain(|&(_, end)| at < end);
+            open.iter().map(|&(container, _)| container).collect()
+        })
+    }
+
+    /// The text of the paragraph holding the byte at `at`, if one does.
+    fn paragraph(&self, at: usize) -> Option<&'a str> {
+        let after = self.paragraphs.partition_point(|&(start, ..)| start <= at);
+        let &(_, end, text) = self.paragraphs.get(after.checked_sub(1)?)?;
+        (at < end).then_some(text)
     }
 }
 
@@ -97,7 +106,9 @@ fn markers(prefix: &str) -> Vec<usize> {
             found.push(at);
         }
         // Anything else, a quote's marker, a blank or a task's box, is a byte to pass over.
-        at += marker.max(rest.chars().next().map_or(1, char::len_utf8));
+        at += marker
+            .max(digits)
+            .max(rest.chars().next().map_or(1, char::len_utf8));
     }
     found
 }
@@ -121,14 +132,15 @@ impl Document {
         let mut tried = vec![self.line_removal(table.span)];
         if next > end {
             tried.push((span(start, next), ending.to_owned()));
-            if found.is_empty() {
-                tried.push(self.line_removal(span(line, next)));
-            }
+        }
+        if found.is_empty() {
+            tried.push(self.line_removal(span(line, next)));
         }
         tried.extend(
             found
                 .iter()
                 .rev()
+                .take(MARKERS_TRIED)
                 .map(|&marker| self.line_removal(span(line + marker, table.span.end().get()))),
         );
 
@@ -144,7 +156,14 @@ impl Document {
             }
             at += row.len();
         }
-        let around = shape.around(&points);
+        let around: Vec<Vec<Container>> = shape.around(&points).collect();
+        let held: HashSet<Container> = around.iter().flatten().copied().collect();
+        // The table's own blocks are not among those that have to survive.
+        let leaves: Vec<_> = shape
+            .leaves
+            .iter()
+            .filter(|(_, (at, ..))| !(start..end).contains(at))
+            .collect();
 
         tried.into_iter().find(|(removed, left)| {
             let mut edited = text.clone();
@@ -162,51 +181,53 @@ impl Document {
             let carried = |&(kind, at): &Container| moved(at).map(|at| (kind, at));
 
             let kept: HashSet<Container> = after.containers.iter().map(|&(c, _)| c).collect();
-            let known: HashSet<Container> = shape
-                .containers
-                .iter()
-                .filter_map(|(c, _)| carried(c))
-                .collect();
-            // One that held only the table may go.
-            let held: HashSet<Container> = around.iter().flatten().copied().collect();
-            let containers = kept.is_subset(&known)
-                && shape.containers.iter().all(|&(c, until)| {
-                    let only_the_table = c.1 <= start && start < until && !held.contains(&c);
-                    only_the_table || carried(&c).is_some_and(|c| kept.contains(&c))
-                });
-
-            let moved_points: Option<Vec<usize>> = points.iter().map(|&at| moved(at)).collect();
-            let lines = moved_points.is_some_and(|points| {
-                after.around(&points).into_iter().eq(around
-                    .iter()
-                    .map(|chain| chain.iter().filter_map(carried).collect::<Vec<_>>()))
-            });
-
-            let leaves = shape
-                .leaves
-                .iter()
-                .filter(|(_, at, _)| !(start..end).contains(at))
-                .map(|(kind, at, text)| moved(*at).map(|at| (*kind, at, text.clone())))
-                .eq(after.leaves.iter().cloned().map(Some));
-
-            let paragraphs = shape.paragraphs.iter().all(|(at, _, text)| {
-                moved(*at).is_some_and(|at| {
-                    after
-                        .paragraphs
-                        .iter()
-                        .find(|(first, until, _)| (*first..*until).contains(&at))
-                        .is_none_or(|(_, _, now)| now == text)
-                })
-            });
-
             // A marker left behind that makes no item is read as text, or part of a rule.
             let markers_left = found
                 .iter()
                 .map(|&marker| line + marker)
                 .filter(|&marker| marker < from)
                 .all(|marker| kept.contains(&(BlockKind::ListItem, marker)));
+            if !markers_left {
+                return false;
+            }
 
-            containers && lines && leaves && paragraphs && markers_left
+            let known: HashSet<Container> = shape
+                .containers
+                .iter()
+                .filter_map(|(c, _)| carried(c))
+                .collect();
+            // One that held only the table may go.
+            let containers = kept.is_subset(&known)
+                && shape.containers.iter().all(|&(c, until)| {
+                    let only_the_table = c.1 <= start && start < until && !held.contains(&c);
+                    only_the_table || carried(&c).is_some_and(|c| kept.contains(&c))
+                });
+
+            // A block around the table loses it, so its text is not the same.
+            let same_leaves = leaves.len() == after.leaves.len()
+                && leaves.iter().zip(&after.leaves).all(
+                    |(&&(kind, (at, until, text)), &(now_kind, (now_at, _, now)))| {
+                        let holds_table = at <= start && start < until;
+                        kind == now_kind
+                            && moved(at) == Some(now_at)
+                            && (holds_table || text == now)
+                    },
+                );
+
+            let paragraphs = shape.paragraphs.iter().all(|&(at, _, text)| {
+                moved(at).is_some_and(|at| after.paragraph(at).is_none_or(|now| now == text))
+            });
+
+            let moved_points: Option<Vec<usize>> = points.iter().map(|&at| moved(at)).collect();
+            containers
+                && same_leaves
+                && paragraphs
+                && moved_points.is_some_and(|points| {
+                    after
+                        .around(&points)
+                        .zip(&around)
+                        .all(|(now, was)| now.into_iter().eq(was.iter().filter_map(carried)))
+                })
         })
     }
 
