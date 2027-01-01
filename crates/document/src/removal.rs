@@ -1,4 +1,5 @@
-//! Taking a table out of a quote or list item without moving what is around it (MDEDIT-254).
+//! Taking a table out without moving what is around it: from a quote or list item (MDEDIT-254),
+//! or from between blocks that meet once it has gone (MDEDIT-262).
 //!
 //! What a list marker looks like and what an emptied one turns into are the parser's to say, so no
 //! shape is recognised here: a few edits are tried, and the first whose reparse leaves everything
@@ -150,6 +151,8 @@ struct Original<'a> {
     around: Vec<Option<usize>>,
     /// Which containers have text of their own outside the table, parallel to the shape's.
     held: Vec<bool>,
+    /// Whether indented code on each side of the table may become one block, as two lists may.
+    code_may_merge: bool,
 }
 
 impl<'a> Original<'a> {
@@ -199,6 +202,7 @@ impl<'a> Original<'a> {
             points,
             around,
             held,
+            code_may_merge: false,
         }
     }
 
@@ -239,20 +243,31 @@ impl<'a> Original<'a> {
 
         // The table's own blocks are not among those that have to survive. A block around the
         // table loses it, so its text is not the same.
-        let leaves: Vec<_> = self
+        let mut leaves = self
             .shape
             .leaves
             .iter()
             .filter(|(_, (at, ..))| !(start..self.lines.end).contains(at))
-            .collect();
-        let same_leaves = leaves.len() == after.leaves.len()
-            && leaves.iter().zip(&after.leaves).all(
-                |(&&(kind, (at, until, text)), &(now_kind, (now_at, _, now)))| {
-                    let holds_table = at <= start && start < until;
-                    kind == now_kind && moved(at) == Some(now_at) && (holds_table || text == now)
-                },
-            );
-        if !same_leaves {
+            .peekable();
+        let mut now = after.leaves.iter();
+        while let Some(&(kind, (at, until, text))) = leaves.next() {
+            let Some(&(now_kind, (now_at, now_until, now_text))) = now.next() else {
+                return false;
+            };
+            // Two runs of indented code with only the table between them are one without it, which
+            // shows as the first now reaching over the second.
+            let joined = leaves.next_if(|&&(next_kind, (_, next_until, _))| {
+                self.code_may_merge
+                    && [kind, next_kind] == [BlockKind::CodeBlock; 2]
+                    && moved(next_until).is_some_and(|end| end <= now_until)
+            });
+            let holds_table = at <= start && start < until;
+            let same_text = holds_table || joined.is_some() || text == now_text;
+            if kind != now_kind || moved(at) != Some(now_at) || !same_text {
+                return false;
+            }
+        }
+        if now.next().is_some() {
             return false;
         }
 
@@ -269,19 +284,16 @@ impl<'a> Original<'a> {
             }
             now.push(became.map(|(index, _)| index));
         }
-        // Nothing new, and what holds text is inside what it was inside.
+        // Nothing new, and what is left is inside what it was inside, an empty quote included.
         let now_of = |index: Option<usize>| index.and_then(|at| now.get(at).copied().flatten());
         let nested = kept.next().is_none()
             && self
                 .shape
                 .parents
                 .iter()
-                .zip(&self.held)
                 .zip(&now)
-                .filter(|((_, held), _)| **held)
-                .all(|((&parent, _), &now)| {
-                    now.and_then(|at| after.parents.get(at).copied()) == Some(now_of(parent))
-                });
+                .filter_map(|(&parent, &now)| now.map(|now| (parent, now)))
+                .all(|(parent, now)| after.parents.get(now).copied() == Some(now_of(parent)));
 
         let moved_points: Option<Vec<usize>> = self.points.iter().map(|&at| moved(at)).collect();
         nested
@@ -331,6 +343,75 @@ impl Document {
             let doc = Self::from(edited.as_str());
             original.survives(*removed, left.len(), &Shape::of(&doc, &edited))
         })
+    }
+
+    /// The edit that deletes `table`, which is in no container, and changes nothing else: `lines`
+    /// going whole, else the table alone, leaving an empty line. `None` if neither does.
+    ///
+    /// Only where [`removal_may_harm`](Self::removal_may_harm) is it checked, so that an ordinary
+    /// delete costs no parse.
+    pub(crate) fn top_level_removal(&self, table: &Table, lines: ByteSpan) -> Option<Edit> {
+        let plain = self.line_removal(lines);
+        if !self.removal_may_harm(lines) {
+            return Some(plain);
+        }
+        let text = self.to_string();
+        let mut original = Original::of(
+            Shape::of(self, &text),
+            &text,
+            lines.range(),
+            table.span.start().get(),
+            Vec::new(),
+        );
+        original.code_may_merge = true;
+        [plain, self.line_removal(table.span)]
+            .into_iter()
+            .find(|(removed, left)| {
+                let mut edited = text.clone();
+                edited.replace_range(removed.range(), left);
+                let doc = Self::from(edited.as_str());
+                original.survives(*removed, left.len(), &Shape::of(&doc, &edited))
+            })
+    }
+
+    /// Whether anything could move into a container or change kind when `lines`, a table's, go.
+    ///
+    /// Text that is indented can join the list, footnote or definition above, and `:` can make a
+    /// term of the paragraph above, however many blank lines are between. A reference definition
+    /// is no block, so a `:` after it does the same. One is a `[` line holding `]:`; a label split
+    /// over two lines goes unnoticed. With no blank line on either side, the next line meets a
+    /// paragraph it may not be able to interrupt.
+    fn removal_may_harm(&self, lines: ByteSpan) -> bool {
+        let blank = |at: ByteOffset| {
+            let line = self.rope().byte_slice(self.source_line(at).range());
+            // As the parser has it: a line with a no-break space on it is not blank.
+            line.chars().all(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))
+        };
+        let above = lines.start().get().checked_sub(1);
+        if above.is_some_and(|at| !blank(ByteOffset::new(at))) && !blank(lines.end()) {
+            return true;
+        }
+        // How the first line with content after the table starts.
+        let mut first = None;
+        let from = lines.end().get();
+        for (at, byte) in (from..).zip(self.rope().bytes_at(from)) {
+            match byte {
+                b'\r' | b'\n' => first = None,
+                b' ' | b'\t' => {
+                    first.get_or_insert(byte);
+                }
+                b'[' if first.is_none() => {
+                    let line = self.source_line(ByteOffset::new(at));
+                    return self
+                        .rope()
+                        .byte_slice(line.range())
+                        .to_string()
+                        .contains("]:");
+                }
+                _ => return matches!(first.unwrap_or(byte), b' ' | b'\t' | b':'),
+            }
+        }
+        false
     }
 
     /// The start of the first line at or after `at` that is more than `table`'s container prefix.
