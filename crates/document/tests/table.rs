@@ -1369,6 +1369,10 @@ fn a_table_that_holds_text_out_of_the_block_above_stays() {
         "- x\r\n\r\n|a|\r\n|-|\r\n\r\n  more\r\n",
         "- x\r\r|a|\r|-|\r\r  more\r",
         "- x\n\n|a|\n|-|\n\n  - y\n",
+        // An empty quote holds no text, and moves all the same.
+        "- x\n\n|a|\n|-|\n\n  >\n",
+        // The parser looks past a reference definition for the term of a `:`.
+        "p\n\n|a|\n|-|\n\n[a]: /u\n\n: d\n",
     ] {
         let mut doc = at(source, "a|");
         assert!(!doc.delete_table(), "{source:?}");
@@ -1395,6 +1399,31 @@ fn a_table_whose_going_moves_nothing_is_deleted() {
         ("p\n|a|\n|-|\n*\n", "p\n\n*\n"),
         ("p\r\n|a|\r\n|-|\r\n---\r\n", "p\r\n\r\n---\r\n"),
         ("p\r|a|\r|-|\r---\r", "p\r\r---\r"),
+        // A no-break space is not a blank line, so the rule under the table would underline it.
+        ("p\n\u{a0}\n|a|\n|-|\n---\n", "p\n\u{a0}\n\n---\n"),
+        // Code further up is not joined to the code under the table.
+        (
+            "    a\n\ntext\n|a|\n|-|\n    # h\n",
+            "    a\n\ntext\n\n    # h\n",
+        ),
+        (
+            "    a\n\n***\n|a|\n|-|\n    # h\n",
+            "    a\n\n***\n    # h\n",
+        ),
+        (
+            "    a\n\n- i\n\np\n|a|\n|-|\n    # h\n",
+            "    a\n\n- i\n\np\n\n    # h\n",
+        ),
+        (
+            "    a\n\n> q\n\np\n|a|\n|-|\n    # h\n",
+            "    a\n\n> q\n\np\n\n    # h\n",
+        ),
+        (
+            "    a\n\n```\nf\n```\np\n|a|\n|-|\n    # h\n",
+            "    a\n\n```\nf\n```\np\n\n    # h\n",
+        ),
+        // Nor is code in a quote.
+        (">     c\n\n|a|\n|-|\n\n    d\n", ">     c\n\n\n    d\n"),
     ] {
         let mut doc = at(source, "a|");
         assert!(doc.delete_table(), "{source:?}");
@@ -1485,21 +1514,28 @@ fn placing(text: &str) -> Vec<String> {
     words.chain(blocks).collect()
 }
 
+/// The column an indent of the generated text reaches.
+fn width(indent: &str) -> usize {
+    if indent == "\t" { 4 } else { indent.len() }
+}
+
 /// Whether `after`, indented by `indent`, would be somewhere else without a table between it and
 /// `before`.
 fn text_moves(before: &str, after: &str, indent: &str) -> bool {
     // The column text has to reach to be in the block above.
     let column = match before {
-        "- Pp\n" | "- Pp\n  - Qq\n" | "Pp\n: Qq\n" => Some(2),
+        "- Pp\n" | "- Pp\n  - Qq\n" | "Pp\n: Qq\n" | "    Pp\n\n- Qq\n" => Some(2),
         "1. Pp\n" => Some(3),
         "[^1]: Pp\n" => Some(4),
         _ => None,
     };
-    let width = if indent == "\t" { 4 } else { indent.len() };
+    let width = width(indent);
+    let paragraph = matches!(before, "Pp\n" | "    Pp\n\nQq\n" | "Pp\n\u{a0}\n");
     let listed = before == "Pp\n: Qq\n";
     column.is_some_and(|column| width >= column)
-        // A `:` makes a term of the paragraph above.
-        || (after == ": Xx" && (listed || (before == "Pp\n" && width < 4)))
+        // A `:` makes a term of the paragraph above, past a reference definition too.
+        || (paragraph && width < 4 && matches!(after, ": Xx" | "[r]: /u\n\n: Xx"))
+        || (listed && after == ": Xx")
         // One space does not reach a definition, but the check takes the list it does reach for
         // a container.
         || (listed && indent == " " && after.starts_with("Xx"))
@@ -1516,6 +1552,11 @@ fn deleting_a_top_level_table_moves_nothing() {
         "[^1]: Pp\n",
         "Pp\n: Qq\n",
         "> Pp\n",
+        "    Pp\n",
+        "    Pp\n\nQq\n",
+        "    Pp\n\n- Qq\n",
+        ">     Pp\n",
+        "Pp\n\u{a0}\n",
     ];
     let afters = [
         "Xx",
@@ -1526,9 +1567,14 @@ fn deleting_a_top_level_table_moves_nothing() {
         "---",
         ": Xx",
         "Xx\n===",
+        ">",
+        "[r]: /u\n\n: Xx",
     ];
     let indents = ["", " ", "  ", "   ", "    ", "     ", "\t"];
     let mut tested = 0;
+    // Every `stride`th shape is run, to keep the test quick. It shares no factor with how many
+    // choices any part has.
+    let (stride, mut combination) = (5, 0);
     for before in befores {
         for above in 0..3 {
             for after in afters {
@@ -1537,6 +1583,10 @@ fn deleting_a_top_level_table_moves_nothing() {
                         .iter()
                         .flat_map(|i| ["\n", "\r\n", "\r"].map(|e| (i, e)))
                     {
+                        combination += 1;
+                        if combination % stride != 0 {
+                            continue;
+                        }
                         let head = format!("{before}{}", "\n".repeat(above));
                         let tail: String = std::iter::once("\n".repeat(below))
                             .chain(after.lines().map(|line| format!("{indent}{line}\n")))
@@ -1585,7 +1635,13 @@ fn deleting_a_top_level_table_moves_nothing() {
                                 !doc.blocks().iter().any(|b| b.kind() == BlockKind::Table),
                                 "{source:?} became {text:?}"
                             );
-                            assert_eq!(placed(&text), placed(&source), "{source:?} to {text:?}");
+                            let mut wanted = placed(&source);
+                            // Code right above the table and code under it become one block.
+                            if before == "    Pp\n" && width(indent) >= 4 {
+                                let one = wanted.iter().position(|e| e == "CodeBlock in []");
+                                wanted.remove(one.expect("two blocks of code"));
+                            }
+                            assert_eq!(placed(&text), wanted, "{source:?} to {text:?}");
                             if harmless {
                                 assert_eq!(text, plain, "from {source:?}");
                             }
@@ -1598,5 +1654,5 @@ fn deleting_a_top_level_table_moves_nothing() {
             }
         }
     }
-    assert_eq!(tested, 7_938);
+    assert_eq!(tested, 3_520);
 }

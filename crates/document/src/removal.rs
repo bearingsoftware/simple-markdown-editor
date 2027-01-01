@@ -137,18 +137,9 @@ fn markers(prefix: &str) -> Vec<usize> {
     found
 }
 
-/// Whether the code block starting at `at` is indented rather than fenced: a fence has at most
-/// three spaces before it.
-fn indented(text: &str, at: usize) -> bool {
-    let before = text.get(..at).unwrap_or_default();
-    let indent = before.rsplit(['\r', '\n']).next().unwrap_or_default();
-    indent.contains('\t') || indent.len() >= 4
-}
-
 /// The text before the edit, as far as an edit is held to it.
 struct Original<'a> {
     shape: Shape<'a>,
-    text: &'a str,
     /// From the start of the table's first line to the byte after its last.
     lines: Range<usize>,
     /// Where the table itself starts.
@@ -167,7 +158,7 @@ struct Original<'a> {
 impl<'a> Original<'a> {
     fn of(
         shape: Shape<'a>,
-        text: &'a str,
+        text: &str,
         table: Range<usize>,
         start: usize,
         found: Vec<usize>,
@@ -205,7 +196,6 @@ impl<'a> Original<'a> {
             .collect();
         Self {
             shape,
-            text,
             lines: table,
             start,
             markers,
@@ -261,22 +251,19 @@ impl<'a> Original<'a> {
             .peekable();
         let mut now = after.leaves.iter();
         while let Some(&(kind, (at, until, text))) = leaves.next() {
-            // Two runs of indented code with only the table between them are one without it.
-            let joined = leaves.next_if(|&&(next_kind, (next_at, ..))| {
+            let Some(&(now_kind, (now_at, now_until, now_text))) = now.next() else {
+                return false;
+            };
+            // Two runs of indented code with only the table between them are one without it, which
+            // shows as the first now reaching over the second.
+            let joined = leaves.next_if(|&&(next_kind, (_, next_until, _))| {
                 self.code_may_merge
-                    && (kind, next_kind) == (BlockKind::CodeBlock, BlockKind::CodeBlock)
-                    && at < start
-                    && next_at >= self.lines.end
-                    && indented(self.text, at)
-                    && indented(self.text, next_at)
+                    && [kind, next_kind, now_kind] == [BlockKind::CodeBlock; 3]
+                    && moved(next_until).is_some_and(|end| end <= now_until)
             });
             let holds_table = at <= start && start < until;
-            let same = now.next().is_some_and(|&(now_kind, (now_at, _, now))| {
-                kind == now_kind
-                    && moved(at) == Some(now_at)
-                    && (holds_table || joined.is_some() || text == now)
-            });
-            if !same {
+            let same_text = holds_table || joined.is_some() || text == now_text;
+            if kind != now_kind || moved(at) != Some(now_at) || !same_text {
                 return false;
             }
         }
@@ -297,19 +284,16 @@ impl<'a> Original<'a> {
             }
             now.push(became.map(|(index, _)| index));
         }
-        // Nothing new, and what holds text is inside what it was inside.
+        // Nothing new, and what is left is inside what it was inside, an empty quote included.
         let now_of = |index: Option<usize>| index.and_then(|at| now.get(at).copied().flatten());
         let nested = kept.next().is_none()
             && self
                 .shape
                 .parents
                 .iter()
-                .zip(&self.held)
                 .zip(&now)
-                .filter(|((_, held), _)| **held)
-                .all(|((&parent, _), &now)| {
-                    now.and_then(|at| after.parents.get(at).copied()) == Some(now_of(parent))
-                });
+                .filter_map(|(&parent, &now)| now.map(|now| (parent, now)))
+                .all(|(parent, now)| after.parents.get(now).copied() == Some(now_of(parent)));
 
         let moved_points: Option<Vec<usize>> = self.points.iter().map(|&at| moved(at)).collect();
         nested
@@ -393,12 +377,14 @@ impl Document {
     /// Whether anything could move into a container or change kind when `lines`, a table's, go.
     ///
     /// Text that is indented can join the list, footnote or definition above, and `:` can make a
-    /// term of the paragraph above, however many blank lines are between. With none on either
-    /// side, the next line meets a paragraph it may not be able to interrupt.
+    /// term of the paragraph above, however many blank lines are between. A reference definition,
+    /// which starts with `[`, is no block, so a `:` after it does the same. With no blank line on
+    /// either side, the next line meets a paragraph it may not be able to interrupt.
     fn removal_may_harm(&self, lines: ByteSpan) -> bool {
         let blank = |at: ByteOffset| {
             let line = self.rope().byte_slice(self.source_line(at).range());
-            line.chars().all(char::is_whitespace)
+            // As the parser has it: a line with a no-break space on it is not blank.
+            line.chars().all(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))
         };
         let above = lines.start().get().checked_sub(1);
         if above.is_some_and(|at| !blank(ByteOffset::new(at))) && !blank(lines.end()) {
@@ -412,7 +398,7 @@ impl Document {
                 b' ' | b'\t' => {
                     first.get_or_insert(byte);
                 }
-                _ => return matches!(first.unwrap_or(byte), b' ' | b'\t' | b':'),
+                _ => return matches!(first.unwrap_or(byte), b' ' | b'\t' | b':' | b'['),
             }
         }
         false
