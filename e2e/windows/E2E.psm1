@@ -31,6 +31,7 @@ public static class Win
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr lparam);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -55,6 +56,15 @@ public static class Win
         return text.ToString();
     }
 
+    static string ClassName(IntPtr hwnd)
+    {
+        var name = new StringBuilder(256);
+        GetClassName(hwnd, name, name.Capacity);
+        return name.ToString();
+    }
+
+    // winit creates its event helper WS_VISIBLE but layered and never shows it. It is told by its
+    // class, so that an untitled second editor window would still be counted.
     public static IntPtr[] VisibleWindows(int process)
     {
         var found = new List<IntPtr>();
@@ -62,7 +72,7 @@ public static class Win
         {
             uint pid;
             GetWindowThreadProcessId(hwnd, out pid);
-            if (pid == (uint)process && IsWindowVisible(hwnd)) found.Add(hwnd);
+            if (pid == (uint)process && IsWindowVisible(hwnd) && ClassName(hwnd) != "Winit Thread Event Target") found.Add(hwnd);
             return true;
         }, IntPtr.Zero);
         return found.ToArray();

@@ -73,8 +73,9 @@ $code = Invoke-EditorTest -Name 'recovery' -Installer (Get-Package $Packages '-s
     }
     Invoke-Step 'the stored copy is removed' {
         [void](Wait-Until 5 'no file in the recovery folder' { -not @(Get-StoredCopies) } { @(Get-StoredCopies | ForEach-Object Name) -join ', ' })
-        Wait-Title $second.window (Get-TitleFor 'recovery.md')
+        'the recovery folder is empty'
     }
+    Invoke-Step 'the title shows the saved state' { Wait-Title $second.window (Get-TitleFor 'recovery.md') }
     Invoke-Step 'kill after saving' { Stop-Editor $second.process }
 
     $third = Open-Editor ' a third time' @() (Get-TitleFor 'recovery.md')

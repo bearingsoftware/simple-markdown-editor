@@ -836,10 +836,11 @@ desktop and replace the installed editor, and they refuse to start outside GitHu
 - The installer's wizard, an upgrade over an earlier version, and SmartScreen.
 - Whether the picture looks right, and how fast it feels.
 
-**`reuse` on an elevated runner.** COM is documented to ignore per-user classes in an elevated
-process. The `record:` steps give UAC, the integrity levels and whether the class can be activated,
-with and without a running editor, so that a limit of the runner can be told from a defect. They
-record and do not judge.
+**`reuse` on an elevated runner.** Measured on the hosted runner: EnableLUA 1, integrity 0x3000,
+elevation type 1, and COM activated the per-user (HKCU) class both with and without an editor
+running. The verb was served by the running editor with no new process. The `record:` steps still
+report these, so that a change in the runner can be told from a defect. They record and do
+not judge.
 
 **Reading a failure.** The job is named for the test. Its log has one `ok` or `FAIL` line a step,
 and a failure says what was wanted and what was there. The first `FAIL` is the one to read: the test

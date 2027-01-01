@@ -23,6 +23,10 @@ New-Item -ItemType Directory $folder | Out-Null
 $document = Join-Path $folder 'typing.md'
 [System.IO.File]::WriteAllBytes($document, $utf8.GetBytes($original))
 
+function Assert-SavedTitle([string] $what) {
+    Invoke-Step "the title after saving $what" { Wait-Title $window (Get-TitleFor 'typing.md') }
+}
+
 # Saves, and wants the file to be what was typed followed by the untouched original.
 function Save-AndCompare([string] $typed, [string] $label) {
     Send-Save
@@ -39,19 +43,23 @@ $code = Invoke-EditorTest -Name 'typing' -Installer (Get-Package $Packages '-set
         Wait-Until 10 "$dot in the window title" { [Win]::Title($window).Contains($dot) } { "'$([Win]::Title($window))'" } | Out-Null
         Save-AndCompare 'Run 42 ' 'plain-text'
     }
+    Assert-SavedTitle 'plain text'
     Invoke-Step 'type a non-ASCII letter' {
         Send-Unicode $eAcute
         Save-AndCompare "Run 42 $eAcute" 'non-ascii'
     }
+    Assert-SavedTitle 'a non-ASCII letter'
     # The break is sent as a carriage return and has to arrive as the file's CRLF.
     Invoke-Step 'type a line break' {
         Send-Unicode "x`ry"
         Save-AndCompare "Run 42 ${eAcute}x`r`ny" 'line-break'
     }
+    Assert-SavedTitle 'a line break'
     Invoke-Step 'type a tab' {
         Send-Unicode "p`tq"
         Save-AndCompare "Run 42 ${eAcute}x`r`nyp`tq" 'tab'
     }
+    Assert-SavedTitle 'a tab'
     Invoke-Step 'close' { Close-Editor $editor $window }
     Invoke-Step 'the file after closing' {
         Wait-FileBytes $document $utf8.GetBytes("Run 42 ${eAcute}x`r`nyp`tq$original") 'close'

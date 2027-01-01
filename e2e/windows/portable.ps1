@@ -52,6 +52,7 @@ $code = Invoke-EditorTest -Name 'portable' -Out $Out -Body {
         Send-Save
         Wait-FileBytes $document $utf8.GetBytes("Run 42 $eAcute$original") 'typed'
     }
+    Invoke-Step 'the title shows the saved state' { Wait-Title $opened.window (Get-TitleFor 'portable.md') }
     Invoke-Step 'close' { Close-Editor $opened.process $opened.window }
 
     Invoke-Step 'no registry entry after' { Assert-NoRegistryEntry }

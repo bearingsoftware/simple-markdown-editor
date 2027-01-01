@@ -1,10 +1,12 @@
 # MDEDIT-237, reuse: with one file open, open a second the way Explorer does, through the registered
 # verb. One process, one window, both files in it.
 #
-# The hosted runner's account is elevated, and COM is documented to ignore per-user classes in an
-# elevated process. So the run records what tells that apart from a defect, and it fails, never
-# passes, if the verb is served by anything but the running editor: a second process that hands its
+# It fails if the verb is served by anything but the running editor: a second process that hands its
 # file over would leave the same window.
+#
+# The hosted runner's account is elevated (EnableLUA 1, integrity 0x3000, elevation type 1), and COM
+# activated the per-user class there all the same, with and without an editor running. The run keeps
+# recording this, so that a change in the runner can be told from a defect.
 param(
     [Parameter(Mandatory)] [string] $Packages,
     [Parameter(Mandatory)] [string] $Out
