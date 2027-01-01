@@ -200,8 +200,8 @@ line of the container stays), removing the blank lines after it too (an item may
 and removing it with its line's markers, innermost first (an empty item cannot interrupt a paragraph,
 and three `-` alone are a thematic break). Each is parsed, and the first that leaves every other block
 with the same kind, text and containers is made. Only a quote or item that held nothing but the table
-may go. Where none passes, nothing is changed. A table in no container is still removed unchecked
-(MDEDIT-262).
+may go. Where none passes, nothing is changed. A table in no container is checked only where its
+going could matter (MDEDIT-262, below).
 
 The price is one parse per candidate tried, on top of the one the edit always cost. Delete time in
 milliseconds with the table in a list at the end of the file, against the same edit unchecked. The
@@ -219,3 +219,20 @@ build or test running, release build, one run each:
 
 At 1 MB each is about a fifth of that. Most of it is parsing. Only the four innermost markers of a line
 are tried, which bounds the count at six.
+
+## MDEDIT-262: a table that ends the block above it
+
+A table in no container also ends the list, footnote or definition above it, so with its lines gone
+indented text after it joined that block. The same check is now made, but only where the first line
+with content after the table starts with a space, a tab or `:` (which makes a term of the paragraph
+above), or the table has no blank line on either side (a `---`, an empty item or a list numbered from
+2 cannot interrupt the paragraph it then meets). Any other delete costs no extra parse.
+
+The lines go whole if that passes, else the table's text alone, leaving an empty line, else nothing
+changes. No number of blank lines ends a list in front of text indented far enough for it, so there
+is no edit to try for the ticket's own case. Two lists becoming neighbours is allowed, and so is two
+runs of indented code becoming one.
+
+The parser keeps a paragraph that follows a definition list inside that list, table or no table. An
+unchecked delete lets that happen; a checked one counts the list as a container and refuses, so text
+indented one space after a table after a definition list keeps the table.
