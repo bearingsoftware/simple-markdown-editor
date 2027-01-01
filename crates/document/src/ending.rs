@@ -71,10 +71,16 @@ impl Document {
     }
 
     /// Removes `span`, a whole line or the text of one.
+    pub(crate) fn remove_lines(&mut self, span: ByteSpan) -> bool {
+        let (span, left) = self.line_removal(span);
+        self.replace(span, &left).is_ok()
+    }
+
+    /// What removing `span` writes, and over what.
     ///
     /// Where that would leave a `\r` against an `\n`, the two would become one ending and a line
     /// would be lost, so the `\r`s before it are written `\n` (MDEDIT-249).
-    pub(crate) fn remove_lines(&mut self, span: ByteSpan) -> bool {
+    pub(crate) fn line_removal(&self, span: ByteSpan) -> (ByteSpan, String) {
         let mut start = span.start();
         if self.byte_at(span.end()) == Some(b'\n') {
             while self.byte_before(start) == Some(b'\r') {
@@ -82,8 +88,7 @@ impl Document {
             }
         }
         let kept = "\n".repeat(span.start().get() - start.get());
-        self.replace(ByteSpan::new(start, span.end()), &kept)
-            .is_ok()
+        (ByteSpan::new(start, span.end()), kept)
     }
 
     fn byte_at(&self, at: ByteOffset) -> Option<u8> {

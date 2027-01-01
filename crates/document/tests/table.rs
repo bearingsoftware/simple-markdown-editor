@@ -661,6 +661,19 @@ fn deleting_a_table_leaves_the_text_around_it_where_it_was() {
         ("- [ ] |^a|\n  |---|\n", "- [ ] \n"),
         // The innermost item is the one whose marker is bare.
         ("- - |^a|\n    |---|\n\n    more\n", "- - \n    more\n"),
+        // A tab-indented item's block starts on the line break before it.
+        ("- w\n\t- |^a|\n\t  |---|\nout\n", "- w\n\t\nout\n"),
+        (
+            "- w\r\n\t- |^a|\r\n\t  |---|\r\nout\r\n",
+            "- w\r\n\t\r\nout\r\n",
+        ),
+        // Here it starts on the quote's `>`.
+        (
+            ">\t- |^a|\n>\t  |---|\n>\t  \n>\t  > q\n",
+            ">\t- \n>\t  > q\n",
+        ),
+        // Three markers left alone would be a thematic break.
+        ("- - - - |^a|\n        |---|\n", "- - \n"),
         // The emptied marker would be read as part of the paragraph above, so it goes too.
         ("p\n- |^a|\n  |---|\n", "p\n\n"),
         ("p\n* |^a|\n  |---|\n", "p\n\n"),
@@ -848,7 +861,9 @@ fn deleting_a_table_keeps_every_other_blocks_kind_and_container() {
 /// turn into has come or gone.
 fn assert_left_as_it_was(original: &Document, doc: &Document, source: &str) {
     let text = doc.to_string();
-    for word in ["p\n", "more", "sub", "sib", "code", "z\n", "head", "out"] {
+    for word in [
+        "w", "p\n", "p\r", "more", "sub", "sib", "code", "z\n", "head", "out",
+    ] {
         let was = around(original, word);
         if was.is_some() {
             assert_eq!(
@@ -859,14 +874,22 @@ fn assert_left_as_it_was(original: &Document, doc: &Document, source: &str) {
         }
     }
     // A marker left under the paragraph without making an item is read as more of it.
-    if let Some(at) = text.find("p\n") {
-        for block in doc.blocks() {
-            let span = block.span();
-            if block.kind() == BlockKind::Paragraph
-                && (span.start().get()..span.end().get()).contains(&at)
-            {
-                assert_eq!(span.slice(&text).trim(), "p", "{source:?} became {text:?}");
-            }
+    let paragraph = |doc: &Document| {
+        let text = doc.to_string();
+        let at = text.find("p\n").or_else(|| text.find("p\r"))?;
+        doc.blocks()
+            .iter()
+            .filter(|block| block.kind() == BlockKind::Paragraph)
+            .map(mdedit_language::Block::span)
+            .find(|span| (span.start().get()..span.end().get()).contains(&at))
+            .map(|span| span.slice(&text).trim().to_owned())
+    };
+    if let Some(now) = paragraph(doc) {
+        // A tight item's paragraph has no block until the list turns loose, and anything read into
+        // it would follow the `p`.
+        match paragraph(original) {
+            Some(was) => assert_eq!(now, was, "{source:?} became {text:?}"),
+            None => assert!(now.ends_with('p'), "{source:?} became {text:?}"),
         }
     }
     for kind in [
@@ -884,70 +907,131 @@ fn assert_left_as_it_was(original: &Document, doc: &Document, source: &str) {
     }
 }
 
+/// The lines of `source` that are not the two of the table at line `table_at` are in `text` in
+/// order, each with its ending, and no other ending than `eol` is.
+fn assert_lines_kept(source: &str, text: &str, eol: &str, table_at: usize) {
+    let mut written = text.split_inclusive(eol);
+    for (index, line) in source.split_inclusive(eol).enumerate() {
+        let blank = line.trim_matches([' ', '\t', '>', '\r', '\n']).is_empty();
+        if index == table_at || index == table_at + 1 || blank {
+            continue;
+        }
+        assert!(
+            written.any(|other| other == line),
+            "{line:?}: {source:?} became {text:?}"
+        );
+    }
+    let stray = text.replace(eol, "");
+    assert!(!stray.contains(['\r', '\n']), "{source:?} became {text:?}");
+}
+
+/// Every `STRIDE`th combination is run, to keep the test quick. It shares no factor with how many
+/// choices any part has, so every pair of choices still meets.
+const STRIDE: usize = 17;
+
 /// Every shape of list marker a table can follow, so that none is left to a list written by hand.
 #[test]
 fn deleting_a_table_after_any_marker_keeps_the_text_around_it() {
+    // The outer container's marker, what carries it on to later lines, and the column that reaches.
+    let outers = [
+        ("", "", 0),
+        ("> ", "> ", 2),
+        (">\t", ">\t", 4),
+        ("- ", "  ", 2),
+        ("- - ", "    ", 4),
+        ("- - - ", "      ", 6),
+        ("- w\n\t", "\t", 4),
+    ];
+    let indents = ["", " ", "  ", "   "];
+    let markers = ["-", "*", "+", "1.", "1)", "10."];
+    let gaps = [" ", "  ", "   ", "\t"];
+    let tasks = ["", "[ ] ", "[x] ", "[X] "];
+    let eols = ["\n", "\r\n", "\r"];
+    let sizes = [
+        outers.len(),
+        indents.len(),
+        markers.len(),
+        gaps.len(),
+        tasks.len(),
+        3,
+        5,
+        eols.len(),
+    ];
+
     let mut tested = 0;
-    // The outer container's marker, and what carries it on to later lines.
-    for (outer, carried) in [("", ""), ("> ", "> "), ("- ", "  ")] {
-        for indent in ["", " ", "  ", "   "] {
-            for marker in ["-", "*", "+", "1.", "1)", "10."] {
-                for gap in [" ", "  ", "   ", "\t"] {
-                    // Where the item's content starts, a tab running to the next fourth column.
-                    let column = outer.len() + indent.len() + marker.len();
-                    let column = if gap == "\t" {
-                        column / 4 * 4 + 4
-                    } else {
-                        column + gap.len()
-                    };
-                    let rest = format!("{carried}{}", " ".repeat(column - outer.len()));
-                    for task in ["", "[ ] ", "[x] ", "[X] "] {
-                        let blank = carried.trim_end();
-                        let preceding = [
-                            outer.to_owned(),
-                            format!("{outer}p\n{carried}"),
-                            format!("{outer}p\n{blank}\n{carried}"),
-                        ];
-                        let following = [
-                            String::new(),
-                            format!("\n{rest}\n{rest}more\n"),
-                            format!("\n{rest}\n{rest}- sub\n"),
-                            format!("\n{carried}{indent}{marker} sib\n"),
-                            "\n\nout\n".to_owned(),
-                        ];
-                        for (above, preceding) in preceding.iter().enumerate() {
-                            for (below, after) in following.iter().enumerate() {
-                                let source = format!(
-                                    "{preceding}{indent}{marker}{gap}{task}|a|\n{rest}|---|{after}"
-                                );
-                                let original = Document::from(source.as_str());
-                                if !original
-                                    .blocks()
-                                    .iter()
-                                    .any(|b| b.kind() == BlockKind::Table)
-                                {
-                                    continue;
-                                }
-                                tested += 1;
-                                let mut doc = at(&source, "a|");
-                                if doc.delete_table() {
-                                    assert_left_as_it_was(&original, &doc, &source);
-                                } else {
-                                    assert_eq!(doc.to_string(), source);
-                                    // Right under a paragraph, with more in the item.
-                                    assert!(
-                                        above == 1 && (below == 1 || below == 2),
-                                        "refused {source:?}"
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+    for combination in (0..sizes.iter().product()).step_by(STRIDE) {
+        let mut rest_of = combination;
+        let [outer, indent, marker, gap, task, above, below, eol] = sizes.map(|size| {
+            let choice = rest_of % size;
+            rest_of /= size;
+            choice
+        });
+        let (outer, carried, width) = outers[outer];
+        let (indent, marker, gap) = (indents[indent], markers[marker], gaps[gap]);
+        let (task, eol) = (tasks[task], eols[eol]);
+
+        // Where the item's content starts, a tab running to the next fourth column.
+        let column = width + indent.len() + marker.len();
+        let column = if gap == "\t" {
+            column / 4 * 4 + 4
+        } else {
+            column + gap.len()
+        };
+        let rest = format!("{carried}{}", " ".repeat(column - width));
+        let blank = carried.trim_end();
+        let preceding = match above {
+            0 => outer.to_owned(),
+            1 => format!("{outer}p\n{carried}"),
+            _ => format!("{outer}p\n{blank}\n{carried}"),
+        };
+        let after = match below {
+            0 => String::new(),
+            1 => format!("\n{rest}\n{rest}more\n"),
+            2 => format!("\n{rest}\n{rest}- sub\n"),
+            3 => format!("\n{carried}{indent}{marker} sib\n"),
+            _ => "\n\nout\n".to_owned(),
+        };
+        let first = format!("{preceding}{indent}{marker}{gap}{task}|a|");
+        let delimiter = format!("{rest}|---|");
+        let source = format!("{first}\n{delimiter}{after}").replace('\n', eol);
+
+        let original = Document::from(source.as_str());
+        if !original
+            .blocks()
+            .iter()
+            .any(|b| b.kind() == BlockKind::Table)
+        {
+            continue;
         }
+        tested += 1;
+        let mut doc = at(&source, "a|");
+        if !doc.delete_table() {
+            assert_eq!(doc.to_string(), source);
+            assert!(!doc.undo(), "no step was left");
+            // The emptied marker line has to stay where the item goes on, and cannot right under
+            // a paragraph, the tab outer's own `w` included. Where it is all dashes, a rule, it
+            // has to stay for a sibling too.
+            let under = above == 1 || (above == 0 && outer.contains('w'));
+            let marks = format!("{outer}{indent}{marker}{task}").replace([' ', '\t'], "");
+            let rule = marks.len() >= 3 && marks.bytes().all(|b| b == b'-');
+            let goes_on = below == 1 || below == 2;
+            assert!(
+                (under && goes_on) || (rule && (goes_on || below == 3)),
+                "refused {source:?}"
+            );
+            continue;
+        }
+        assert!(
+            !doc.blocks().iter().any(|b| b.kind() == BlockKind::Table),
+            "{source:?}"
+        );
+        assert_left_as_it_was(&original, &doc, &source);
+        let table_at = preceding.matches('\n').count();
+        assert_lines_kept(&source, &doc.to_string(), eol, table_at);
+        assert!(doc.undo());
+        assert_eq!(doc.to_string(), source);
     }
-    assert_eq!(tested, 16_320);
+    assert_eq!(tested, 5_731);
 }
 
 /// Before the table, the prefix of its other lines, and after it.

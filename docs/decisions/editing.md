@@ -193,8 +193,12 @@ hold a list marker. The indent of an ordinary table is kept the same way.
 an escaped pipe and the split does not. A row missing its quote marker needs no such check: the
 parser ends the table there.
 
-**Delete Table in a container leaves an empty line of it**, so nothing after can join the first
-line's prefix. A list item may open with only one blank line, so where the marker, with its task box
-or not, was all that stood before the table, the blank lines after it go too. The result is parsed
-before it is used. An empty item cannot interrupt a paragraph, so where the emptied marker would no
-longer be an item it goes with the table, and where the item goes on nothing is changed.
+**Delete Table in a container is chosen by its result, not by the shape of its marker.** Three rounds
+of review found marker shapes a hand-written test of them missed: task boxes, indents, tabs, and
+markers stacked on one line. `removal.rs` now tries, in order, removing the table alone (an empty
+line of the container stays), removing the blank lines after it too (an item may open with only one),
+and removing it with its line's markers, innermost first (an empty item cannot interrupt a paragraph,
+and three `-` alone are a thematic break). Each is parsed, and the first that leaves every other block
+with the same kind, text and containers is made. Only a quote or item that held nothing but the table
+may go. Where none passes, nothing is changed. A table in no container is still removed unchecked
+(MDEDIT-262).

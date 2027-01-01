@@ -30,7 +30,7 @@
 //! makes preserving it a requirement rather than a nicety: a re-pad that quietly dropped a colon
 //! would change how the table renders everywhere else without anyone asking it to.
 
-use mdedit_language::{Block, BlockKind};
+use mdedit_language::BlockKind;
 use mdedit_offsets::{ByteOffset, ByteSpan};
 
 use crate::Document;
@@ -202,6 +202,11 @@ impl Table {
 
     fn ending(&self, line: usize) -> &'static str {
         self.endings.get(line).copied().unwrap_or("\n")
+    }
+
+    /// How many quotes the table is in, by the delimiter's prefix.
+    pub(crate) fn depth(&self) -> usize {
+        self.prefix(1).matches('>').count()
     }
 
     fn prefix(&self, line: usize) -> &str {
@@ -486,9 +491,8 @@ impl Document {
 
     /// Deletes the whole table.
     ///
-    /// Outside any container its lines go whole. Inside one, the first line's prefix and the last
-    /// line's ending stay, as an empty line of that container: nothing after can join the prefix or
-    /// leave the container (MDEDIT-254).
+    /// Outside any container its lines go whole. Inside one, the edit is chosen by what it leaves
+    /// behind, and where none tried leaves the rest as it was nothing changes (MDEDIT-254).
     pub fn delete_table(&mut self) -> bool {
         let Some(table) = self.table_at(self.selection().head()) else {
             return false;
@@ -496,105 +500,24 @@ impl Document {
         let start = table.span.start();
         let line = self.source_line(start).start();
         let prefix = self.rope().byte_slice(line.get()..start.get()).to_string();
-        let ending = self.ending_after(table.span.end());
-        let end = ByteOffset::new(table.span.end().get() + ending.len());
-        let item = self
-            .blocks()
-            .iter()
-            .filter(|block| {
-                block.kind() == BlockKind::ListItem
-                    && holds(block.span(), start)
-                    && start < block.span().end()
-            })
-            .max_by_key(|block| block.span().start())
-            .map(Block::span);
+        let end = table.span.end().get() + self.ending_after(table.span.end()).len();
 
-        let (span, left) = match item {
-            Some(item) if self.is_bare_marker(item.start(), start) => {
-                // A list item may open with only one blank line, so where the item goes on after
-                // the table, the blank lines go too.
-                let next = self.past_blank_lines(end, &table);
-                let goes_on = next < item.end();
-                let emptied = match (goes_on, item.start() < line) {
-                    (false, _) => (table.span, ""),
-                    (true, true) => (ByteSpan::new(line, next), ""),
-                    (true, false) => (ByteSpan::new(start, next), ending),
-                };
-                if self.keeps_item(emptied, item.start()) {
-                    emptied
-                } else if goes_on {
-                    return false;
-                } else {
-                    // An empty item cannot interrupt a paragraph, so the marker goes too.
-                    (ByteSpan::new(item.start(), table.span.end()), "")
-                }
-            }
-            None if prefix.trim().is_empty() => (ByteSpan::new(line, end), ""),
-            _ => (table.span, ""),
+        let (span, left) = if prefix.trim().is_empty() && !self.in_container(start) {
+            self.line_removal(ByteSpan::new(line, ByteOffset::new(end)))
+        } else {
+            let Some(edit) = self.contained_removal(&table) else {
+                return false;
+            };
+            edit
         };
 
         self.transact(|doc| {
-            let ok = if left.is_empty() {
-                doc.remove_lines(span)
-            } else {
-                doc.replace(span, left).is_ok()
-            };
+            let ok = doc.replace(span, &left).is_ok();
             if ok {
-                doc.set_selection(crate::Selection::caret(span.start()));
+                doc.set_selection(crate::Selection::caret(span.start().min(start)));
             }
             ok
         })
-    }
-
-    /// Whether there is still a list item at `item` once `span` is written over with `left`.
-    fn keeps_item(&self, (span, left): (ByteSpan, &str), item: ByteOffset) -> bool {
-        let mut text = self.to_string();
-        text.replace_range(span.range(), left);
-        Self::from(text.as_str())
-            .blocks()
-            .iter()
-            .any(|block| block.kind() == BlockKind::ListItem && block.span().start() == item)
-    }
-
-    /// Whether only a list marker, with or without a task's box, stands between the item starting
-    /// at `item` and `table`. A quote opening between them is content of the item.
-    fn is_bare_marker(&self, item: ByteOffset, table: ByteOffset) -> bool {
-        let quoted = self.blocks().iter().any(|block| {
-            block.kind() == BlockKind::BlockQuote
-                && block.span().start() > item
-                && block.span().start() <= table
-        });
-        if quoted {
-            return false;
-        }
-        // Any `>` left is the prefix of the table's own line, below the marker's.
-        let text = self.rope().byte_slice(item.get()..table.get()).to_string();
-        // A top-level item's span takes in its indent.
-        let text = text
-            .trim_start()
-            .trim_end_matches(|c: char| c.is_whitespace() || c == '>');
-        let text = ["[ ]", "[x]", "[X]"]
-            .iter()
-            .find_map(|task| text.strip_suffix(task))
-            .map_or(text, str::trim_end);
-        matches!(text, "-" | "*" | "+")
-            || text
-                .strip_suffix(['.', ')'])
-                .is_some_and(|number| number.bytes().all(|b| b.is_ascii_digit()))
-    }
-
-    /// The start of the first line at or after `at` that is more than `table`'s container prefix.
-    fn past_blank_lines(&self, mut at: ByteOffset, table: &Table) -> ByteOffset {
-        let depth = table.prefix(1).matches('>').count();
-        while at.get() < self.rope().len_bytes() {
-            let line = self.source_line(at);
-            let text = self.rope().byte_slice(line.range()).to_string();
-            if prefix_len(line_body(&text), depth) < line_body(&text).len() {
-                break;
-            }
-            at = line.end();
-        }
-        at
     }
 
     /// Writes a changed table back over its own span, aligned.
@@ -655,7 +578,7 @@ fn quote_depth(text: &str) -> usize {
 
 /// How many bytes of `line` come before its row: blanks, and no more than `depth` `>` markers, as
 /// a cell may begin with one.
-fn prefix_len(line: &str, depth: usize) -> usize {
+pub(crate) fn prefix_len(line: &str, depth: usize) -> usize {
     let bytes = line.as_bytes();
     let blanks = |from: usize| {
         bytes

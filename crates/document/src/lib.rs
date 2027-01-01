@@ -58,6 +58,7 @@ mod ending;
 pub mod format;
 mod history;
 pub mod outline;
+mod removal;
 pub mod table;
 
 use history::History;
