@@ -956,6 +956,9 @@ pub struct Editor<T: TextLayout> {
     workspace: Workspace,
     /// Used only when no file is open, for the built-in sample.
     scratch: Document,
+    /// What `scratch` started as, and the last revision of it compared against that.
+    starting: String,
+    scratch_seen: u64,
     theme: Theme,
     /// Which palette is being drawn (MDEDIT-78).
     ///
@@ -1363,6 +1366,8 @@ impl<T: TextLayout> Editor<T> {
         Self {
             workspace,
             scratch: Document::from(source),
+            starting: source.to_owned(),
+            scratch_seen: 0,
             theme: Theme::default(),
             appearance: view::Appearance::default(),
             text,
@@ -1962,6 +1967,7 @@ impl<T: TextLayout> Editor<T> {
     /// Caret and undo history are deliberately not saved. What a crash gives back is the text; a
     /// recovery that pretended more had survived than did would be worse than an honest one.
     fn snapshot_dirty_buffers(&mut self) {
+        self.keep_untabbed_text();
         if self.snapshots.is_none() {
             return;
         }
@@ -2063,6 +2069,26 @@ impl<T: TextLayout> Editor<T> {
         }
     }
 
+    /// Text typed with no tab open belongs to none, so nothing would store it or ask about it
+    /// (MDEDIT-265). The document itself moves into a tab, and its history and caret with it.
+    fn keep_untabbed_text(&mut self) {
+        let revision = self.scratch.revision();
+        if !self.workspace.tabs().is_empty() || revision == self.scratch_seen {
+            return;
+        }
+        self.scratch_seen = revision;
+        if *self.scratch.rope() == *self.starting {
+            return;
+        }
+        let fresh = Document::from(self.starting.as_str());
+        let typed = std::mem::replace(&mut self.scratch, fresh);
+        self.scratch_seen = self.scratch.revision();
+        let index = self.workspace.add_untitled_holding(typed);
+        if let Err(error) = self.workspace.activate(index) {
+            crate::log_error!("could not keep the typed text: {error}");
+        }
+    }
+
     /// Whether anything the idle beat does is out of date. Asked on every event, pointer moves
     /// included, so it compares counters and never reads a buffer.
     fn owes_idle_work(&self) -> bool {
@@ -2092,6 +2118,7 @@ impl<T: TextLayout> Editor<T> {
     /// editing cannot be missed. A deadline already pending is left where it is.
     #[doc(hidden)] // for the integration tests only
     pub fn wake_after_event(&mut self) -> Option<Instant> {
+        self.keep_untabbed_text();
         if self.reconcile_at.is_none() && self.owes_idle_work() {
             self.schedule_reconcile();
         }

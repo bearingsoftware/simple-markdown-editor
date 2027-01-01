@@ -18,6 +18,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use mdedit_app::SAMPLE;
 use mdedit_app::clipboard::Clipboard;
 use mdedit_app::editor::Editor;
 use mdedit_app::toolbar::{self, Action};
@@ -1647,4 +1648,202 @@ fn a_failed_save_as_keeps_the_copy() {
     drop(second);
 
     assert_eq!(stored(&dir), ["a thought"]);
+}
+
+// ---- MDEDIT-265: text typed with no tab open ----
+
+/// The editor as a first start makes it: no tab, the sample showing.
+fn sample(dir: &TempDir) -> Editor<Grid> {
+    let mut editor = Editor::new(SAMPLE, Grid::new());
+    editor.with_snapshot_store(Store::in_directory(dir.path().join("recovery")));
+    let _ = editor.build_frame(1200.0, 700.0, 1.0);
+    idle(&mut editor);
+    editor
+}
+
+/// The first frame puts the caret after the heading's concealed marker, so typing lands there.
+fn sample_with(typed: &str) -> String {
+    SAMPLE.replacen("# ", &format!("# {typed}"), 1)
+}
+
+fn restarted(dir: &TempDir) -> Editor<Grid> {
+    let mut editor = Editor::new(SAMPLE, Grid::new());
+    editor.with_snapshot_store(Store::in_directory(dir.path().join("recovery")));
+    editor.restore_unsaved_work(true);
+    editor
+}
+
+fn only_tab_is_untitled_holding(editor: &Editor<Grid>, text: &str) {
+    let tabs = editor.workspace().tabs();
+    assert_eq!(tabs.len(), 1);
+    assert!(tabs[0].is_untitled());
+    assert_eq!(editor.document().to_string(), text);
+}
+
+#[test]
+fn typing_with_no_tab_comes_back_after_a_restart() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = sample(&dir);
+
+    editor.insert_text("typed ");
+    let typed = sample_with("typed ");
+    assert!(editor.wake_after_event().is_some());
+    only_tab_is_untitled_holding(&editor, &typed);
+    idle(&mut editor);
+    drop(editor);
+
+    only_tab_is_untitled_holding(&restarted(&dir), &typed);
+}
+
+#[test]
+fn closing_before_the_idle_beat_keeps_it_and_marks_a_clean_exit() {
+    let dir = TempDir::new().unwrap();
+    let session = dir.path().join("session.json");
+    let mut editor = sample(&dir);
+
+    editor.insert_text("typed ");
+    assert!(editor.may_close());
+    assert!(
+        !editor.workspace().tabs().is_empty(),
+        "or `wind_down` writes no session"
+    );
+    editor.save_session_on_exit(&session);
+    drop(editor);
+
+    assert!(mdedit_session::last_run_ended_cleanly(&session));
+    only_tab_is_untitled_holding(&restarted(&dir), &sample_with("typed "));
+}
+
+#[test]
+fn a_paste_with_no_tab_is_stored() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = sample(&dir);
+
+    paste(&mut editor, "PASTED ");
+    idle(&mut editor);
+
+    let pasted = editor.document().to_string();
+    assert!(pasted.contains("PASTED "));
+    assert_eq!(stored(&dir), [pasted]);
+}
+
+#[test]
+fn a_toolbar_format_with_no_tab_is_stored_and_can_be_undone_and_redone() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = sample(&dir);
+
+    click_button(&mut editor, Action::Bold);
+    let bold = editor.document().to_string();
+    assert_ne!(bold, SAMPLE);
+    idle(&mut editor);
+    assert_eq!(editor.workspace().tabs().len(), 1);
+    assert_eq!(stored(&dir), [bold.as_str()]);
+
+    assert!(editor.apply_command(Command::Undo));
+    assert_eq!(editor.document().to_string(), SAMPLE);
+    idle(&mut editor);
+    assert_eq!(editor.workspace().tabs().len(), 1, "the tab stays");
+    assert_eq!(stored(&dir), [SAMPLE]);
+
+    assert!(editor.apply_command(Command::Redo));
+    assert_eq!(editor.document().to_string(), bold);
+}
+
+#[test]
+fn an_edit_after_closing_every_tab_is_stored() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = settled(&dir, "# Notes\n");
+    assert!(editor.close_all());
+
+    editor.insert_text("after");
+    idle(&mut editor);
+
+    only_tab_is_untitled_holding(&editor, "after");
+    assert_eq!(stored(&dir), ["after"]);
+}
+
+#[test]
+fn looking_around_the_sample_makes_no_tab() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = sample(&dir);
+
+    assert!(editor.press_right(false));
+    idle(&mut editor);
+    editor.select_all();
+    idle(&mut editor);
+    editor.click_at(100.0, 100.0);
+    idle(&mut editor);
+    assert_eq!(editor.workspace().tabs().len(), 0, "nothing was edited");
+
+    // Undone before the event ends: the revision has moved, the text has not.
+    editor.insert_text("x");
+    assert!(editor.apply_command(Command::Undo));
+    idle(&mut editor);
+    assert!(editor.may_close());
+
+    assert_eq!(editor.workspace().tabs().len(), 0);
+    assert_eq!(stored(&dir), [""; 0]);
+}
+
+#[test]
+fn the_move_into_a_tab_leaves_the_view_and_the_history_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = sample(&dir);
+    editor.toggle_mode();
+    let mode = editor.mode();
+    editor
+        .document_mut()
+        .set_selection(Selection::caret(ByteOffset::new(SAMPLE.len())));
+    editor.insert_text("end");
+    let _ = editor.build_frame(1200.0, 200.0, 1.0);
+    let (offset, selection) = (editor.scroll_offset(), editor.document().selection());
+    assert!(offset > 0.0, "scrolled, or the claim is empty");
+
+    idle(&mut editor);
+    let _ = editor.build_frame(1200.0, 200.0, 1.0);
+
+    assert_eq!(editor.workspace().tabs().len(), 1);
+    assert_eq!(editor.scroll_offset(), offset);
+    assert_eq!(editor.document().selection(), selection);
+    assert_eq!(editor.mode(), mode);
+    assert!(editor.apply_command(Command::Undo));
+    assert_eq!(editor.document().to_string(), SAMPLE);
+}
+
+#[test]
+fn discarding_the_tab_brings_the_sample_back_for_another_round() {
+    let dir = TempDir::new().unwrap();
+    let mut editor = sample(&dir);
+    editor.with_prompt(Box::new(AlwaysDiscard));
+
+    editor.insert_text("one ");
+    idle(&mut editor);
+    let first = editor.workspace().tabs()[0].display_name();
+    assert!(editor.apply_command(Command::Close));
+    assert_eq!(editor.workspace().tabs().len(), 0);
+    assert_eq!(editor.document().to_string(), SAMPLE);
+    idle(&mut editor);
+    assert_eq!(editor.workspace().tabs().len(), 0);
+
+    editor.insert_text("two ");
+    idle(&mut editor);
+
+    only_tab_is_untitled_holding(&editor, &sample_with("two "));
+    assert_ne!(editor.workspace().tabs()[0].display_name(), first);
+    assert_eq!(stored(&dir), [sample_with("two ")]);
+}
+
+#[test]
+fn opening_a_file_over_the_untouched_sample_makes_only_its_tab() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("notes.md");
+    std::fs::write(&path, "# Notes\n").unwrap();
+    let mut editor = sample(&dir);
+
+    assert!(editor.open_paths(std::slice::from_ref(&path)));
+    idle(&mut editor);
+    assert!(editor.may_close());
+
+    assert_eq!(editor.workspace().tabs().len(), 1);
+    assert!(editor.workspace().tabs()[0].path().is_some());
 }
