@@ -264,17 +264,36 @@ impl Table {
 }
 
 impl Document {
+    /// The span of the table `at` is in.
+    ///
+    /// Two tables can share a byte: the end of one is the start of the next when nothing separates
+    /// them (MDEDIT-263). The table that starts there wins, so an operation never reaches the one
+    /// above. Only a caret at the end of a table with no table after it takes that table.
+    fn table_span_at(&self, at: ByteOffset) -> Option<ByteSpan> {
+        let mut ending = None;
+        for span in self
+            .blocks()
+            .iter()
+            .filter(|block| block.kind() == BlockKind::Table)
+            .map(|block| block.span())
+        {
+            if span.start().get() <= at.get() && at.get() < span.end().get() {
+                return Some(span);
+            }
+            if at.get() == span.end().get() {
+                ending.get_or_insert(span);
+            }
+        }
+        ending
+    }
+
     /// The table the caret is in, taken apart (MDEDIT-128).
     ///
     /// `None` when the caret is not in one, which is what every operation below checks first and
     /// what the toolbar's contextual group asks.
     #[must_use]
     pub fn table_at(&self, at: ByteOffset) -> Option<Table> {
-        let table = self
-            .blocks()
-            .iter()
-            .find(|block| block.kind() == BlockKind::Table && holds(block.span(), at))?
-            .span();
+        let table = self.table_span_at(at)?;
 
         let text = self.rope().byte_slice(table.range()).to_string();
         // The span may take in the newline that ends the last row; the model is the rows themselves.
@@ -372,17 +391,15 @@ impl Document {
     #[must_use]
     pub fn caret_cell(&self) -> Option<(usize, usize)> {
         let at = self.selection().head();
-        let table = self
-            .blocks()
-            .iter()
-            .find(|block| block.kind() == BlockKind::Table && holds(block.span(), at))?
-            .span();
+        let table = self.table_span_at(at)?;
 
         let mut row = 0;
         let mut column = 0;
         let mut seen_row = false;
         for block in self.blocks() {
-            if block.span().start() < table.start() || block.span().end() > table.end() {
+            // A block that starts at the table's end belongs to the next table, which may begin on
+            // the same byte.
+            if block.span().start() < table.start() || block.span().start() >= table.end() {
                 continue;
             }
             match block.kind() {
