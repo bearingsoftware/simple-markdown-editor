@@ -92,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [typing, recovery, portable, install]
+        test: [typing, recovery, portable, install, reuse]
     steps:
       - uses: actions/checkout@v7
 

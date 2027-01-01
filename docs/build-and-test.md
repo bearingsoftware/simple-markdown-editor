@@ -823,6 +823,7 @@ desktop and replace the installed editor, and they refuse to start outside GitHu
 | `recovery` | unsaved text survives a killed process with the file untouched; saved text does not come back |
 | `portable` | the zip runs from a path with a space and a non-ASCII letter, saves, and adds no registry key; its session is in `%LOCALAPPDATA%\SimpleMarkdownEditor` |
 | `install` | files, shortcut and HKCU entries of a silent per-user install, a file opened and drawn, and all of it gone after uninstall |
+| `reuse` | a second file opened through the registered verb lands in the running window, and no second process starts |
 
 **It does not cover these, which still need a person:**
 
@@ -834,6 +835,11 @@ desktop and replace the installed editor, and they refuse to start outside GitHu
 - Real GPUs, other display scales and more than one monitor.
 - The installer's wizard, an upgrade over an earlier version, and SmartScreen.
 - Whether the picture looks right, and how fast it feels.
+
+**`reuse` on an elevated runner.** COM is documented to ignore per-user classes in an elevated
+process. The `record:` steps give UAC, the integrity levels and whether the class can be activated,
+with and without a running editor, so that a limit of the runner can be told from a defect. They
+record and do not judge.
 
 **Reading a failure.** The job is named for the test. Its log has one `ok` or `FAIL` line a step,
 and a failure says what was wanted and what was there. The first `FAIL` is the one to read: the test
