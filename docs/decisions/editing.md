@@ -203,12 +203,18 @@ with the same kind, text and containers is made. Only a quote or item that held 
 may go. Where none passes, nothing is changed. A table in no container is still removed unchecked
 (MDEDIT-262).
 
-The price is one parse per candidate tried, on top of the one the edit always cost. In release, with
-the table in a list at the end of the file (short paragraphs / mixed content), in milliseconds:
+The price is one parse per candidate tried, on top of the one the edit always cost. Delete time in
+milliseconds with the table in a list at the end of the file, against the same edit unchecked. The
+first candidate is taken, or three are refused. Measured on an i7-1270P on mains power with no other
+build or test running, release build, one run each:
 
-| File | Unchecked | First candidate | Refusal, 3 tried | Refusal, 6 tried |
-| --- | --- | --- | --- | --- |
-| 1 MB | 18 / 35 | 39 / 93 | 65 / 135 | 132 / 271 |
-| 5 MB | 97 / 178 | 223 / 446 | 321 / 651 | 638 / 1235 |
+| 5 MB of | Unchecked | First candidate | Refusal |
+| --- | --- | --- | --- |
+| Short paragraphs | 94 | 202 | 346 |
+| Mixed content | 175 | 400 | 588 |
+| One-line list items | 236 | 549 | 825 |
+| Quotes | 341 | 848 | 1159 |
+| Definitions | 316 | 839 | 1233 |
+| Lines of eight nested items | 612 | 1431 | 2093 |
 
-Only the four innermost markers of a line are tried, which bounds the count at six.
+At 1 MB each is about a fifth of that. Most of it is parsing. Only the four innermost markers of a line are tried, which bounds the count at six.

@@ -689,6 +689,9 @@ fn deleting_a_table_leaves_the_text_around_it_where_it_was() {
         ("-\n  |^a|\n  |---|\n  - sub\n", "-\n  - sub\n"),
         // Two blank lines would put the quote outside the definition.
         ("x\n: |^a|\n  |---|\n  \n  > q\n", "x\n: \n  > q\n"),
+        // Indented into a footnote or definition, the lines going whole would pull `p` into it.
+        ("[^1]: q\n    |^a|\n    |-|\np\n", "[^1]: q\n    \np\n"),
+        ("term\n: q\n\n  |^a|\n  |-|\np\n", "term\n: q\n\n  \np\n"),
         // Three markers left alone would be a thematic break.
         ("- - - - |^a|\n        |---|\n", "- - \n"),
         // The emptied marker would be read as part of the paragraph above, so it goes too.
