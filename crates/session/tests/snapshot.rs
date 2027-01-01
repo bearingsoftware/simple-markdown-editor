@@ -115,7 +115,7 @@ fn forgetting_everything_leaves_nothing_behind() {
 /// The manifest is a file this process wrote into a directory something else may reach, which is the
 /// session file's position exactly — so it gets the session file's boundary.
 #[test]
-fn a_hostile_path_in_the_manifest_is_refused() {
+fn a_hostile_path_in_the_manifest_is_never_handed_back() {
     let dir = TempDir::new().unwrap();
     let recovery = dir.path().join("recovery");
     std::fs::create_dir_all(&recovery).unwrap();
@@ -127,9 +127,9 @@ fn a_hostile_path_in_the_manifest_is_refused() {
     .unwrap();
 
     let (recovered, skipped) = store(&dir).read_all();
-    assert!(recovered.is_empty(), "a UNC path must not be opened");
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].path, None, "a UNC path must not be opened");
     assert_eq!(skipped.len(), 1);
-    assert!(skipped[0].contains("refused"), "{skipped:?}");
 
     // And the boundary itself is unchanged — this test would be worthless if `validate` had been
     // loosened to make the feature work.
@@ -230,10 +230,9 @@ fn a_deleted_file_keeps_its_text_and_loses_its_path() {
     assert_eq!(skipped.len(), 1, "said out loud rather than silently");
 }
 
-/// And relaxing that one rule relaxed nothing else. These are the security rules, and they still
-/// refuse outright rather than downgrading — a UNC path is not a file that happens to be missing.
+/// And relaxing those rules relaxed nothing else.
 #[test]
-fn the_security_rules_still_refuse_outright() {
+fn relative_and_traversal_paths_still_refuse_outright() {
     let dir = TempDir::new().unwrap();
     let recovery = dir.path().join("recovery");
     std::fs::create_dir_all(&recovery).unwrap();
@@ -242,7 +241,7 @@ fn the_security_rules_still_refuse_outright() {
     std::fs::write(
         recovery.join("manifest.json"),
         r#"{"entries":[
-            {"id":1,"path":"\\\\evil.example\\share\\x.md"},
+            {"id":1,"path":"C:\\a\\..\\x.md"},
             {"id":2,"path":"relative/note.md"}
         ]}"#,
     )
@@ -255,6 +254,11 @@ fn the_security_rules_still_refuse_outright() {
     );
     assert_eq!(skipped.len(), 2);
     assert!(skipped.iter().all(|s| s.contains("refused")), "{skipped:?}");
+    assert_eq!(
+        std::fs::read_to_string(recovery.join("1.snapshot")).unwrap(),
+        "content\n"
+    );
+    assert!(recovery.join("2.snapshot").exists());
 }
 
 /// The stamp is stored alongside the text, and comes back exactly — a stamp that shifted on the way
@@ -395,4 +399,126 @@ fn two_entries_under_one_number_give_one_text_back() {
 
     let (recovered, _) = store(&dir).read_all();
     assert_eq!(recovered.len(), 1);
+}
+
+/// A manifest of one entry per `(id, fields)`, each with `text` as its snapshot.
+fn left(dir: &TempDir, entries: &[(u64, String)], text: &str) {
+    let recovery = dir.path().join("recovery");
+    std::fs::create_dir_all(&recovery).unwrap();
+    let entries: Vec<String> = entries
+        .iter()
+        .map(|(id, fields)| {
+            std::fs::write(recovery.join(format!("{id}.snapshot")), text).unwrap();
+            format!(r#"{{"id":{id},{fields}}}"#)
+        })
+        .collect();
+    let json = format!(r#"{{"entries":[{}]}}"#, entries.join(","));
+    std::fs::write(recovery.join("manifest.json"), json).unwrap();
+}
+
+fn field(key: &str, value: &str) -> String {
+    let value = value
+        .chars()
+        .map(|c| match c {
+            '\\' => r"\\".to_owned(),
+            '"' => "\\\"".to_owned(),
+            c if u32::from(c) < 0x20 => format!("\\u{:04x}", u32::from(c)),
+            c => c.to_string(),
+        })
+        .collect::<String>();
+    format!(r#""{key}":"{value}""#)
+}
+
+#[test]
+fn a_network_path_gives_its_text_and_name_but_no_path() {
+    for named in [
+        r"\\server\share\notes.md",
+        r"\\wsl.localhost\Ubuntu\home\a\notes.md",
+        "//server/share/notes.md",
+        r"\\?\C:\notes.md",
+        r"\/server\share\notes.md",
+        r"/\server\share\notes.md",
+    ] {
+        let dir = TempDir::new().unwrap();
+        left(&dir, &[(1, field("path", named))], "one\r\ntwo\n");
+
+        let (recovered, skipped) = store(&dir).read_all();
+        assert_eq!(recovered.len(), 1, "{named}: {skipped:?}");
+        assert_eq!(recovered[0].text, "one\r\ntwo\n");
+        assert_eq!(recovered[0].path, None, "{named}");
+        assert_eq!(
+            recovered[0].named.as_deref(),
+            Some(std::path::Path::new(named))
+        );
+        assert_eq!(recovered[0].name.as_deref(), Some("notes.md"), "{named}");
+        assert!(skipped[0].contains("network"), "{named}: {skipped:?}");
+    }
+}
+
+/// Windows takes either separator, in either place, for the start of a network path.
+#[test]
+fn mixed_separators_are_a_network_path_too() {
+    for path in [r"\/server\share\x.md", r"/\server\share\x.md"] {
+        assert!(
+            matches!(
+                mdedit_session::path::validate(std::path::Path::new(path)),
+                Err(PathRejected::NetworkOrDevice(_))
+            ),
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn a_stored_name_is_reduced_to_a_plain_one() {
+    let long = "a".repeat(10_000);
+    let capped = "a".repeat(255);
+    for (stored, kept) in [
+        (r"C:\Windows\system32\x.md", Some("x.md")),
+        ("../../x.md", Some("x.md")),
+        (r"\\server\share\x.md", Some("x.md")),
+        ("C:x.md", Some("x.md")),
+        ("a\u{0}b\nc\u{1b}.md", Some("abc.md")),
+        (long.as_str(), Some(capped.as_str())),
+        ("", None),
+        ("..", None),
+        (r"a\..", None),
+        ("folder/", None),
+        (" \u{7} ", None),
+        ("ab\u{202E}fdp.md", Some("abfdp.md")),
+        ("a\u{2066}b.md", Some("ab.md")),
+        ("a\u{2028}b.md", Some("ab.md")),
+        ("\u{200B}", None),
+        ("\u{200D}", None),
+        ("\u{200D} \u{200C}", None),
+        ("a\u{200C}b.md", Some("a\u{200C}b.md")),
+    ] {
+        let dir = TempDir::new().unwrap();
+        left(&dir, &[(1, field("name", stored))], "text");
+
+        let (recovered, _) = store(&dir).read_all();
+        assert_eq!(recovered.len(), 1);
+        assert_eq!(recovered[0].name.as_deref(), kept, "{stored:?}");
+        assert_eq!(recovered[0].path, None);
+    }
+}
+
+#[test]
+fn a_name_is_recorded_only_for_a_buffer_with_no_path() {
+    let dir = TempDir::new().unwrap();
+    let path = a_file(&dir, "bound.md");
+    let manifest = dir.path().join("recovery").join("manifest.json");
+    let listed = || std::fs::read_to_string(&manifest).unwrap();
+
+    let mut writer = store(&dir);
+    writer.set_name(1, Some("notes.md"));
+    writer.write(1, None, None, "text").unwrap();
+    assert!(listed().contains(r#""name": "notes.md""#), "{}", listed());
+
+    writer.write(1, Some(&path), None, "text").unwrap();
+    assert!(!listed().contains("\"name\""), "{}", listed());
+
+    writer.set_name(1, None);
+    writer.write(1, None, None, "text").unwrap();
+    assert!(!listed().contains("\"name\""), "{}", listed());
 }
