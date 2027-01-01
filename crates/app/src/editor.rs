@@ -3335,9 +3335,11 @@ impl<T: TextLayout> Editor<T> {
             // this the shifted chord fell into the plain-save arm. The menu has always labelled
             // Ctrl+Shift+S as Save As, and the label was the thing telling the truth.
             "s" | "S" if shift => self.save_as_prompted(),
+            // Redrawn although the text is the same: the title, the tab and the Save button all show
+            // whether there is anything to save (MDEDIT-259).
             "s" | "S" => {
                 self.save();
-                false
+                true
             }
             "o" | "O" => self.open_prompted(),
             "n" | "N" => {
