@@ -86,8 +86,7 @@ by that service's own privacy policy.
 The files are ordinary files in your Windows user profile, and Windows' own permissions control who can
 read them. The editor does not encrypt them or add protection of its own, so anyone who can use your
 Windows account, any program running under it, and any administrator of the PC can read them, unsaved
-text included. If you edit
-sensitive documents, we recommend turning on device encryption or BitLocker.
+text included. If you edit sensitive documents, we recommend turning on device encryption or BitLocker.
 
 ## How to delete it
 
