@@ -810,6 +810,51 @@ test. A scenario that expects nothing to change first shows that the attempt was
 "The screen shows" reads the frame's quads inside the document area back into text, using a stub
 whose glyph ids are characters (`Grid::lettered`), so chrome cannot satisfy it.
 
+## End to end (MDEDIT-237)
+
+`.github/workflows/e2e.yml` builds the exe, installer and zip, then drives them on a hosted Windows
+runner, one job per script in `e2e/windows/`. It runs on pull requests and on `main`, and no branch
+rule requires it. **Never run these scripts on a machine somebody is using**: they type into the
+desktop and replace the installed editor, and they refuse to start outside GitHub Actions.
+
+| Test | What it covers |
+| --- | --- |
+| `typing` | typed text, a non-ASCII letter, a line break and a tab, saved byte for byte; the title shows each save; exit code 0 |
+| `recovery` | unsaved text survives a killed process with the file untouched; saved text does not come back |
+| `portable` | the zip runs from a path with a space and a non-ASCII letter, saves, and adds none of the editor's known HKCU keys; its session is in `%LOCALAPPDATA%\SimpleMarkdownEditor` |
+| `install` | files, shortcut and HKCU entries of a silent per-user install, a file opened and drawn, and all of it gone after uninstall |
+| `reuse` | a second file opened through the registered verb lands in the running window, and no second process starts |
+
+**It does not cover these, which still need a person:**
+
+- A non-elevated user: the UAC prompt, and drag and drop from Explorer.
+- Selecting files in Explorer itself, above all more than fifteen.
+- The mouse, menus, the toolbar and dialogs.
+- Input methods, dead keys, non-US layouts and emoji. The line break and tab are sent as Unicode
+  input, not as the Enter and Tab keys.
+- Real GPUs, other display scales and more than one monitor.
+- The installer's wizard, an upgrade over an earlier version, and SmartScreen.
+- Whether the picture looks right, and how fast it feels.
+- Whether the window shows on the screen. "Drawn" is judged by `PrintWindow`, which proves that the
+  editor rendered its document, not that the desktop displayed it. The screenshot is kept and not
+  judged.
+
+**`reuse` on an elevated runner.** Measured on the hosted runner: EnableLUA 1, integrity 0x3000,
+elevation type 1, and COM activated the per-user (HKCU) class both with and without an editor
+running. The verb was served by the running editor with no new process. The `record:` steps still
+report these, so that a change in the runner can be told from a defect. They record and do
+not judge.
+
+**What the saved-title checks can miss.** They save once the recovery copy is on disk, so that the idle
+timer's redraw cannot clear the title's mark for a save that did not. The copy lands just before that
+redraw paints, so a save in between could still hide a missing redraw. It cannot fail a good build.
+
+**Reading a failure.** The job is named for the test. Its log has one `ok` or `FAIL` line a step,
+and a failure says what was wanted and what was there. The first `FAIL` is the one to read: the test
+stops there and only cleans up. The job's artifact, kept seven days, has `result.json`, the
+screenshots, the editor's log, the setup logs and, when bytes differ, `mismatch-*.bin`. **No step is
+retried**, so a flake shows as a failure; count it rather than re-running it away.
+
 ## Layer check (MDEDIT-235)
 
 `crates/app/tests/layers.rs` compares every direct dependency `cargo metadata` reports for each
