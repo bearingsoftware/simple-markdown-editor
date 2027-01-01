@@ -485,6 +485,13 @@ fn a_stored_name_is_reduced_to_a_plain_one() {
         (r"a\..", None),
         ("folder/", None),
         (" \u{7} ", None),
+        ("ab\u{202E}fdp.md", Some("abfdp.md")),
+        ("a\u{2066}b.md", Some("ab.md")),
+        ("a\u{2028}b.md", Some("ab.md")),
+        ("\u{200B}", None),
+        ("\u{200D}", None),
+        ("\u{200D} \u{200C}", None),
+        ("a\u{200C}b.md", Some("a\u{200C}b.md")),
     ] {
         let dir = TempDir::new().unwrap();
         left(&dir, &[(1, field("name", stored))], "text");

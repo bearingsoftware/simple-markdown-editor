@@ -114,15 +114,33 @@ pub fn validate(path: &Path) -> Result<(), PathRejected> {
 /// The longest file name kept for a buffer restored without its file, in characters.
 const MAX_NAME: usize = 255;
 
+/// The zero-width non-joiner and joiner, which Persian, Indic and emoji names need between letters.
+const JOINERS: [char; 2] = ['\u{200C}', '\u{200D}'];
+
+/// Whether `c` draws nothing, or changes the order the characters around it are shown in.
+fn is_invisible(c: char) -> bool {
+    !JOINERS.contains(&c)
+        && matches!(c,
+            '\u{AD}' | '\u{61C}' | '\u{180E}' | '\u{FEFF}'
+            | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}')
+}
+
 /// The file name at the end of `raw`, fit to show and to suggest, or `None` if nothing is left.
 ///
 /// For a name that came out of a file we do not trust. It is never opened, so this only has to stop
-/// it passing for a directory or carrying control characters.
+/// it passing for a directory, or looking like a name other than the one it is.
 pub(crate) fn plain_name(raw: &str) -> Option<String> {
-    let cleaned: String = raw.chars().filter(|c| !c.is_control()).collect();
+    let cleaned: String = raw
+        .chars()
+        .filter(|&c| !c.is_control() && !is_invisible(c))
+        .collect();
     let last = cleaned.rsplit(['\\', '/', ':']).next()?;
-    let name: String = last.chars().take(MAX_NAME).collect();
-    (!matches!(name.trim(), "" | "." | "..")).then_some(name)
+    let capped: String = last.chars().take(MAX_NAME).collect();
+    let name = capped.trim_matches(JOINERS);
+    let blank = name
+        .chars()
+        .all(|c| c.is_whitespace() || JOINERS.contains(&c));
+    (!blank && !matches!(name.trim(), "." | "..")).then(|| name.to_owned())
 }
 
 /// Resolves a path given on the command line, or by the shell.

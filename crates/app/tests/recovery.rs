@@ -20,6 +20,8 @@
 
 use mdedit_app::clipboard::Clipboard;
 use mdedit_app::editor::Editor;
+use mdedit_app::file_icon::Icon;
+use mdedit_app::tabs::STRIP_HEIGHT;
 use mdedit_app::toolbar::{self, Action};
 use mdedit_document::Selection;
 use mdedit_menu_win::Command;
@@ -1815,4 +1817,25 @@ fn network_copies_of_one_name_come_back_as_separate_tabs() {
     let mut texts = unsaved(&editor);
     texts.sort();
     assert_eq!(texts, ["newest", "older", "other"]);
+}
+
+/// A grid with no icon font draws each tab's badge, so the glyphs count which one: "MD", not "TXT".
+#[test]
+fn a_recovered_tab_wears_its_files_icon() {
+    let dir = TempDir::new().unwrap();
+    left_behind(&dir, &[(3, Some(std::path::Path::new(SHARE)), "kept", 0)]);
+    let mut editor = launch(&dir, &[], &unasked());
+
+    let quads = editor.build_frame(1200.0, 700.0, 1.0);
+    let rect = editor.tab_rects()[0];
+    let drawn = quads
+        .iter()
+        .filter(|quad| {
+            quad.uv != [0.0, 0.0, 1.0, 1.0]
+                && (rect.icon_x()..rect.label_x()).contains(&quad.rect[0])
+                && (toolbar::HEIGHT..toolbar::HEIGHT + STRIP_HEIGHT).contains(&quad.rect[1])
+        })
+        .count();
+
+    assert_eq!(drawn, Icon::Note.badge().len());
 }
