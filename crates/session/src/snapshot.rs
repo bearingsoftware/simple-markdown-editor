@@ -30,14 +30,18 @@
 //! back goes through [`crate::path::validate`] before anything opens it. The snapshot *content* is
 //! arbitrary text that is shown to the user as unsaved work, never executed and never a path, so it
 //! needs only a size cap.
+//!
+//! An entry whose path is on a network, or whose file has gone, still gives its text back, with no
+//! path and the file's plain name. A network path is never given to the filesystem: asking about
+//! one sends the user's credentials to the server it names.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
-use crate::path::{PathRejected, validate};
+use crate::path::{PathRejected, plain_name, validate};
 
 /// Largest snapshot manifest that will be read.
 const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
@@ -53,10 +57,14 @@ pub struct Recovered {
     /// Without this a stored edit the user declined would be offered again on every launch, which
     /// turns a safeguard into a nuisance and then into something people click through.
     pub id: u64,
-    /// The file it belonged to, or `None` if it was never saved anywhere or the file has gone.
+    /// The file it belonged to, or `None` if it was never saved anywhere, or the file has gone or
+    /// is on a network.
     pub path: Option<PathBuf>,
-    /// The file the manifest names, whether or not it is still there.
+    /// The file the manifest names, whether or not it may be opened. Only ever compared: it can be
+    /// a network path.
     pub named: Option<PathBuf>,
+    /// The plain name of the file the text came from, when it comes back without one.
+    pub name: Option<String>,
     /// When the copy was last written, by the snapshot file's own modification time.
     pub stored_at: Option<SystemTime>,
     /// What was in the buffer when it was last snapshotted.
@@ -77,6 +85,9 @@ struct Entry {
     /// The file the buffer came from, absent for an untitled one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     path: Option<PathBuf>,
+    /// For a buffer restored without its file, that file's plain name. Only shown and suggested.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
     /// The file's modification time in milliseconds when this copy was stored.
     ///
     /// Two plain numbers rather than a [`mdedit_file::Stamp`] because this file is JSON and that
@@ -100,6 +111,8 @@ struct Manifest {
 pub struct Store {
     directory: PathBuf,
     manifest: Manifest,
+    /// See [`Store::set_name`].
+    names: BTreeMap<u64, String>,
 }
 
 impl Store {
@@ -114,6 +127,7 @@ impl Store {
         Some(Self {
             directory,
             manifest: Manifest::default(),
+            names: BTreeMap::new(),
         })
     }
 
@@ -123,6 +137,7 @@ impl Store {
         Self {
             directory,
             manifest: Manifest::default(),
+            names: BTreeMap::new(),
         }
     }
 
@@ -132,6 +147,14 @@ impl Store {
 
     fn snapshot_path(&self, id: u64) -> PathBuf {
         self.directory.join(format!("{id}.snapshot"))
+    }
+
+    /// Says which file name the next [`Store::write`] of `id` records for a buffer with no path.
+    pub fn set_name(&mut self, id: u64, name: Option<&str>) {
+        match name {
+            Some(name) => self.names.insert(id, name.to_owned()),
+            None => self.names.remove(&id),
+        };
     }
 
     /// Records one buffer's contents, replacing whatever was there for that id.
@@ -163,6 +186,8 @@ impl Store {
             (modified_ms, Some(len))
         });
 
+        let name = self.names.get(&id).filter(|_| path.is_none()).cloned();
+
         if let Some(entry) = self
             .manifest
             .entries
@@ -170,12 +195,14 @@ impl Store {
             .find(|entry| entry.id == id)
         {
             entry.path = path.map(Path::to_path_buf);
+            entry.name = name;
             entry.modified_ms = modified_ms;
             entry.len = len;
         } else {
             self.manifest.entries.push(Entry {
                 id,
                 path: path.map(Path::to_path_buf),
+                name,
                 modified_ms,
                 len,
             });
@@ -258,23 +285,22 @@ impl Store {
             // The same boundary the session file has, for the same reason: this is a file this
             // process wrote into a directory something else may be able to write too.
             //
-            // **One rejection is not a refusal.** `validate`'s last rule is that the path names an
-            // existing regular file, and a stored edit whose file has since been *deleted* fails it
-            // — which used to drop the entry and with it the text, in precisely the case where the
-            // stored copy is the only copy left in the world. So a missing file downgrades the entry
-            // to one with no path, and the text survives as a scratch buffer.
+            // **Two rejections are not refusals.** A file that has been *deleted*, and one on a
+            // network, can both leave this copy as the only text there is. Either downgrades the
+            // entry to one with no path, so nothing downstream can open it, and the text comes back
+            // under the file's name. `validate` turns a network path away on its spelling, before
+            // touching the filesystem.
             //
-            // The other three rules are the security ones — UNC and device paths, relative paths,
-            // traversal — and they still refuse outright. Nothing here loosens them, and the path is
-            // dropped rather than carried forward, so nothing downstream can open it.
+            // Relative paths and traversal still refuse outright.
             let mut path = entry.path.clone();
             if let Some(named) = &entry.path {
                 match validate(named) {
                     Ok(()) => {}
-                    Err(PathRejected::NotAFile(_)) => {
+                    Err(
+                        reason @ (PathRejected::NotAFile(_) | PathRejected::NetworkOrDevice(_)),
+                    ) => {
                         skipped.push(format!(
-                            "{} has gone; its unsaved text comes back with no file",
-                            named.display()
+                            "{reason}; its unsaved text comes back with no file"
                         ));
                         path = None;
                     }
@@ -304,11 +330,17 @@ impl Store {
             if recovered.iter().any(|one: &Recovered| one.id == entry.id) {
                 continue;
             }
+            let name = match (&path, &entry.path) {
+                (Some(_), _) => None,
+                (None, Some(named)) => plain_name(&named.to_string_lossy()),
+                (None, None) => entry.name.as_deref().and_then(plain_name),
+            };
             match std::fs::read_to_string(&snapshot) {
                 Ok(text) => recovered.push(Recovered {
                     id: entry.id,
                     path,
                     named: entry.path.clone(),
+                    name,
                     stored_at: metadata.modified().ok(),
                     text,
                     // Both halves or neither: a length with no time, or the other way round, is not
