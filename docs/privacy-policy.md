@@ -8,9 +8,10 @@ every released version, installed or portable. Where an older version differs, t
 ## In short
 
 - The editor does not send your documents, file names, settings or any usage data to Bearing Software
-  or anyone else. It has no account, advertising, analytics, crash reporting or automatic updates.
+  or anyone else. It has no account, advertising, analytics, crash reporting of its own or automatic
+  updates.
 - It keeps some information on your own PC so that it can reopen your files and bring back unsaved
-  work. That includes **a full copy of any unsaved text**.
+  work. That includes **a full copy of documents with unsaved changes**.
 - Uninstalling the editor does not delete that information. You can delete it yourself at any time, as
   described [below](#how-to-delete-it).
 
@@ -42,17 +43,19 @@ location and no information about your documents.
 
 ## How long it is kept
 
-- **Unsaved text** is stored shortly after you stop typing, and when you close the window. Closing the
-  editor with unsaved changes does not ask you to save: the text is kept so that it comes back next
-  time. The copy is removed when you save the document, undo back to the saved version, or close its
-  tab. There is no time limit, so text you never save or close stays stored.
-- **Some copies can outlast that.** If a stored copy cannot be restored, for example because the file is
-  on a network share, it stays until you delete it. In versions before 0.7.0, a copy could also remain
-  after restored work was saved or closed.
+- **Unsaved text** in a tab is stored shortly after you stop typing, and when you close the window.
+  Closing the editor does not ask you to save, because the stored text normally comes back next time.
+  The copy is removed when you save the document, undo back to the saved version, or close its tab.
+  There is no time limit, so text you never save or close stays stored.
+- **Some copies can outlast that.** Unsaved changes to a file on a network share or in WSL are stored but
+  not brought back, and any copy that cannot be restored stays until you delete it. In versions before
+  0.7.0, a copy could also remain after restored work was saved or closed.
+- **Text typed when no file or tab is open** is not stored, and is lost when the editor closes.
 - **The session file** is rewritten when the editor starts and closes. If you close every tab before
   closing the editor, it is not rewritten, and the previous list stays.
-- **The recent files list** keeps 10 entries. An older entry goes when a newer one replaces it, or when
-  the file can no longer be found. Closing a tab does not remove its entry.
+- **The recent files list** keeps up to 10 entries. The oldest goes when a new one needs its place.
+  Closing a tab does not remove its entry, and the entry for a deleted file can stay until you open
+  another file or try to open that one.
 - **The log** starts again at the next launch after it reaches about 1 MB, and one old copy is kept.
 - **Settings** are kept until you change or delete them.
 
@@ -70,6 +73,8 @@ Some things you do can pass information on through Windows:
 - Text you copy or cut goes to the Windows clipboard. If you use clipboard history or sync, Windows may
   keep or sync it.
 - Windows may add files you open to its own lists of recent files.
+- If the editor crashes, Windows may create its own crash report, which can include document text. Your
+  Windows settings decide whether it is sent to Microsoft.
 - If you back up or sync your user profile, the folders above may be included.
 
 If you choose to report a problem, for example on GitHub, you decide what to include. Check the log for
@@ -80,7 +85,8 @@ by that service's own privacy policy.
 
 The files are ordinary files in your Windows user profile, and Windows' own permissions control who can
 read them. The editor does not encrypt them or add protection of its own, so anyone who can use your
-Windows account, or an administrator of the PC, can read them, unsaved text included. If you edit
+Windows account, any program running under it, and any administrator of the PC can read them, unsaved
+text included. If you edit
 sensitive documents, we recommend turning on device encryption or BitLocker.
 
 ## How to delete it
@@ -88,6 +94,8 @@ sensitive documents, we recommend turning on device encryption or BitLocker.
 1. Close the editor. First save anything you want to keep, because **this deletes unsaved work**.
 2. Delete the folders `%LOCALAPPDATA%\SimpleMarkdownEditor` and `%APPDATA%\SimpleMarkdownEditor`. You can
    paste each path into the address bar of File Explorer to find it.
+3. If the editor has crashed while saving, look beside your documents for files ending in `.mdedit-tmp`
+   and delete those too.
 
 Uninstalling removes the program, its shortcuts and its registration with Windows, but leaves these two
 folders. The portable version uses the same two folders, so deleting the program does not delete them
