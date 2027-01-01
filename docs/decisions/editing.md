@@ -233,6 +233,16 @@ changes. No number of blank lines ends a list in front of text indented far enou
 is no edit to try for the ticket's own case. Two lists becoming neighbours is allowed, and so is two
 runs of indented code becoming one.
 
+Delete time in milliseconds with the table at the end of the file, release build, one run each on a
+Windows PC also running other work, so rough. Unindented text after the table costs what it did
+before the check (1 MB: 144, 362 and 441 against 121, 393 and 332 with it).
+
+| After the table | 1 MB paragraphs | 1 MB mixed | 1 MB list items | 5 MB paragraphs | 5 MB mixed | 5 MB list items |
+| --- | --- | --- | --- | --- | --- | --- |
+| Unindented | 121 | 393 | 332 | 664 | 1890 | 1911 |
+| Indented, deleted | 332 | 731 | 980 | 1951 | 4043 | 4896 |
+| Indented, refused | 385 | 904 | 1434 | 1960 | 4113 | 5609 |
+
 The parser keeps a paragraph that follows a definition list inside that list, table or no table. An
 unchecked delete lets that happen; a checked one counts the list as a container and refuses, so text
 indented one space after a table after a definition list keeps the table.
