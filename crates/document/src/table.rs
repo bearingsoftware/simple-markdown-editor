@@ -348,6 +348,8 @@ impl Document {
                 _ => break,
             }
         }
+        // No source is known to differ here. The check stays because the operations index `rows` by
+        // the parser's row, and would panic past its end.
         (rows == table.rows.len()).then_some(table)
     }
 
@@ -508,17 +510,23 @@ impl Document {
             .map(Block::span);
 
         let (span, left) = match item {
-            // A list item may open with only one blank line. Where the marker is all that comes
-            // before the table and the item goes on after it, the blank lines go too.
-            Some(item)
-                if self.is_bare_marker(item.start(), start)
-                    && self.past_blank_lines(end, &table) < item.end() =>
-            {
+            Some(item) if self.is_bare_marker(item.start(), start) => {
+                // A list item may open with only one blank line, so where the item goes on after
+                // the table, the blank lines go too.
                 let next = self.past_blank_lines(end, &table);
-                if item.start() < line {
-                    (ByteSpan::new(line, next), "")
+                let goes_on = next < item.end();
+                let emptied = match (goes_on, item.start() < line) {
+                    (false, _) => (table.span, ""),
+                    (true, true) => (ByteSpan::new(line, next), ""),
+                    (true, false) => (ByteSpan::new(start, next), ending),
+                };
+                if self.keeps_item(emptied, item.start()) {
+                    emptied
+                } else if goes_on {
+                    return false;
                 } else {
-                    (ByteSpan::new(start, next), ending)
+                    // An empty item cannot interrupt a paragraph, so the marker goes too.
+                    (ByteSpan::new(item.start(), table.span.end()), "")
                 }
             }
             None if prefix.trim().is_empty() => (ByteSpan::new(line, end), ""),
@@ -538,7 +546,17 @@ impl Document {
         })
     }
 
-    /// Whether only a list marker stands between the item starting at `item` and `table`. A quote
+    /// Whether there is still a list item at `item` once `span` is written over with `left`.
+    fn keeps_item(&self, (span, left): (ByteSpan, &str), item: ByteOffset) -> bool {
+        let mut text = self.to_string();
+        text.replace_range(span.range(), left);
+        Self::from(text.as_str())
+            .blocks()
+            .iter()
+            .any(|block| block.kind() == BlockKind::ListItem && block.span().start() == item)
+    }
+
+    /// Whether only a list marker, a task's box with it or not, stands between the item starting at `item` and `table`. A quote
     /// opening between them is content of the item.
     fn is_bare_marker(&self, item: ByteOffset, table: ByteOffset) -> bool {
         let quoted = self.blocks().iter().any(|block| {
@@ -552,6 +570,10 @@ impl Document {
         // Any `>` left is the prefix of the table's own line, below the marker's.
         let text = self.rope().byte_slice(item.get()..table.get()).to_string();
         let text = text.trim_end_matches(|c: char| c.is_whitespace() || c == '>');
+        let text = ["[ ]", "[x]", "[X]"]
+            .iter()
+            .find_map(|task| text.strip_suffix(task))
+            .map_or(text, str::trim_end);
         matches!(text, "-" | "*" | "+")
             || text
                 .strip_suffix(['.', ')'])

@@ -194,5 +194,7 @@ an escaped pipe and the split does not. A row missing its quote marker needs no 
 parser ends the table there.
 
 **Delete Table in a container leaves an empty line of it**, so nothing after can join the first
-line's prefix. A list item may open with only one blank line, so where the marker was all that stood
-before the table, the blank lines after it go too.
+line's prefix. A list item may open with only one blank line, so where the marker, with its task box
+or not, was all that stood before the table, the blank lines after it go too. The result is parsed
+before it is used. An empty item cannot interrupt a paragraph, so where the emptied marker would no
+longer be an item it goes with the table, and where the item goes on nothing is changed.

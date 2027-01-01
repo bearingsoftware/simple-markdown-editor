@@ -655,6 +655,20 @@ fn deleting_a_table_leaves_the_text_around_it_where_it_was() {
         ("- x\n- |^a|\n  |---|\n\n- y\n", "- x\n- \n\n- y\n"),
         ("- - |^a|\n    |---|\n\n  out\n", "- - \n\n  out\n"),
         ("> -\n>   |^a|\n>   |---|\n>\n>   m\n", "> -\n>   m\n"),
+        ("- [ ] |^a|\n  |---|\n\n  more\n", "- [ ] \n  more\n"),
+        ("- [x] |^a|\n  |---|\n\n  - sub\n", "- [x] \n  - sub\n"),
+        ("1. [X] |^a|\n   |---|\n\n   more\n", "1. [X] \n   more\n"),
+        ("- [ ] |^a|\n  |---|\n", "- [ ] \n"),
+        // The innermost item is the one whose marker is bare.
+        ("- - |^a|\n    |---|\n\n    more\n", "- - \n    more\n"),
+        // The emptied marker would be read as part of the paragraph above, so it goes too.
+        ("p\n- |^a|\n  |---|\n", "p\n\n"),
+        ("p\n* |^a|\n  |---|\n", "p\n\n"),
+        ("p\n+ |^a|\n  |---|\n", "p\n\n"),
+        ("p\n1. |^a|\n   |---|\n", "p\n\n"),
+        ("p\r- |^a|\r  |---|\n", "p\n\n"),
+        ("- a\n  - |^a|\n    |---|\n", "- a\n  \n"),
+        ("> p\n> - |^a|\n>   |---|\n", "> p\n> \n"),
     ] {
         let mut doc = at(&source.replace('^', ""), "a|");
         assert!(doc.delete_table(), "{source:?}");
@@ -737,6 +751,124 @@ fn the_caret_is_never_left_in_a_prefix() {
     }
 }
 
+/// Removing the marker would leave the rest of the item behind, and leaving it would eat the
+/// paragraph above.
+#[test]
+fn a_table_that_cannot_be_taken_out_safely_stays() {
+    for source in [
+        "p\n- |a|\n  |---|\n\n  more\n",
+        "- a\n  * |a|\n    |---|\n\n    more\n",
+        "> p\n> - |a|\n>   |---|\n>\n>   more\n",
+    ] {
+        let mut doc = at(source, "a|");
+        assert!(!doc.delete_table(), "{source:?}");
+        assert_eq!(doc.to_string(), source);
+        assert!(!doc.undo(), "no step was left");
+    }
+}
+
+/// The blocks around the byte where `word` starts, outermost first, without the two kinds that
+/// come and go as a list turns tight or loses an item.
+fn around(doc: &Document, word: &str) -> Option<Vec<BlockKind>> {
+    let at = doc.to_string().find(word)?;
+    let blocks = doc
+        .blocks()
+        .iter()
+        .filter(|block| block.span().start().get() <= at && at < block.span().end().get());
+    Some(
+        blocks
+            .map(mdedit_language::Block::kind)
+            .filter(|kind| !matches!(kind, BlockKind::Paragraph | BlockKind::List))
+            .collect(),
+    )
+}
+
+#[test]
+fn deleting_a_table_keeps_every_other_blocks_kind_and_container() {
+    // The table's first line up to its pipe, and the prefix of its other lines.
+    let containers = [
+        ("- ", "  "),
+        ("* ", "  "),
+        ("+ ", "  "),
+        ("1. ", "   "),
+        ("- [ ] ", "  "),
+        ("- [x] ", "  "),
+        ("1. [X] ", "   "),
+        ("- - ", "    "),
+        ("> ", "> "),
+        ("> - ", ">   "),
+        ("> - [ ] ", ">   "),
+        ("- > ", "  > "),
+    ];
+    // `~` stands for the container's prefix on a following line.
+    let following = [
+        "",
+        "\n~\n~more\n",
+        "\n~\n~- sub\n",
+        "\n~\n~2. sub\n",
+        "\n~\n~```\n~code\n~```\n",
+        "\n~\n~---\n~z\n",
+        "\n~\n~## head\n",
+        "\nout\n",
+        "\n\nout\n",
+    ];
+    for (first, rest) in containers {
+        let quote = if first.starts_with('>') { "> " } else { "" };
+        for preceding in ["", "p\n", "p\n\n"] {
+            let preceding = if preceding.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "{quote}{}",
+                    preceding.replace("\n\n", &format!("\n{quote}\n"))
+                )
+            };
+            for after in following {
+                let after = after.replace('~', rest);
+                let source = format!("{preceding}{first}|a|\n{rest}|---|{after}");
+                let mut doc = at(&source, "a|");
+                let original = at(&source, "a|");
+                assert!(doc.caret_cell().is_some(), "a table in {source:?}");
+                if !doc.delete_table() {
+                    assert_eq!(doc.to_string(), source);
+                    // Only an item with more in it, right under a paragraph, is refused.
+                    assert!(
+                        after.starts_with(&format!("\n{rest}")) && preceding.ends_with("p\n"),
+                        "refused {source:?}"
+                    );
+                    continue;
+                }
+                let text = doc.to_string();
+                for word in ["p\n", "more", "sub", "code", "z\n", "head", "out"] {
+                    let was = around(&original, word);
+                    let mut is = around(&doc, word);
+                    // A marker that had to go takes its item with it, never the text around it.
+                    if word == "p\n" {
+                        is = is.or(Some(Vec::new()));
+                    }
+                    if was.is_some() {
+                        assert_eq!(is, was, "{word:?}: {source:?} became {text:?}");
+                    }
+                }
+                for kind in [
+                    BlockKind::Heading(2),
+                    BlockKind::ThematicBreak,
+                    BlockKind::CodeBlock,
+                    BlockKind::BlockQuote,
+                ] {
+                    let count =
+                        |doc: &Document| doc.blocks().iter().filter(|b| b.kind() == kind).count();
+                    assert_eq!(
+                        count(&doc),
+                        count(&original),
+                        "{kind:?}: {source:?} became {text:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// Before the table, the prefix of its other lines, and after it.
 const CONTAINERS: &[(&str, &str, &str)] = &[
     ("", "", "\n"),
@@ -749,6 +881,8 @@ const CONTAINERS: &[(&str, &str, &str)] = &[
     ("- > ", "  > ", "\n"),
     ("- para\n\n  ", "  ", "\n\n  more\n"),
     ("x\n\n  ", " ", "\n"),
+    ("- [ ] ", "  ", "\n\nout\n"),
+    ("1. [x] ", "   ", "\n"),
 ];
 
 /// A caret in the cell at `row` and `column`.
