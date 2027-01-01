@@ -217,4 +217,5 @@ build or test running, release build, one run each:
 | Definitions | 316 | 839 | 1233 |
 | Lines of eight nested items | 612 | 1431 | 2093 |
 
-At 1 MB each is about a fifth of that. Most of it is parsing. Only the four innermost markers of a line are tried, which bounds the count at six.
+At 1 MB each is about a fifth of that. Most of it is parsing. Only the four innermost markers of a line
+are tried, which bounds the count at six.
