@@ -17,4 +17,4 @@ GitHub Actions builds every release from the tagged commit, following
 This program will not transfer any information to other networked systems unless specifically
 requested by the user or the person installing or operating it.
 
-The [privacy policy](privacy-policy.md) says what the editor stores on your PC.
+The [privacy policy](https://bearingsoftware.com/products/simple-markdown-editor/privacy) says what the editor stores on your PC.
