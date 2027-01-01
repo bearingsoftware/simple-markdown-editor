@@ -1665,3 +1665,278 @@ fn deleting_a_top_level_table_moves_nothing() {
     }
     assert_eq!(tested, 3_520);
 }
+
+// ---- two tables sharing a byte (MDEDIT-263) ----
+
+/// A document with the caret at byte `at`.
+fn at_byte(text: &str, at: usize) -> Document {
+    let mut doc = Document::from(text);
+    doc.set_selection(Selection::caret(ByteOffset::new(at)));
+    doc
+}
+
+/// A list item's table, then a top-level one that starts on the byte the first ends on.
+const STACKED: &str = "- |a|\n  |-|\n|b|\n|-|\n";
+/// Where the lower table starts, which is also where the upper one ends.
+const SHARED: usize = 12;
+
+#[test]
+fn the_table_starting_on_a_shared_byte_is_the_one_in_charge() {
+    for (at, cell) in [(SHARED, "b"), (SHARED + 1, "b"), (4, "a")] {
+        let doc = at_byte(STACKED, at);
+        let table = doc.table_at(doc.selection().head()).expect("in a table");
+        assert_eq!(table.rows, vec![vec![cell.to_owned()]], "caret at {at}");
+    }
+    assert_eq!(at_byte(STACKED, SHARED + 1).caret_cell(), Some((0, 0)));
+    assert_eq!(at_byte(STACKED, 4).caret_cell(), Some((0, 0)));
+    let doc = at_byte(STACKED, 20);
+    let table = doc.table_at(doc.selection().head()).expect("at its end");
+    assert_eq!(table.rows, vec![vec!["b".to_owned()]]);
+}
+
+#[test]
+fn delete_table_at_the_start_of_the_lower_table_keeps_the_upper() {
+    for at in [SHARED, SHARED + 1] {
+        let mut doc = at_byte(STACKED, at);
+        assert!(doc.delete_table(), "caret at {at}");
+        assert_eq!(doc.to_string(), "- |a|\n  |-|\n", "caret at {at}");
+        assert!(doc.undo());
+        assert_eq!(doc.to_string(), STACKED);
+    }
+}
+
+#[test]
+fn delete_table_in_the_upper_table_leaves_the_lower() {
+    let mut doc = at_byte(STACKED, 4);
+    assert!(doc.delete_table());
+    assert_eq!(doc.to_string(), "- \n|b|\n|-|\n");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), STACKED);
+}
+
+#[test]
+fn delete_table_at_the_end_of_the_lower_table_removes_it() {
+    let mut doc = at_byte(STACKED, 20);
+    assert!(doc.delete_table());
+    assert_eq!(doc.to_string(), "- |a|\n  |-|\n");
+}
+
+#[test]
+fn a_row_span_comes_from_the_table_the_caret_is_in() {
+    let doc = at_byte(STACKED, SHARED);
+    let table = doc.table_at(doc.selection().head()).expect("in a table");
+    let span = table.row_span(0).expect("a header");
+    assert_eq!(doc.rope().byte_slice(span.range()).to_string(), "b");
+}
+
+#[test]
+fn a_quote_table_then_a_top_level_table_is_acted_on_by_the_lower_one() {
+    let source = "> |a|\n> |-|\n|b|\n|-|\n";
+    let mut doc = at_byte(source, 14);
+    assert!(doc.delete_table());
+    assert_eq!(doc.to_string(), "> |a|\n> |-|\n");
+    assert!(doc.undo());
+    assert_eq!(doc.to_string(), source);
+}
+
+#[test]
+fn a_crlf_stacked_pair_is_acted_on_by_the_lower_one() {
+    let source = "- |a|\r\n  |-|\r\n|b|\r\n|-|\r\n";
+    let mut doc = at_byte(source, 14);
+    assert!(doc.delete_table());
+    assert_eq!(doc.to_string(), "- |a|\r\n  |-|\r\n");
+}
+
+#[test]
+fn a_table_alone_at_its_very_end_is_still_its_table() {
+    for source in ["|a|\n|-|\n", "|a|\n|-|"] {
+        let mut doc = at_byte(source, source.len());
+        assert!(doc.table_at(doc.selection().head()).is_some(), "{source:?}");
+        assert!(doc.delete_table(), "{source:?}");
+        assert_eq!(doc.to_string(), "", "{source:?}");
+    }
+}
+
+/// A table command, as the document exposes it.
+type Operation = fn(&mut Document) -> bool;
+
+/// Each operation in the order the stacked-table matrix expects them.
+const OPERATIONS: [(&str, Operation); 6] = [
+    ("row below", |doc| doc.insert_table_row(true)),
+    ("row above", |doc| doc.insert_table_row(false)),
+    ("column right", |doc| doc.insert_table_column(true)),
+    ("column left", |doc| doc.insert_table_column(false)),
+    ("delete row", |doc| doc.delete_table_row()),
+    ("delete column", |doc| doc.delete_table_column()),
+];
+
+/// Runs each operation with the caret at `at`, and checks its bytes and that one undo restores them.
+/// `None` is an operation that must do nothing.
+fn each_operation(source: &str, at: usize, expected: [Option<&str>; 6]) {
+    for ((name, operation), wanted) in OPERATIONS.into_iter().zip(expected) {
+        let mut doc = at_byte(source, at);
+        if let Some(text) = wanted {
+            assert!(operation(&mut doc), "{name} at {at} in {source:?}");
+            assert_eq!(doc.to_string(), text, "{name} at {at} in {source:?}");
+            assert!(doc.undo(), "{name} at {at}");
+            assert_eq!(doc.to_string(), source, "{name} undone at {at}");
+        } else {
+            assert!(!operation(&mut doc), "{name} at {at} in {source:?}");
+            assert_eq!(doc.to_string(), source, "{name} at {at} in {source:?}");
+        }
+    }
+}
+
+#[test]
+fn a_table_stacked_on_another_is_edited_as_its_own() {
+    // A list item's table, then a top-level one. The lower table's cell `c` is at byte 25, and the
+    // upper table's last cell ends at byte 4.
+    let lower_c = [
+        Some("- |a|\n  |-|\n| b   | x   |\n| --- | --- |\n| c   | y   |\n|     |     |\n"),
+        Some("- |a|\n  |-|\n| b   | x   |\n| --- | --- |\n|     |     |\n| c   | y   |\n"),
+        Some("- |a|\n  |-|\n| b   |     | x   |\n| --- | --- | --- |\n| c   |     | y   |\n"),
+        Some("- |a|\n  |-|\n|     | b   | x   |\n| --- | --- | --- |\n|     | c   | y   |\n"),
+        Some("- |a|\n  |-|\n| b   | x   |\n| --- | --- |\n"),
+        Some("- |a|\n  |-|\n| x   |\n| --- |\n| y   |\n"),
+    ];
+    let upper_a = [
+        Some("- | a   |\n  | --- |\n  |     |\n|b|x|\n|-|-|\n|c|y|\n"),
+        Some("- | a   |\n  | --- |\n  |     |\n|b|x|\n|-|-|\n|c|y|\n"),
+        Some("- | a   |     |\n  | --- | --- |\n|b|x|\n|-|-|\n|c|y|\n"),
+        Some("- |     | a   |\n  | --- | --- |\n|b|x|\n|-|-|\n|c|y|\n"),
+        None,
+        None,
+    ];
+    each_operation("- |a|\n  |-|\n|b|x|\n|-|-|\n|c|y|\n", 25, lower_c);
+    each_operation("- |a|\n  |-|\n|b|x|\n|-|-|\n|c|y|\n", 4, upper_a);
+}
+
+#[test]
+fn a_quote_table_stacked_on_a_top_level_one_is_edited_as_its_own() {
+    let source = "> |a|\n> |-|\n|b|x|\n|-|-|\n|c|y|\n";
+    let lower_c = [
+        Some("> |a|\n> |-|\n| b   | x   |\n| --- | --- |\n| c   | y   |\n|     |     |\n"),
+        Some("> |a|\n> |-|\n| b   | x   |\n| --- | --- |\n|     |     |\n| c   | y   |\n"),
+        Some("> |a|\n> |-|\n| b   |     | x   |\n| --- | --- | --- |\n| c   |     | y   |\n"),
+        Some("> |a|\n> |-|\n|     | b   | x   |\n| --- | --- | --- |\n|     | c   | y   |\n"),
+        Some("> |a|\n> |-|\n| b   | x   |\n| --- | --- |\n"),
+        Some("> |a|\n> |-|\n| x   |\n| --- |\n| y   |\n"),
+    ];
+    let upper_a = [
+        Some("> | a   |\n> | --- |\n> |     |\n|b|x|\n|-|-|\n|c|y|\n"),
+        Some("> | a   |\n> | --- |\n> |     |\n|b|x|\n|-|-|\n|c|y|\n"),
+        Some("> | a   |     |\n> | --- | --- |\n|b|x|\n|-|-|\n|c|y|\n"),
+        Some("> |     | a   |\n> | --- | --- |\n|b|x|\n|-|-|\n|c|y|\n"),
+        None,
+        None,
+    ];
+    each_operation(source, 25, lower_c);
+    each_operation(source, 4, upper_a);
+}
+
+#[test]
+fn sibling_item_tables_are_edited_as_their_own() {
+    let source = "- |a|\n  |-|\n- |b|x|\n  |-|-|\n  |c|y|\n";
+    let lower_c = [
+        Some("- |a|\n  |-|\n- | b   | x   |\n  | --- | --- |\n  | c   | y   |\n  |     |     |\n"),
+        Some("- |a|\n  |-|\n- | b   | x   |\n  | --- | --- |\n  |     |     |\n  | c   | y   |\n"),
+        Some("- |a|\n  |-|\n- | b   |     | x   |\n  | --- | --- | --- |\n  | c   |     | y   |\n"),
+        Some("- |a|\n  |-|\n- |     | b   | x   |\n  | --- | --- | --- |\n  |     | c   | y   |\n"),
+        Some("- |a|\n  |-|\n- | b   | x   |\n  | --- | --- |\n"),
+        Some("- |a|\n  |-|\n- | x   |\n  | --- |\n  | y   |\n"),
+    ];
+    let upper_a = [
+        Some("- | a   |\n  | --- |\n  |     |\n- |b|x|\n  |-|-|\n  |c|y|\n"),
+        Some("- | a   |\n  | --- |\n  |     |\n- |b|x|\n  |-|-|\n  |c|y|\n"),
+        Some("- | a   |     |\n  | --- | --- |\n- |b|x|\n  |-|-|\n  |c|y|\n"),
+        Some("- |     | a   |\n  | --- | --- |\n- |b|x|\n  |-|-|\n  |c|y|\n"),
+        None,
+        None,
+    ];
+    each_operation(source, 31, lower_c);
+    each_operation(source, 4, upper_a);
+}
+
+#[test]
+fn a_crlf_stacked_pair_is_edited_as_its_own() {
+    let source = "- |a|\r\n  |-|\r\n|b|x|\r\n|-|-|\r\n|c|y|\r\n";
+    let lower_c = [
+        Some(
+            "- |a|\r\n  |-|\r\n| b   | x   |\r\n| --- | --- |\r\n| c   | y   |\r\n|     |     |\r\n",
+        ),
+        Some(
+            "- |a|\r\n  |-|\r\n| b   | x   |\r\n| --- | --- |\r\n|     |     |\r\n| c   | y   |\r\n",
+        ),
+        Some(
+            "- |a|\r\n  |-|\r\n| b   |     | x   |\r\n| --- | --- | --- |\r\n| c   |     | y   |\r\n",
+        ),
+        Some(
+            "- |a|\r\n  |-|\r\n|     | b   | x   |\r\n| --- | --- | --- |\r\n|     | c   | y   |\r\n",
+        ),
+        Some("- |a|\r\n  |-|\r\n| b   | x   |\r\n| --- | --- |\r\n"),
+        Some("- |a|\r\n  |-|\r\n| x   |\r\n| --- |\r\n| y   |\r\n"),
+    ];
+    let upper_a = [
+        Some("- | a   |\r\n  | --- |\r\n  |     |\r\n|b|x|\r\n|-|-|\r\n|c|y|\r\n"),
+        Some("- | a   |\r\n  | --- |\r\n  |     |\r\n|b|x|\r\n|-|-|\r\n|c|y|\r\n"),
+        Some("- | a   |     |\r\n  | --- | --- |\r\n|b|x|\r\n|-|-|\r\n|c|y|\r\n"),
+        Some("- |     | a   |\r\n  | --- | --- |\r\n|b|x|\r\n|-|-|\r\n|c|y|\r\n"),
+        None,
+        None,
+    ];
+    each_operation(source, 29, lower_c);
+    each_operation(source, 4, upper_a);
+}
+
+#[test]
+fn a_padded_cell_at_the_end_of_a_table_is_the_caret_cell() {
+    // (source, caret, row below, column right). Each caret is in the padded cell, at (1, 1).
+    let cases = [
+        (
+            "a|b\n-|-\nc|",
+            10,
+            "| a   | b   |\n| --- | --- |\n| c   |     |\n|     |     |",
+            "| a   | b   |     |\n| --- | --- | --- |\n| c   |     |     |",
+        ),
+        (
+            "|a|b|\n|-|-|\n||",
+            14,
+            "| a   | b   |\n| --- | --- |\n|     |     |\n|     |     |",
+            "| a   | b   |     |\n| --- | --- | --- |\n|     |     |     |",
+        ),
+        (
+            "- |a|b|\n  |-|-|\n  |c|",
+            21,
+            "- | a   | b   |\n  | --- | --- |\n  | c   |     |\n  |     |     |",
+            "- | a   | b   |     |\n  | --- | --- | --- |\n  | c   |     |     |",
+        ),
+        (
+            "> |a|b|\r\n> |-|-|\r\n> |c\r\n",
+            24,
+            "> | a   | b   |\r\n> | --- | --- |\r\n> | c   |     |\r\n> |     |     |\r\n",
+            "> | a   | b   |     |\r\n> | --- | --- | --- |\r\n> | c   |     |     |\r\n",
+        ),
+    ];
+    for (source, at, row, column) in cases {
+        let doc = at_byte(source, at);
+        assert_eq!(doc.caret_cell(), Some((1, 1)), "{source:?}");
+        let mut doc = at_byte(source, at);
+        assert!(doc.insert_table_row(true), "{source:?}");
+        assert_eq!(doc.to_string(), row, "{source:?}");
+        let mut doc = at_byte(source, at);
+        assert!(doc.insert_table_column(true), "{source:?}");
+        assert_eq!(doc.to_string(), column, "{source:?}");
+    }
+}
+
+#[test]
+fn a_caret_on_a_shared_byte_is_in_no_cell_as_a_lone_table_is_not() {
+    let lone = "|b|\n|-|\n";
+    let doc = at_byte(lone, 0);
+    assert!(doc.table_at(doc.selection().head()).is_some());
+    assert_eq!(doc.caret_cell(), None);
+
+    let doc = at_byte(STACKED, SHARED);
+    assert!(doc.table_at(doc.selection().head()).is_some());
+    assert_eq!(doc.caret_cell(), None);
+}

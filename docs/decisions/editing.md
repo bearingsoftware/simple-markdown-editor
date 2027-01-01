@@ -263,3 +263,8 @@ against 279 ms at 1 MB and 2.6 against 1.1 s at 5 MB, as measured in review.
 The parser keeps a paragraph that follows a definition list inside that list, table or no table. An
 unchecked delete lets that happen; a checked one counts the list as a container and refuses, so text
 indented one space after a table after a definition list keeps the table.
+
+**Two tables can share a byte** (MDEDIT-263). When the end of one table is the start of the next,
+the byte belongs to the table that starts there: `table_at` and `caret_cell` both take it from one
+helper, so a command never reaches the table above the caret. A caret at the end of a table with no
+table after it still takes that table, which is what keeps a lone table editable at the end of a file.
