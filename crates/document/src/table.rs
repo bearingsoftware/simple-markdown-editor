@@ -115,13 +115,13 @@ const fn line_of(row: usize) -> usize {
 }
 
 impl Table {
-    /// How many columns the widest row has.
+    /// How many columns the header has.
     ///
-    /// Ragged tables are legal — GFM pads a short row and drops a long one's extra cells — so this
-    /// is the count everything is written to.
+    /// GFM pads a short row and drops a long one's extra cells, so a body row past the header's count
+    /// is not a column: [`render`](Self::render) keeps those cells after the last column, unpadded.
     #[must_use]
     pub fn columns(&self) -> usize {
-        self.rows.iter().map(Vec::len).max().unwrap_or(0)
+        self.rows.first().map_or(0, Vec::len)
     }
 
     /// Which bytes row `row` covers in the source, between its outer pipes.
@@ -236,6 +236,12 @@ impl Table {
             out.push(' ');
             out.push_str(cell);
             out.push_str(&" ".repeat(pad));
+            out.push_str(" |");
+        }
+        // Past the last column, where GFM reads nothing: kept as written so no text is lost.
+        for cell in row.iter().skip(widths.len()) {
+            out.push(' ');
+            out.push_str(cell);
             out.push_str(" |");
         }
         out
@@ -433,7 +439,9 @@ impl Document {
 
         let at = if right { column + 1 } else { column };
         for row in &mut table.rows {
-            row.insert(at.min(row.len()), String::new());
+            // A short row is padded to the new column so its own cells stay where they were.
+            row.resize(row.len().max(at), String::new());
+            row.insert(at, String::new());
         }
         table
             .alignments

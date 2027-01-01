@@ -341,6 +341,126 @@ fn a_column_is_deleted_from_a_table_with_a_short_row() {
     assert_eq!(doc.to_string(), "| a | b | c |\n|---|---|---|\n| 1 | 2 |\n");
 }
 
+/// Runs `operation` with the caret in `needle` and returns the table as it then reads.
+fn edited(source: &str, needle: &str, operation: impl FnOnce(&mut Document) -> bool) -> String {
+    let mut doc = at(source, needle);
+    assert!(
+        operation(&mut doc),
+        "the operation did nothing at {needle:?}"
+    );
+    doc.to_string()
+}
+
+/// A body row past the header's cell count is ignored by GFM, and must stay ignored after every
+/// command: its extra cells sit after the last column, unpadded, and count towards no width. Row
+/// three is short, beside it.
+const LONG: &str = "| a | b |\n| --- | --- |\n| 1 | 2 | x | y |\n| 3 |\n";
+
+#[test]
+fn a_row_is_inserted_above_a_long_row() {
+    assert_eq!(
+        edited(LONG, "1", |doc| doc.insert_table_row(false)),
+        "| a   | b   |\n| --- | --- |\n|     |     |\n| 1   | 2   | x | y |\n| 3   |     |\n"
+    );
+}
+
+#[test]
+fn a_row_is_inserted_below_a_long_row() {
+    assert_eq!(
+        edited(LONG, "1", |doc| doc.insert_table_row(true)),
+        "| a   | b   |\n| --- | --- |\n| 1   | 2   | x | y |\n|     |     |\n| 3   |     |\n"
+    );
+}
+
+#[test]
+fn a_column_is_inserted_left_of_a_long_rows_cell() {
+    assert_eq!(
+        edited(LONG, "2", |doc| doc.insert_table_column(false)),
+        "| a   |     | b   |\n| --- | --- | --- |\n| 1   |     | 2   | x | y |\n| 3   |     |     |\n"
+    );
+}
+
+#[test]
+fn a_column_is_inserted_right_of_a_long_rows_cell() {
+    assert_eq!(
+        edited(LONG, "2", |doc| doc.insert_table_column(true)),
+        "| a   | b   |     |\n| --- | --- | --- |\n| 1   | 2   |     | x | y |\n| 3   |     |     |\n"
+    );
+}
+
+#[test]
+fn a_long_row_is_deleted() {
+    assert_eq!(
+        edited(LONG, "1", Document::delete_table_row),
+        "| a   | b   |\n| --- | --- |\n| 3   |     |\n"
+    );
+}
+
+#[test]
+fn a_short_row_beside_a_long_one_is_deleted() {
+    assert_eq!(
+        edited(LONG, "3", Document::delete_table_row),
+        "| a   | b   |\n| --- | --- |\n| 1   | 2   | x | y |\n"
+    );
+}
+
+#[test]
+fn a_column_is_deleted_past_a_long_rows_extra_cells_stay_after_the_last_column() {
+    assert_eq!(
+        edited(LONG, "2", Document::delete_table_column),
+        "| a   |\n| --- |\n| 1   | x | y |\n| 3   |\n"
+    );
+    assert_eq!(
+        edited(LONG, "1", Document::delete_table_column),
+        "| b   |\n| --- |\n| 2   | x | y |\n|     |\n"
+    );
+}
+
+/// A row with an extra cell wider than its column, an escaped pipe in an extra cell, and an empty
+/// extra cell. The last column is the header's: `wider-extra` must not widen it.
+const WIDE: &str = "| a | b |\n| --- | --- |\n| 1 | 2 | wider-extra | y\\|z |\n| 3 | 4 | |\n";
+
+#[test]
+fn extra_cells_wider_than_their_column_are_written_as_they_are() {
+    assert_eq!(
+        edited(WIDE, "1", |doc| doc.insert_table_row(true)),
+        "| a   | b   |\n| --- | --- |\n| 1   | 2   | wider-extra | y\\|z |\n|     |     |\n| 3   | 4   |  |\n"
+    );
+    assert_eq!(
+        edited(WIDE, "2", |doc| doc.insert_table_column(true)),
+        "| a   | b   |     |\n| --- | --- | --- |\n| 1   | 2   |     | wider-extra | y\\|z |\n| 3   | 4   |     |  |\n"
+    );
+    assert_eq!(
+        edited(WIDE, "b", Document::delete_table_column),
+        "| a   |\n| --- |\n| 1   | wider-extra | y\\|z |\n| 3   |  |\n"
+    );
+}
+
+#[test]
+fn a_long_row_in_a_quote_keeps_its_prefix_and_its_extra_cells() {
+    let quoted = "> | a | b |\n> | --- | --- |\n> | 1 | 2 | x | y |\n> | 3 |\n";
+    assert_eq!(
+        edited(quoted, "1", |doc| doc.insert_table_row(true)),
+        "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   | x | y |\n> |     |     |\n> | 3   |     |\n"
+    );
+    assert_eq!(
+        edited(quoted, "2", Document::delete_table_column),
+        "> | a   |\n> | --- |\n> | 1   | x | y |\n> | 3   |\n"
+    );
+}
+
+/// A column inserted into an aligned table takes no alignment of its own, and the others keep theirs
+/// wherever they now are.
+#[test]
+fn an_inserted_column_takes_no_alignment_and_the_others_keep_theirs() {
+    assert_eq!(
+        edited("| a | b |\n| :-- | --: |\n| 1 | 2 | x |\n", "a", |doc| {
+            doc.insert_table_column(true)
+        }),
+        "| a   |     | b   |\n| :-- | --- | --: |\n| 1   |     | 2   | x |\n"
+    );
+}
+
 /// What stays keeps its own alignment, not the alignment of the column that went.
 #[test]
 fn the_alignment_goes_with_the_column() {
@@ -1088,8 +1208,10 @@ proptest! {
     fn a_contained_table_survives_any_sequence_of_operations(
         container in prop::sample::select(CONTAINERS),
         eol in prop::sample::select(&["\n", "\r\n", "\r"][..]),
-        rows in 1_usize..4,
         columns in 1_usize..4,
+        // Body rows may be shorter than the header, which GFM pads, or longer, whose extra cells GFM
+        // ignores. Each is a count of cells.
+        body in prop::collection::vec(1_usize..=5, 0..3),
         operations in prop::collection::vec(
             (0..COMMANDS.len(), any::<prop::sample::Index>(), any::<prop::sample::Index>()),
             1..6,
@@ -1097,8 +1219,10 @@ proptest! {
     ) {
         let (before, prefix, after) = container;
         let (before, after) = (before.replace('\n', eol), after.replace('\n', eol));
-        let mut model: Vec<Vec<String>> = (0..rows)
-            .map(|row| (0..columns).map(|column| format!("v{row}{column}")).collect())
+        let mut model: Vec<Vec<String>> = std::iter::once(columns)
+            .chain(body)
+            .enumerate()
+            .map(|(row, cells)| (0..cells).map(|column| format!("v{row}{column}")).collect())
             .collect();
         let line = |cells: &[String]| format!("|{}|", cells.join("|"));
         let mut lines = vec![line(&model[0]), line(&vec!["---".to_owned(); columns])];
@@ -1108,7 +1232,9 @@ proptest! {
         let mut doc = Document::from(source.as_str());
         let mut steps = 0;
         for (command, row, column) in operations {
-            let (row, column) = (row.index(model.len()), column.index(model[0].len()));
+            let row = row.index(model.len());
+            // Only a cell the parser reads: a short row has no cell past its own end.
+            let column = column.index(model[row].len().min(model[0].len()));
             enter(&mut doc, row, column);
             let did = COMMANDS[command](&mut doc);
             let allowed = match command {
@@ -1127,8 +1253,10 @@ proptest! {
                     model.insert(at, vec![String::new(); model[0].len()]);
                 }
                 2 | 3 => {
+                    let at = column + command - 2;
                     for cells in &mut model {
-                        cells.insert(column + command - 2, String::new());
+                        cells.resize(cells.len().max(at), String::new());
+                        cells.insert(at, String::new());
                     }
                 }
                 4 => {
@@ -1136,9 +1264,16 @@ proptest! {
                 }
                 _ => {
                     for cells in &mut model {
-                        cells.remove(column);
+                        if column < cells.len() {
+                            cells.remove(column);
+                        }
                     }
                 }
+            }
+            // The re-rendered table pads every row to the header's count, as the parser reads it.
+            let header = model[0].len();
+            for cells in &mut model {
+                cells.resize(cells.len().max(header), String::new());
             }
 
             let text = doc.to_string();

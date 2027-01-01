@@ -219,3 +219,13 @@ build or test running, release build, one run each:
 
 At 1 MB each is about a fifth of that. Most of it is parsing. Only the four innermost markers of a line
 are tried, which bounds the count at six.
+
+## MDEDIT-261: a body row past the header's cell count is not a column
+
+GFM ignores the cells of a body row past the header's count. `Table::columns` took the widest row, so
+any row or column command wrote those ignored cells out as a real column. It is now the header's
+count. Extra cells stay in their row after the last column, trimmed and unpadded, and count towards no
+column's width, so no text is lost and the parser reads the same cells as before. A new row takes the
+header's count. Inserting a column pads a short row to the insertion point first, so its own cells
+stay where they were. Deleting a column drops that cell from each row that has it. The last-column
+refusal counts the header's cells.
