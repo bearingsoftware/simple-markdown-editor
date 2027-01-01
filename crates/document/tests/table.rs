@@ -461,6 +461,24 @@ fn an_inserted_column_takes_no_alignment_and_the_others_keep_theirs() {
     );
 }
 
+/// The split trims a no-break or ideographic space that the parser reads as cell text, so the header
+/// would look a column short to a command. Nothing is changed rather than a column being hidden.
+#[test]
+fn a_header_the_split_reads_shorter_than_the_parser_is_not_edited() {
+    for space in ['\u{a0}', '\u{3000}'] {
+        let source = format!("a |{space}\n--|--\n1 | 2\n");
+        let mut doc = at(&source, "1");
+        assert!(
+            doc.table_at(doc.selection().head()).is_some(),
+            "{space:?} still parses as a table"
+        );
+        assert!(!doc.insert_table_row(true), "{space:?}");
+        assert!(!doc.insert_table_column(true), "{space:?}");
+        assert!(!doc.delete_table_column(), "{space:?}");
+        assert_eq!(doc.to_string(), source, "{space:?}");
+    }
+}
+
 /// What stays keeps its own alignment, not the alignment of the column that went.
 #[test]
 fn the_alignment_goes_with_the_column() {
@@ -1193,6 +1211,24 @@ const CONTAINERS: &[(&str, &str, &str)] = &[
 ];
 
 /// A caret in the cell at `row` and `column`.
+/// The cells the parser reads in the table, by row, trimmed. Extra cells are not among them.
+fn parsed_cells(doc: &Document) -> Vec<Vec<String>> {
+    let text = doc.to_string();
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    for block in doc.blocks() {
+        match block.kind() {
+            BlockKind::TableRow => rows.push(Vec::new()),
+            BlockKind::TableCell => {
+                if let Some(row) = rows.last_mut() {
+                    row.push(block.span().slice(&text).trim().to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    rows
+}
+
 fn enter(doc: &mut Document, row: usize, column: usize) {
     let found = (0..doc.to_string().len()).any(|offset| {
         doc.set_selection(Selection::caret(ByteOffset::new(offset)));
@@ -1212,6 +1248,7 @@ proptest! {
         // Body rows may be shorter than the header, which GFM pads, or longer, whose extra cells GFM
         // ignores. Each is a count of cells.
         body in prop::collection::vec(1_usize..=5, 0..3),
+        outer_pipes in any::<bool>(),
         operations in prop::collection::vec(
             (0..COMMANDS.len(), any::<prop::sample::Index>(), any::<prop::sample::Index>()),
             1..6,
@@ -1219,12 +1256,34 @@ proptest! {
     ) {
         let (before, prefix, after) = container;
         let (before, after) = (before.replace('\n', eol), after.replace('\n', eol));
+        // A table of one column needs its outer pipes, or it is a setext heading.
+        let outer = outer_pipes || columns == 1;
+        // Extra cells are sometimes empty and sometimes hold an escaped pipe, which the split must not
+        // cut at.
+        let text = |row: usize, column: usize| match column {
+            _ if row == 0 || column < columns => format!("v{row}{column}"),
+            _ if column % 3 == 0 => String::new(),
+            _ if column % 3 == 1 => format!("e{row}\\|{column}"),
+            _ => format!("x{row}{column}"),
+        };
         let mut model: Vec<Vec<String>> = std::iter::once(columns)
             .chain(body)
             .enumerate()
-            .map(|(row, cells)| (0..cells).map(|column| format!("v{row}{column}")).collect())
+            .map(|(row, cells)| (0..cells).map(|column| text(row, column)).collect())
             .collect();
-        let line = |cells: &[String]| format!("|{}|", cells.join("|"));
+        // Without outer pipes a trailing empty cell reads as the pipe that ends the row, so it cannot
+        // be written there.
+        if !outer {
+            for cells in &mut model {
+                if let Some(last) = cells.last_mut().filter(|cell| cell.is_empty()) {
+                    *last = "z".to_owned();
+                }
+            }
+        }
+        let line = |cells: &[String]| {
+            let joined = cells.join("|");
+            if outer { format!("|{joined}|") } else { joined }
+        };
         let mut lines = vec![line(&model[0]), line(&vec!["---".to_owned(); columns])];
         lines.extend(model.iter().skip(1).map(|row| line(row)));
         let source = format!("{before}{}{after}", lines.join(&format!("{eol}{prefix}")));
@@ -1255,8 +1314,7 @@ proptest! {
                 2 | 3 => {
                     let at = column + command - 2;
                     for cells in &mut model {
-                        cells.resize(cells.len().max(at), String::new());
-                        cells.insert(at, String::new());
+                        cells.insert(at.min(cells.len()), String::new());
                     }
                 }
                 4 => {
@@ -1283,6 +1341,12 @@ proptest! {
             prop_assert_eq!((tables, parsed), (1, model.len()), "{:?}", &text);
             let table = doc.table_at(ByteOffset::new(before.len())).expect("a table");
             prop_assert_eq!(&table.rows, &model, "{:?}", &text);
+            let header = model[0].len();
+            let shown: Vec<Vec<String>> = model
+                .iter()
+                .map(|cells| cells[..header].to_vec())
+                .collect();
+            prop_assert_eq!(parsed_cells(&doc), shown, "{:?}", &text);
         }
         for _ in 0..steps {
             prop_assert!(doc.undo());

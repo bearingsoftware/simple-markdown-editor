@@ -340,7 +340,7 @@ impl Document {
         });
         blocks.next()?;
 
-        let (mut rows, mut column) = (0, 0);
+        let (mut rows, mut column, mut header_cells) = (0, 0, 0);
         for block in blocks {
             match block.kind() {
                 BlockKind::TableRow => {
@@ -354,14 +354,18 @@ impl Document {
                     if read.trim() != split.map_or("", String::as_str) {
                         return None;
                     }
+                    if rows == 1 {
+                        header_cells += 1;
+                    }
                     column += 1;
                 }
                 _ => break,
             }
         }
         // No source is known to differ here. The check stays because the operations index `rows` by
-        // the parser's row, and would panic past its end.
-        (rows == table.rows.len()).then_some(table)
+        // the parser's row, and would panic past its end. The header count differs where the split
+        // trims a space the parser does not, such as U+00A0, which would hide a column from a command.
+        (rows == table.rows.len() && header_cells == table.columns()).then_some(table)
     }
 
     /// Which row and column of its table the caret is in, header row included as row zero.
@@ -439,9 +443,7 @@ impl Document {
 
         let at = if right { column + 1 } else { column };
         for row in &mut table.rows {
-            // A short row is padded to the new column so its own cells stay where they were.
-            row.resize(row.len().max(at), String::new());
-            row.insert(at, String::new());
+            row.insert(at.min(row.len()), String::new());
         }
         table
             .alignments

@@ -226,6 +226,6 @@ GFM ignores the cells of a body row past the header's count. `Table::columns` to
 any row or column command wrote those ignored cells out as a real column. It is now the header's
 count. Extra cells stay in their row after the last column, trimmed and unpadded, and count towards no
 column's width, so no text is lost and the parser reads the same cells as before. A new row takes the
-header's count. Inserting a column pads a short row to the insertion point first, so its own cells
-stay where they were. Deleting a column drops that cell from each row that has it. The last-column
-refusal counts the header's cells.
+header's count. Deleting a column drops that cell from each row that has it. The last-column
+refusal counts the header's cells. A table whose header the split reads with fewer cells than the
+parser (a U+00A0 or U+3000 the split trims) is not edited at all.
