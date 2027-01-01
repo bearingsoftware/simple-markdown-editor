@@ -821,7 +821,7 @@ desktop and replace the installed editor, and they refuse to start outside GitHu
 | --- | --- |
 | `typing` | typed text, a non-ASCII letter, a line break and a tab, saved byte for byte; exit code 0 |
 | `recovery` | unsaved text survives a killed process with the file untouched; saved text does not come back |
-| `portable` | the zip runs from a path with a space and a non-ASCII letter, saves, and adds no registry key; its session is in `%LOCALAPPDATA%\SimpleMarkdownEditor` |
+| `portable` | the zip runs from a path with a space and a non-ASCII letter, saves, and adds none of the editor's known HKCU keys; its session is in `%LOCALAPPDATA%\SimpleMarkdownEditor` |
 | `install` | files, shortcut and HKCU entries of a silent per-user install, a file opened and drawn, and all of it gone after uninstall |
 | `reuse` | a second file opened through the registered verb lands in the running window, and no second process starts |
 

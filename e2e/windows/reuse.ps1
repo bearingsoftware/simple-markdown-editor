@@ -113,8 +113,8 @@ function Get-Starts {
     Get-Event -SourceIdentifier $starts -ErrorAction SilentlyContinue | ForEach-Object { $_.SourceEventArgs.NewEvent }
 }
 
-# Runs a program of no interest and waits for the trace to report it. Events arrive in order, so every
-# start before it has arrived too.
+# Runs a program of no interest and waits for the trace to report it. This takes the trace to deliver
+# in the order of the starts, which nothing here has established, so that any earlier start is in too.
 function Wait-Sentinel {
     $sentinel = Start-Process whoami.exe -PassThru -Wait -WindowStyle Hidden
     [void](Wait-Until 30 "the start of whoami.exe (pid $($sentinel.Id)) in the process trace" {

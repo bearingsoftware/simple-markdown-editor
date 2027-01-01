@@ -25,12 +25,6 @@ $document = Join-Path $folder 'recovery.md'
 [System.IO.File]::WriteAllBytes($document, $before)
 
 $stateDir = Join-Path $env:LOCALAPPDATA 'SimpleMarkdownEditor'
-$recovery = Join-Path $stateDir 'recovery'
-
-function Get-StoredCopies {
-    if (Test-Path $recovery) { Get-ChildItem $recovery -File }
-}
-
 # The log's lines saying a start brought unsaved text back.
 function Get-RestoreLines {
     $read = Read-File (Join-Path $stateDir 'mdedit.log')
@@ -45,18 +39,7 @@ $code = Invoke-EditorTest -Name 'recovery' -Installer (Get-Package $Packages '-s
         Send-Keystrokes 'Run 42 '
         Wait-Title $first.window (Get-TitleFor 'recovery.md' -Modified)
     }
-    Invoke-Step 'the stored copy appears' {
-        $seen = @{}
-        [void](Wait-Until 15 'one stored copy of the typed text, named in the manifest' {
-                $copies = @(Get-StoredCopies | Where-Object Extension -eq '.snapshot')
-                $manifest = Read-File (Join-Path $recovery 'manifest.json')
-                if ($copies.Count -ne 1 -or $null -eq $manifest.bytes) { return $false }
-                $seen.copy = Read-File $copies[0].FullName
-                $seen.path = ($utf8.GetString($manifest.bytes) | ConvertFrom-Json).entries[0].path
-                $seen.copy.hex -ceq [Convert]::ToHexString($typed) -and $seen.path -eq $document
-            } { "files: $(@(Get-StoredCopies | ForEach-Object Name) -join ', '); copy: $($seen.copy.state); manifest path: $($seen.path)" })
-        "$($typed.Length) bytes stored"
-    }
+    Invoke-Step 'the stored copy appears' { Wait-StoredCopy $typed $document }
     Invoke-Step 'kill' { Stop-Editor $first.process }
     Invoke-Step 'the file is unchanged after the kill' { Assert-FileBytes $document $before }
 

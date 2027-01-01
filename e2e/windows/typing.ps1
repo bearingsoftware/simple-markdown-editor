@@ -13,7 +13,6 @@ $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot\E2E.psm1" -Force
 
 $utf8 = [System.Text.UTF8Encoding]::new($false)
-$dot = [string][char]0x2022
 $eAcute = [string][char]0x00E9
 $original = Get-SampleText
 
@@ -27,8 +26,12 @@ function Assert-SavedTitle([string] $what) {
     Invoke-Step "the title after saving $what" { Wait-Title $window (Get-TitleFor 'typing.md') }
 }
 
-# Saves, and wants the file to be what was typed followed by the untouched original.
+# Saves, and wants the file to be what was typed followed by the untouched original. The save waits
+# until the idle timer has stored a copy of the edit: its redraw would otherwise clear the title's
+# mark after a save that did not.
 function Save-AndCompare([string] $typed, [string] $label) {
+    Wait-Title $window (Get-TitleFor 'typing.md' -Modified) | Out-Null
+    Wait-StoredCopy $utf8.GetBytes($typed + $original) $document | Out-Null
     Send-Save
     Wait-FileBytes $document $utf8.GetBytes($typed + $original) $label
 }
@@ -40,7 +43,6 @@ $code = Invoke-EditorTest -Name 'typing' -Installer (Get-Package $Packages '-set
 
     Invoke-Step 'type plain text' {
         Send-Keystrokes 'Run 42 '
-        Wait-Until 10 "$dot in the window title" { [Win]::Title($window).Contains($dot) } { "'$([Win]::Title($window))'" } | Out-Null
         Save-AndCompare 'Run 42 ' 'plain-text'
     }
     Assert-SavedTitle 'plain text'

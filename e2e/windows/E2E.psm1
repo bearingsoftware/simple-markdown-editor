@@ -117,7 +117,7 @@ $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Simple Markdown Editor'
 $InstalledExe = Join-Path $InstallDir 'mdedit.exe'
 # Session, recovery copies and log, then settings.
 $StateDirs = @((Join-Path $env:LOCALAPPDATA 'SimpleMarkdownEditor'), (Join-Path $env:APPDATA 'SimpleMarkdownEditor'))
-# A blank page holds at most 4 colours in the document area; drawn text held 342 (research 09).
+# In research 09 a document area with nothing of the editor in it held 2 colours, drawn text 342.
 $DrawnAbove = 32
 $Run = $null
 
@@ -308,8 +308,10 @@ function Wait-EditorWindow([System.Diagnostics.Process] $Process, [string] $Titl
 function Set-Foreground([IntPtr] $Window) {
     [void][Win]::ShowWindow($Window, 5)
     $asked = [Win]::SetForegroundWindow($Window)
-    $front = [Win]::GetForegroundWindow()
-    if ($front -ne $Window) { throw "wanted window $Window in front, got $front '$([Win]::Title($front))' (SetForegroundWindow $asked)" }
+    [void](Wait-Until 10 "window $Window in front" { [Win]::GetForegroundWindow() -eq $Window } {
+            $front = [Win]::GetForegroundWindow()
+            "$front '$([Win]::Title($front))' (SetForegroundWindow $asked)"
+        })
     'in front'
 }
 
@@ -362,15 +364,16 @@ function Save-Shot([IntPtr] $Window, [string] $Name, [switch] $Printed) {
     }
 }
 
-# Polls until the document area has drawn content, both on the screen and through PrintWindow.
+# Polls until the document area has drawn content, by PrintWindow, which reads this window alone: a
+# screen capture can hold something else over it. One screen capture is kept as a picture, and its
+# count is reported without being judged.
 function Wait-Drawn([IntPtr] $Window, [string] $Name) {
-    $counts = @{ screen = 0; printed = 0 }
+    $counts = @{ printed = 0 }
     [void](Wait-Until 20 "more than $DrawnAbove colours in the document area" {
-            $counts.screen = Save-Shot $Window $Name
             $counts.printed = Save-Shot $Window "$Name-printed" -Printed
-            $counts.screen -gt $DrawnAbove -and $counts.printed -gt $DrawnAbove
-        } { "$($counts.screen) on screen, $($counts.printed) by PrintWindow" })
-    "document area: $($counts.screen) colours on screen, $($counts.printed) by PrintWindow"
+            $counts.printed -gt $DrawnAbove
+        } { "$($counts.printed) by PrintWindow" })
+    "document area: $($counts.printed) colours by PrintWindow, $(Save-Shot $Window $Name) on screen"
 }
 
 function Close-Editor([System.Diagnostics.Process] $Process, [IntPtr] $Window) {
@@ -418,6 +421,31 @@ function Stop-Editor([System.Diagnostics.Process] $Process) {
     $Process.Kill()
     if (-not $Process.WaitForExit(10000)) { throw "wanted process $($Process.Id) gone, got it still running" }
     "killed pid $($Process.Id)"
+}
+
+# The files of the recovery store: a manifest and one copy for each unsaved buffer.
+function Get-StoredCopies {
+    $directory = Join-Path $StateDirs[0] 'recovery'
+    if (Test-Path $directory) { Get-ChildItem $directory -File }
+}
+
+# Polls until the store holds one copy, of exactly these bytes, that the manifest says is the
+# document's. Only the idle timer writes it.
+function Wait-StoredCopy([byte[]] $Expected, [string] $Document) {
+    $hex = [Convert]::ToHexString($Expected)
+    $seen = @{}
+    [void](Wait-Until 15 "one stored copy of $($Expected.Length) bytes, named in the manifest as $(Split-Path $Document -Leaf)" {
+            $files = @(Get-StoredCopies)
+            $copies = @($files | Where-Object Extension -eq '.snapshot')
+            $manifest = @($files | Where-Object Name -eq 'manifest.json')
+            if ($copies.Count -ne 1 -or $manifest.Count -ne 1) { return $false }
+            $seen.copy = Read-File $copies[0].FullName
+            $list = Read-File $manifest[0].FullName
+            if ($null -eq $list.bytes) { return $false }
+            $seen.path = ([System.Text.Encoding]::UTF8.GetString($list.bytes) | ConvertFrom-Json).entries[0].path
+            $seen.copy.hex -ceq $hex -and $seen.path -eq $Document
+        } { "files: $(@(Get-StoredCopies | ForEach-Object Name) -join ', '); copy: $($seen.copy.state); manifest path: $($seen.path)" })
+    "$($Expected.Length) bytes stored"
 }
 
 # One test: clean state, install if an installer is given, the body, then the cleanup and the result file whatever happened.
@@ -482,4 +510,5 @@ function Invoke-EditorTest([string] $Name, [string] $Installer, [string] $Out, [
 
 Export-ModuleMember -Function Invoke-EditorTest, Invoke-Step, Wait-Until, Read-File, Wait-FileBytes, Assert-FileBytes, Send-Keystrokes,
     Send-Unicode, Send-Save, Open-Editor, Wait-EditorWindow, Wait-Title, Set-Foreground, Close-Editor, Stop-Editor, Uninstall-Editor,
-    Get-SampleText, Get-TitleFor, Get-Package, Get-EditorRegistry
+    Get-SampleText, Get-TitleFor, Get-Package, Get-EditorRegistry,
+    Get-StoredCopies, Wait-StoredCopy

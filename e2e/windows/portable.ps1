@@ -49,8 +49,12 @@ $code = Invoke-EditorTest -Name 'portable' -Out $Out -Body {
         Send-Keystrokes 'Run 42 '
         Wait-Title $opened.window (Get-TitleFor 'portable.md' -Modified) | Out-Null
         Send-Unicode $eAcute
+        $typed = $utf8.GetBytes("Run 42 $eAcute$original")
+        # The idle timer's redraw would clear the title's mark after a save that did not, so the
+        # save waits until the timer has run.
+        Wait-StoredCopy $typed $document | Out-Null
         Send-Save
-        Wait-FileBytes $document $utf8.GetBytes("Run 42 $eAcute$original") 'typed'
+        Wait-FileBytes $document $typed 'typed'
     }
     Invoke-Step 'the title shows the saved state' { Wait-Title $opened.window (Get-TitleFor 'portable.md') }
     Invoke-Step 'close' { Close-Editor $opened.process $opened.window }
