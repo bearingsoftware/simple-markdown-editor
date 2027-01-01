@@ -202,3 +202,13 @@ and three `-` alone are a thematic break). Each is parsed, and the first that le
 with the same kind, text and containers is made. Only a quote or item that held nothing but the table
 may go. Where none passes, nothing is changed. A table in no container is still removed unchecked
 (MDEDIT-262).
+
+The price is one parse per candidate tried, on top of the one the edit always cost. In release, with
+the table in a list at the end of the file (short paragraphs / mixed content), in milliseconds:
+
+| File | Unchecked | First candidate | Refusal, 3 tried | Refusal, 6 tried |
+| --- | --- | --- | --- | --- |
+| 1 MB | 18 / 35 | 39 / 93 | 65 / 135 | 132 / 271 |
+| 5 MB | 97 / 178 | 223 / 446 | 321 / 651 | 638 / 1235 |
+
+Only the four innermost markers of a line are tried, which bounds the count at seven.
