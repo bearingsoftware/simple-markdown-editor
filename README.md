@@ -112,6 +112,11 @@ published once its files are attached.
 
 Windows binaries are not signed yet, so SmartScreen warns on first run. [Code signing policy](docs/code-signing-policy.md)
 
+## Privacy
+
+The editor sends nothing over the internet. It stores your open files, settings and unsaved text on your
+own PC. [Privacy policy](docs/privacy-policy.md)
+
 ## Licence
 
 MIT.
