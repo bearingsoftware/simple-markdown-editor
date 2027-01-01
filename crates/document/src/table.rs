@@ -275,7 +275,7 @@ impl Document {
             .blocks()
             .iter()
             .filter(|block| block.kind() == BlockKind::Table)
-            .map(|block| block.span())
+            .map(mdedit_language::Block::span)
         {
             if span.start().get() <= at.get() && at.get() < span.end().get() {
                 return Some(span);
