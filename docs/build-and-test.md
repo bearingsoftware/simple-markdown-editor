@@ -819,7 +819,7 @@ desktop and replace the installed editor, and they refuse to start outside GitHu
 
 | Test | What it covers |
 | --- | --- |
-| `typing` | typed text, a non-ASCII letter, a line break and a tab, saved byte for byte; exit code 0 |
+| `typing` | typed text, a non-ASCII letter, a line break and a tab, saved byte for byte; the title shows each save; exit code 0 |
 | `recovery` | unsaved text survives a killed process with the file untouched; saved text does not come back |
 | `portable` | the zip runs from a path with a space and a non-ASCII letter, saves, and adds none of the editor's known HKCU keys; its session is in `%LOCALAPPDATA%\SimpleMarkdownEditor` |
 | `install` | files, shortcut and HKCU entries of a silent per-user install, a file opened and drawn, and all of it gone after uninstall |
@@ -835,12 +835,19 @@ desktop and replace the installed editor, and they refuse to start outside GitHu
 - Real GPUs, other display scales and more than one monitor.
 - The installer's wizard, an upgrade over an earlier version, and SmartScreen.
 - Whether the picture looks right, and how fast it feels.
+- Whether the window shows on the screen. "Drawn" is judged by `PrintWindow`, which proves that the
+  editor rendered its document, not that the desktop displayed it. The screenshot is kept and not
+  judged.
 
 **`reuse` on an elevated runner.** Measured on the hosted runner: EnableLUA 1, integrity 0x3000,
 elevation type 1, and COM activated the per-user (HKCU) class both with and without an editor
 running. The verb was served by the running editor with no new process. The `record:` steps still
 report these, so that a change in the runner can be told from a defect. They record and do
 not judge.
+
+**What the saved-title checks can miss.** They save once the recovery copy is on disk, so that the idle
+timer's redraw cannot clear the title's mark for a save that did not. The copy lands just before that
+redraw paints, so a save in between could still hide a missing redraw. It cannot fail a good build.
 
 **Reading a failure.** The job is named for the test. Its log has one `ok` or `FAIL` line a step,
 and a failure says what was wanted and what was there. The first `FAIL` is the one to read: the test
