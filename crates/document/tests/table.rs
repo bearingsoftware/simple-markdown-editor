@@ -1155,3 +1155,249 @@ proptest! {
         prop_assert_eq!(doc.to_string(), source);
     }
 }
+
+// ---- a table between blocks that meet without it (MDEDIT-262) ----
+
+#[test]
+fn a_table_that_holds_text_out_of_the_block_above_stays() {
+    for source in [
+        "- x\n\n|a|\n|-|\n\n  more\n",
+        "[^1]: x\n\n|a|\n|-|\n\n    more\n",
+        "t\n: d\n\n|a|\n|-|\n\n  more\n",
+        "1. x\n\n|a|\n|-|\n\n   more\n",
+        "- x\n  - y\n\n|a|\n|-|\n\n    more\n",
+        "- x\n\n|a|\n|-|\n\n\tmore\n",
+        "- x\r\n\r\n|a|\r\n|-|\r\n\r\n  more\r\n",
+        "- x\r\r|a|\r|-|\r\r  more\r",
+        "- x\n\n|a|\n|-|\n\n  - y\n",
+    ] {
+        let mut doc = at(source, "a|");
+        assert!(!doc.delete_table(), "{source:?}");
+        assert_eq!(doc.to_string(), source);
+        assert!(!doc.undo(), "no step was left");
+    }
+}
+
+#[test]
+fn a_table_whose_going_moves_nothing_is_deleted() {
+    for (source, wanted) in [
+        ("- x\n\n|a|\n|-|\n\n- y\n", "- x\n\n\n- y\n"),
+        ("1. x\n\n|a|\n|-|\n\n1. y\n", "1. x\n\n\n1. y\n"),
+        ("- x\n\n|a|\n|-|\n\n - y\n", "- x\n\n\n - y\n"),
+        ("- x\n\n|a|\n|-|\n\nmore\n", "- x\n\n\nmore\n"),
+        ("p\n\n|a|\n|-|\n\n    code\n", "p\n\n\n    code\n"),
+        ("|a|\n|-|\n\n  more\n", "\n  more\n"),
+        ("- x\n\n|a|\n|-|\n", "- x\n\n"),
+        // Indented code on both sides becomes one block, as two lists become neighbours.
+        ("    c\n\n|a|\n|-|\n\n    d\n", "    c\n\n\n    d\n"),
+        // Under a paragraph and over what cannot interrupt one, an empty line stays.
+        ("p\n|a|\n|-|\n2. x\n", "p\n\n2. x\n"),
+        ("p\n|a|\n|-|\n---\n", "p\n\n---\n"),
+        ("p\n|a|\n|-|\n*\n", "p\n\n*\n"),
+        ("p\r\n|a|\r\n|-|\r\n---\r\n", "p\r\n\r\n---\r\n"),
+        ("p\r|a|\r|-|\r---\r", "p\r\r---\r"),
+    ] {
+        let mut doc = at(source, "a|");
+        assert!(doc.delete_table(), "{source:?}");
+        assert_eq!(doc.to_string(), wanted, "from {source:?}");
+        assert!(doc.undo());
+        assert_eq!(doc.to_string(), source);
+    }
+}
+
+/// The containers around the byte at `at`, each told apart by the first word in it.
+fn held_by(doc: &Document, text: &str, at: usize) -> Vec<String> {
+    const WORDS: [&str; 4] = ["Pp", "Qq", "Xx", "Yy"];
+    doc.blocks()
+        .iter()
+        .filter(|b| (b.span().start().get()..b.span().end().get()).contains(&at))
+        .filter(|b| {
+            matches!(
+                b.kind(),
+                BlockKind::BlockQuote | BlockKind::ListItem | BlockKind::Other
+            )
+        })
+        .map(|block| {
+            let inside = block.span().slice(text);
+            let first = WORDS
+                .iter()
+                .filter_map(|word| inside.find(word).map(|at| (at, *word)))
+                .min()
+                .map_or("", |(_, word)| word);
+            format!("{:?} of {first}", block.kind())
+        })
+        .collect()
+}
+
+/// `placing` without the outermost level of a definition list. The parser keeps a paragraph that
+/// follows one inside the list, in no definition, whether or not a table was ever between them.
+fn outside_the_list(placing: Vec<String>) -> Vec<String> {
+    placing
+        .into_iter()
+        .map(|entry| {
+            entry
+                .replacen("\"Other of Pp\", ", "", 1)
+                .replace("[\"Other of Pp\"]", "[]")
+        })
+        .collect()
+}
+
+/// What is around each word outside the table, and around each block that can be told from a
+/// paragraph, which a list loses on turning tight.
+fn placing(text: &str) -> Vec<String> {
+    let doc = Document::from(text);
+    let kinds = |at: usize| -> Vec<BlockKind> {
+        doc.blocks()
+            .iter()
+            .filter(|b| (b.span().start().get()..b.span().end().get()).contains(&at))
+            .map(mdedit_language::Block::kind)
+            .filter(|kind| matches!(kind, BlockKind::Heading(_) | BlockKind::CodeBlock))
+            .collect()
+    };
+    let words = ["Pp", "Qq", "Xx", "Yy"].iter().filter_map(|word| {
+        let at = text.find(word)?;
+        Some(format!(
+            "{word}: {:?} {:?}",
+            kinds(at),
+            held_by(&doc, text, at)
+        ))
+    });
+    let mut blocks: Vec<String> = doc
+        .blocks()
+        .iter()
+        .filter(|block| {
+            !matches!(
+                block.kind(),
+                BlockKind::Paragraph
+                    | BlockKind::List
+                    | BlockKind::Table
+                    | BlockKind::TableRow
+                    | BlockKind::TableCell
+            )
+        })
+        .map(|block| {
+            // Some blocks start on the blanks or line break before them.
+            let slice = block.span().slice(text);
+            let at = block.span().start().get() + slice.len() - slice.trim_start().len();
+            format!("{:?} in {:?}", block.kind(), held_by(&doc, text, at))
+        })
+        .collect();
+    blocks.sort();
+    words.chain(blocks).collect()
+}
+
+/// Whether `after`, indented by `indent`, would be somewhere else without a table between it and
+/// `before`.
+fn text_moves(before: &str, after: &str, indent: &str) -> bool {
+    // The column text has to reach to be in the block above.
+    let column = match before {
+        "- Pp\n" | "- Pp\n  - Qq\n" | "Pp\n: Qq\n" => Some(2),
+        "1. Pp\n" => Some(3),
+        "[^1]: Pp\n" => Some(4),
+        _ => None,
+    };
+    let width = if indent == "\t" { 4 } else { indent.len() };
+    let listed = before == "Pp\n: Qq\n";
+    column.is_some_and(|column| width >= column)
+        // A `:` makes a term of the paragraph above.
+        || (after == ": Xx" && (listed || (before == "Pp\n" && width < 4)))
+        // One space does not reach a definition, but the check takes the list it does reach for
+        // a container.
+        || (listed && indent == " " && after.starts_with("Xx"))
+}
+
+#[test]
+fn deleting_a_top_level_table_moves_nothing() {
+    let befores = [
+        "",
+        "Pp\n",
+        "- Pp\n",
+        "- Pp\n  - Qq\n",
+        "1. Pp\n",
+        "[^1]: Pp\n",
+        "Pp\n: Qq\n",
+        "> Pp\n",
+    ];
+    let afters = [
+        "Xx",
+        "- Xx",
+        "2. Xx",
+        "## Xx",
+        "```\nXx\n```",
+        "---",
+        ": Xx",
+        "Xx\n===",
+    ];
+    let indents = ["", " ", "  ", "   ", "    ", "     ", "\t"];
+    let mut tested = 0;
+    for before in befores {
+        for above in 0..3 {
+            for after in afters {
+                for below in 0..3 {
+                    for (indent, eol) in indents
+                        .iter()
+                        .flat_map(|i| ["\n", "\r\n", "\r"].map(|e| (i, e)))
+                    {
+                        let head = format!("{before}{}", "\n".repeat(above));
+                        let tail: String = std::iter::once("\n".repeat(below))
+                            .chain(after.lines().map(|line| format!("{indent}{line}\n")))
+                            .collect();
+                        let source = format!("{head}|a|\n|-|\n{tail}").replace('\n', eol);
+                        let original = Document::from(source.as_str());
+                        let table = original.blocks().iter().find(|b| {
+                            b.kind() == BlockKind::Table
+                                && b.span()
+                                    .slice(&source)
+                                    .split(['\r', '\n'])
+                                    .filter(|line| !line.is_empty())
+                                    .count()
+                                    == 2
+                        });
+                        let contained = table.is_some_and(|table| {
+                            original.blocks().iter().any(|b| {
+                                matches!(
+                                    b.kind(),
+                                    BlockKind::BlockQuote | BlockKind::ListItem | BlockKind::Other
+                                ) && b.span().start() <= table.span().start()
+                                    && table.span().start() < b.span().end()
+                            })
+                        });
+                        if table.is_none() || contained {
+                            continue;
+                        }
+                        tested += 1;
+                        let plain = format!("{head}{tail}").replace('\n', eol);
+                        let listed = before == "Pp\n: Qq\n";
+                        let placed = |text: &str| {
+                            let placed = placing(text);
+                            if listed {
+                                outside_the_list(placed)
+                            } else {
+                                placed
+                            }
+                        };
+                        let harmless = placed(&plain) == placed(&source);
+                        let mut doc = at(&source, "a|");
+                        let deleted = doc.delete_table();
+                        assert_eq!(deleted, !text_moves(before, after, indent), "{source:?}");
+                        if deleted {
+                            let text = doc.to_string();
+                            assert!(
+                                !doc.blocks().iter().any(|b| b.kind() == BlockKind::Table),
+                                "{source:?} became {text:?}"
+                            );
+                            assert_eq!(placed(&text), placed(&source), "{source:?} to {text:?}");
+                            if harmless {
+                                assert_eq!(text, plain, "from {source:?}");
+                            }
+                        } else {
+                            assert_eq!(doc.to_string(), source);
+                            assert!(!doc.undo(), "no step was left");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(tested, 7_938);
+}

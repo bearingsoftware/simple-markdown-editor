@@ -491,8 +491,9 @@ impl Document {
 
     /// Deletes the whole table.
     ///
-    /// Outside any container its lines go whole. Inside one, the edit is chosen by what it leaves
-    /// behind, and where none tried leaves the rest as it was nothing changes (MDEDIT-254).
+    /// Outside any container its lines go whole, unless that would move what is around them
+    /// (MDEDIT-262). Inside one, the edit is chosen by what it leaves behind (MDEDIT-254). Where
+    /// no edit tried leaves the rest as it was, nothing changes.
     pub fn delete_table(&mut self) -> bool {
         let Some(table) = self.table_at(self.selection().head()) else {
             return false;
@@ -502,13 +503,13 @@ impl Document {
         let prefix = self.rope().byte_slice(line.get()..start.get()).to_string();
         let end = table.span.end().get() + self.ending_after(table.span.end()).len();
 
-        let (span, left) = if prefix.trim().is_empty() && !self.in_container(start) {
-            self.line_removal(ByteSpan::new(line, ByteOffset::new(end)))
+        let edit = if prefix.trim().is_empty() && !self.in_container(start) {
+            self.top_level_removal(&table, ByteSpan::new(line, ByteOffset::new(end)))
         } else {
-            let Some(edit) = self.contained_removal(&table) else {
-                return false;
-            };
-            edit
+            self.contained_removal(&table)
+        };
+        let Some((span, left)) = edit else {
+            return false;
         };
 
         self.transact(|doc| {
