@@ -48,8 +48,9 @@ location and no information about your documents.
   The copy is removed when you save the document, undo back to the saved version, or close its tab.
   There is no time limit, so text you never save or close stays stored.
 - **Some copies can outlast that.** Unsaved changes to a file opened through a network path, such as
-  `\\server\...` or `\\wsl.localhost\...`, are stored but not brought back, and any copy that cannot be restored stays until you delete it. In versions before
-  0.7.0, a copy could also remain after restored work was saved or closed.
+  `\\server\...` or `\\wsl.localhost\...`, are stored but not brought back, and any copy
+  that cannot be restored stays until you delete it. In versions before 0.7.0, a copy could also remain
+  after restored work was saved or closed.
 - **Text typed when no file or tab is open** is not stored, and is lost when the editor closes.
 - **The session file** is rewritten when the editor starts and closes. If you close every tab before
   closing the editor, it is not rewritten, and the previous list stays.
@@ -93,8 +94,8 @@ text included. If you edit sensitive documents, we recommend turning on device e
 1. Close the editor. First save anything you want to keep, because **this deletes unsaved work**.
 2. Delete the folders `%LOCALAPPDATA%\SimpleMarkdownEditor` and `%APPDATA%\SimpleMarkdownEditor`. You can
    paste each path into the address bar of File Explorer to find it.
-3. If a save failed, or the editor crashed while saving, look beside your documents for files ending in `.mdedit-tmp`
-   and delete those too.
+3. If a save failed, or the editor crashed while saving, look beside your documents for files
+   ending in `.mdedit-tmp` and delete those too.
 
 Uninstalling removes the program, its shortcuts and its registration with Windows, but leaves these two
 folders. The portable version uses the same two folders, so deleting the program does not delete them
