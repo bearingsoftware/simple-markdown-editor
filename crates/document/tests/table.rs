@@ -1541,6 +1541,24 @@ fn text_moves(before: &str, after: &str, indent: &str) -> bool {
         || (listed && indent == " " && after.starts_with("Xx"))
 }
 
+/// Whether the generated `source` still has its table of two lines, and in no container.
+fn is_top_level_table(source: &str) -> bool {
+    let doc = Document::from(source);
+    let two_lines = |b: &&mdedit_language::Block| {
+        let lines = b.span().slice(source).split(['\r', '\n']);
+        b.kind() == BlockKind::Table && lines.filter(|line| !line.is_empty()).count() == 2
+    };
+    doc.blocks().iter().find(two_lines).is_some_and(|table| {
+        !doc.blocks().iter().any(|b| {
+            matches!(
+                b.kind(),
+                BlockKind::BlockQuote | BlockKind::ListItem | BlockKind::Other
+            ) && b.span().start() <= table.span().start()
+                && table.span().start() < b.span().end()
+        })
+    })
+}
+
 #[test]
 fn deleting_a_top_level_table_moves_nothing() {
     let befores = [
@@ -1592,26 +1610,7 @@ fn deleting_a_top_level_table_moves_nothing() {
                             .chain(after.lines().map(|line| format!("{indent}{line}\n")))
                             .collect();
                         let source = format!("{head}|a|\n|-|\n{tail}").replace('\n', eol);
-                        let original = Document::from(source.as_str());
-                        let table = original.blocks().iter().find(|b| {
-                            b.kind() == BlockKind::Table
-                                && b.span()
-                                    .slice(&source)
-                                    .split(['\r', '\n'])
-                                    .filter(|line| !line.is_empty())
-                                    .count()
-                                    == 2
-                        });
-                        let contained = table.is_some_and(|table| {
-                            original.blocks().iter().any(|b| {
-                                matches!(
-                                    b.kind(),
-                                    BlockKind::BlockQuote | BlockKind::ListItem | BlockKind::Other
-                                ) && b.span().start() <= table.span().start()
-                                    && table.span().start() < b.span().end()
-                            })
-                        });
-                        if table.is_none() || contained {
+                        if !is_top_level_table(&source) {
                             continue;
                         }
                         tested += 1;
