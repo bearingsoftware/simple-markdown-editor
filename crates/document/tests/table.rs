@@ -1422,6 +1422,16 @@ fn a_table_whose_going_moves_nothing_is_deleted() {
             "    a\n\n```\nf\n```\np\n|a|\n|-|\n    # h\n",
             "    a\n\n```\nf\n```\np\n\n    # h\n",
         ),
+        // A `[` line that defines nothing is not checked.
+        (
+            "t\n: d\n\n|a|\n|-|\n\n[link](u) text\n",
+            "t\n: d\n\n\n[link](u) text\n",
+        ),
+        ("t\n: d\n\n|a|\n|-|\n\n[x] text\n", "t\n: d\n\n\n[x] text\n"),
+        (
+            "t\n: d\n\n|a|\n|-|\n\n[^1] text\n",
+            "t\n: d\n\n\n[^1] text\n",
+        ),
         // Nor is code in a quote.
         (">     c\n\n|a|\n|-|\n\n    d\n", ">     c\n\n\n    d\n"),
     ] {

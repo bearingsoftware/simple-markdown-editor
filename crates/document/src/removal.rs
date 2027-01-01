@@ -377,9 +377,10 @@ impl Document {
     /// Whether anything could move into a container or change kind when `lines`, a table's, go.
     ///
     /// Text that is indented can join the list, footnote or definition above, and `:` can make a
-    /// term of the paragraph above, however many blank lines are between. A reference definition,
-    /// which starts with `[`, is no block, so a `:` after it does the same. With no blank line on
-    /// either side, the next line meets a paragraph it may not be able to interrupt.
+    /// term of the paragraph above, however many blank lines are between. A reference definition
+    /// is no block, so a `:` after it does the same. One is a `[` line holding `]:`; a label split
+    /// over two lines goes unnoticed. With no blank line on either side, the next line meets a
+    /// paragraph it may not be able to interrupt.
     fn removal_may_harm(&self, lines: ByteSpan) -> bool {
         let blank = |at: ByteOffset| {
             let line = self.rope().byte_slice(self.source_line(at).range());
@@ -392,13 +393,22 @@ impl Document {
         }
         // How the first line with content after the table starts.
         let mut first = None;
-        for byte in self.rope().bytes_at(lines.end().get()) {
+        let from = lines.end().get();
+        for (at, byte) in (from..).zip(self.rope().bytes_at(from)) {
             match byte {
                 b'\r' | b'\n' => first = None,
                 b' ' | b'\t' => {
                     first.get_or_insert(byte);
                 }
-                _ => return matches!(first.unwrap_or(byte), b' ' | b'\t' | b':' | b'['),
+                b'[' if first.is_none() => {
+                    let line = self.source_line(ByteOffset::new(at));
+                    return self
+                        .rope()
+                        .byte_slice(line.range())
+                        .to_string()
+                        .contains("]:");
+                }
+                _ => return matches!(first.unwrap_or(byte), b' ' | b'\t' | b':'),
             }
         }
         false

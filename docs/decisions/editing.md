@@ -234,7 +234,7 @@ parser (a U+00A0 or U+3000 the split trims) is not edited at all.
 
 A table in no container also ends the list, footnote or definition above it, so with its lines gone
 indented text after it joined that block. The same check is now made, but only where the first line
-with content after the table starts with a space, a tab, `:` or `[`, or the table has no blank line
+with content after the table starts with a space, a tab or `:`, or is a `[` line holding `]:`, or the table has no blank line
 on either side (a `---`, an empty item or a list numbered from 2 cannot interrupt the paragraph it
 then meets). A `:` makes a term of the paragraph above, and the parser looks past a reference
 definition, which is no block, to find one. Blank means spaces and tabs only, as the parser has it.
@@ -244,7 +244,8 @@ The lines go whole if that passes, else the table's text alone, leaving an empty
 changes. No number of blank lines ends a list in front of text indented far enough for it, so there
 is no edit to try for the ticket's own case. Two lists becoming neighbours is allowed, and so is two
 runs of indented code becoming one, where the first block of the result does reach over the second.
-Every quote and item that survives has to keep its parent, an empty one too.
+Every quote and item that survives has to keep its parent, an empty one too. One known limit: a line
+holding only `>` inside an item's unclosed fence is not noticed when it moves, before this or after.
 
 Delete time in milliseconds with the table at the end of the file, release build, one run each on a
 Windows PC also running other work, so rough. Unindented text after the table costs what it did
