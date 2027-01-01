@@ -115,13 +115,13 @@ const fn line_of(row: usize) -> usize {
 }
 
 impl Table {
-    /// How many columns the widest row has.
+    /// How many columns the header has.
     ///
-    /// Ragged tables are legal — GFM pads a short row and drops a long one's extra cells — so this
-    /// is the count everything is written to.
+    /// GFM pads a short row and drops a long one's extra cells, so a body row past the header's count
+    /// is not a column: [`render`](Self::render) keeps those cells after the last column, unpadded.
     #[must_use]
     pub fn columns(&self) -> usize {
-        self.rows.iter().map(Vec::len).max().unwrap_or(0)
+        self.rows.first().map_or(0, Vec::len)
     }
 
     /// Which bytes row `row` covers in the source, between its outer pipes.
@@ -238,6 +238,12 @@ impl Table {
             out.push_str(&" ".repeat(pad));
             out.push_str(" |");
         }
+        // Past the last column, where GFM reads nothing: kept as written so no text is lost.
+        for cell in row.iter().skip(widths.len()) {
+            out.push(' ');
+            out.push_str(cell);
+            out.push_str(" |");
+        }
         out
     }
 
@@ -334,7 +340,7 @@ impl Document {
         });
         blocks.next()?;
 
-        let (mut rows, mut column) = (0, 0);
+        let (mut rows, mut column, mut header_cells) = (0, 0, 0);
         for block in blocks {
             match block.kind() {
                 BlockKind::TableRow => {
@@ -348,14 +354,18 @@ impl Document {
                     if read.trim() != split.map_or("", String::as_str) {
                         return None;
                     }
+                    if rows == 1 {
+                        header_cells += 1;
+                    }
                     column += 1;
                 }
                 _ => break,
             }
         }
         // No source is known to differ here. The check stays because the operations index `rows` by
-        // the parser's row, and would panic past its end.
-        (rows == table.rows.len()).then_some(table)
+        // the parser's row, and would panic past its end. The header count differs where the split
+        // trims a space the parser does not, such as U+00A0, which would hide a column from a command.
+        (rows == table.rows.len() && header_cells == table.columns()).then_some(table)
     }
 
     /// Which row and column of its table the caret is in, header row included as row zero.
