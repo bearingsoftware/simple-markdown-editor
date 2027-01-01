@@ -114,8 +114,8 @@ Windows binaries are not signed yet, so SmartScreen warns on first run. [Code si
 
 ## Privacy
 
-The editor sends nothing over the internet. It stores your open files, settings and unsaved text on your
-own PC. [Privacy policy](docs/privacy-policy.md)
+The editor sends nothing over the internet. It stores a list of your open and recent files, your
+settings, a log and any unsaved text on your own PC. [Privacy policy](docs/privacy-policy.md)
 
 ## Licence
 

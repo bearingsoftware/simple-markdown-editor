@@ -47,15 +47,15 @@ location and no information about your documents.
   Closing the editor does not ask you to save, because the stored text normally comes back next time.
   The copy is removed when you save the document, undo back to the saved version, or close its tab.
   There is no time limit, so text you never save or close stays stored.
-- **Some copies can outlast that.** Unsaved changes to a file on a network share or in WSL are stored but
-  not brought back, and any copy that cannot be restored stays until you delete it. In versions before
+- **Some copies can outlast that.** Unsaved changes to a file opened through a network path, such as
+  `\\server\...` or `\\wsl.localhost\...`, are stored but not brought back, and any copy that cannot be restored stays until you delete it. In versions before
   0.7.0, a copy could also remain after restored work was saved or closed.
 - **Text typed when no file or tab is open** is not stored, and is lost when the editor closes.
 - **The session file** is rewritten when the editor starts and closes. If you close every tab before
   closing the editor, it is not rewritten, and the previous list stays.
 - **The recent files list** keeps up to 10 entries. The oldest goes when a new one needs its place.
-  Closing a tab does not remove its entry, and the entry for a deleted file can stay until you open
-  another file or try to open that one.
+  Closing a tab does not remove its entry, and the entry for a deleted file can stay until you try to
+  open it, or restart the editor and open another file.
 - **The log** starts again at the next launch after it reaches about 1 MB, and one old copy is kept.
 - **Settings** are kept until you change or delete them.
 
@@ -93,7 +93,7 @@ text included. If you edit sensitive documents, we recommend turning on device e
 1. Close the editor. First save anything you want to keep, because **this deletes unsaved work**.
 2. Delete the folders `%LOCALAPPDATA%\SimpleMarkdownEditor` and `%APPDATA%\SimpleMarkdownEditor`. You can
    paste each path into the address bar of File Explorer to find it.
-3. If the editor has crashed while saving, look beside your documents for files ending in `.mdedit-tmp`
+3. If a save failed, or the editor crashed while saving, look beside your documents for files ending in `.mdedit-tmp`
    and delete those too.
 
 Uninstalling removes the program, its shortcuts and its registration with Windows, but leaves these two
