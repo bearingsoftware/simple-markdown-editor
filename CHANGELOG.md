@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.7.1](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.7.0...v0.7.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **MDEDIT-254:** check an indented table in a footnote, and compare without hashing ([3131d67](https://github.com/bearingsoftware/simple-markdown-editor/commit/3131d674ff9f6175358e23fb5fede0ea1b998628))
+* **MDEDIT-254:** choose the Delete Table edit by what it leaves behind ([750cc06](https://github.com/bearingsoftware/simple-markdown-editor/commit/750cc06c8957037101e5ff944e82c687aaca80e9))
+* **MDEDIT-254:** drop Delete Table's paragraph comparison and test the other checks ([79eb18f](https://github.com/bearingsoftware/simple-markdown-editor/commit/79eb18f5a3c26858615a65aae3890afa1ef43685))
+* **MDEDIT-254:** keep container prefixes when a table in a quote or list is edited ([61ebe8a](https://github.com/bearingsoftware/simple-markdown-editor/commit/61ebe8a04ffacc866e798f377ae6ee857e02c6ec))
+* **MDEDIT-254:** keep Delete Table's checks linear in the size of the document ([42203d7](https://github.com/bearingsoftware/simple-markdown-editor/commit/42203d7cf52bd4df413e32f2e1938522a17aa2a6))
+* **MDEDIT-254:** keep what follows a table in its list item when the table is deleted ([bb61f20](https://github.com/bearingsoftware/simple-markdown-editor/commit/bb61f2024c1c3123f941eeb133fb932104c761e7))
+* **MDEDIT-254:** read an indented list marker as bare when deleting a table ([38b2373](https://github.com/bearingsoftware/simple-markdown-editor/commit/38b2373d8c0d2d1ba6ca68baf0b804dce9b5220e))
+* **MDEDIT-261:** a body row past the header's cells is not a column ([bdd720a](https://github.com/bearingsoftware/simple-markdown-editor/commit/bdd720acf5e918f5d96bdd038dd3b897f8a2caf6))
+* **MDEDIT-261:** refuse a header the split reads shorter than the parser ([a3ece1c](https://github.com/bearingsoftware/simple-markdown-editor/commit/a3ece1c54041c0fe934399bf348839ad7d8e4632))
+* **MDEDIT-262:** check a bracket line only where it could be a reference definition ([6e5c110](https://github.com/bearingsoftware/simple-markdown-editor/commit/6e5c110a02832d53735b6ec5f513c1d41b85f668))
+* **MDEDIT-262:** drop a comparison the leaf check already makes ([925c5c1](https://github.com/bearingsoftware/simple-markdown-editor/commit/925c5c1d6a4ac200463b4193fb2bcff5bdbd1134))
+* **MDEDIT-262:** join indented code only where it did join, and close three unchecked shapes ([23e069c](https://github.com/bearingsoftware/simple-markdown-editor/commit/23e069c0b0aa55f3c2adb68ed70f356d704b82b7))
+* **MDEDIT-262:** keep indented text where it was when a table above it is deleted ([7f15171](https://github.com/bearingsoftware/simple-markdown-editor/commit/7f15171bc840fabaea0656a6367b91f26c951707))
+* **MDEDIT-262:** move the generated test's table check into its own function ([0ef293d](https://github.com/bearingsoftware/simple-markdown-editor/commit/0ef293da23b840ef9e02e21b188b90033fc1dd18))
+* **MDEDIT-263:** count the caret table's padded cells at its end ([70b9693](https://github.com/bearingsoftware/simple-markdown-editor/commit/70b9693e30ee9ef1f1937d3bf9c1cf6102f2be7f))
+* **MDEDIT-263:** pass the span method by path to satisfy clippy ([b40300c](https://github.com/bearingsoftware/simple-markdown-editor/commit/b40300c598e215d115e2276f4b207822075a48ed))
+* **MDEDIT-263:** take the table that starts on a shared byte as the caret's table ([e80b812](https://github.com/bearingsoftware/simple-markdown-editor/commit/e80b812b002c4a2cfe74d7b42df00892b6722399))
+* **MDEDIT-264:** offer back unsaved text for network and WSL files ([9425c3b](https://github.com/bearingsoftware/simple-markdown-editor/commit/9425c3bf17b61b80558b98142a7f3731810dddbe))
+* **MDEDIT-264:** strip invisible characters from a recovered name ([a90a1f0](https://github.com/bearingsoftware/simple-markdown-editor/commit/a90a1f0024e0d361038deac4bdb06c8047f9b9f0))
+* **MDEDIT-265:** keep text typed over a file that could not be read ([12e3eea](https://github.com/bearingsoftware/simple-markdown-editor/commit/12e3eea85ab9917cd1f285ab02a38e4cf5311a4a))
+* **MDEDIT-265:** keep text typed while no tab is open ([b42b2ff](https://github.com/bearingsoftware/simple-markdown-editor/commit/b42b2ffcc043c9e8aaf6cfec888eff7cffef6118))
+
+
+### Documentation
+
+* add a privacy policy ([158aee6](https://github.com/bearingsoftware/simple-markdown-editor/commit/158aee68ea575efad8bfbb23bfc30c3b161906dc))
+* correct the privacy policy after review ([f23a310](https://github.com/bearingsoftware/simple-markdown-editor/commit/f23a3100170bd0bf0be0bdaa220a00c2fd10b43e))
+* link to the published privacy policy ([d02d483](https://github.com/bearingsoftware/simple-markdown-editor/commit/d02d4832c2a1e76f0fea415d153198bbac1089aa))
+* make four privacy statements exact ([e019094](https://github.com/bearingsoftware/simple-markdown-editor/commit/e019094d99b71bd185464ac7ce5f3a8eaa389785))
+* **MDEDIT-254:** correct the most candidates a Delete Table tries ([7e7b2c3](https://github.com/bearingsoftware/simple-markdown-editor/commit/7e7b2c3389b8b675e3c5d73f7320b1d376ff70d4))
+* **MDEDIT-254:** record what checking a Delete Table costs ([134f40a](https://github.com/bearingsoftware/simple-markdown-editor/commit/134f40a26a46f934c9e9200af39f56926bd4bde4))
+* **MDEDIT-254:** wrap a long line ([11ab336](https://github.com/bearingsoftware/simple-markdown-editor/commit/11ab33660dbacb3706eb5a6ca9a3580befd3f89c))
+* **MDEDIT-262:** record what checking a top-level Delete Table costs ([f97b156](https://github.com/bearingsoftware/simple-markdown-editor/commit/f97b156c1179ed1dd0cce15083c37e8a1529c8ac))
+* **MDEDIT-262:** record when a top-level Delete Table is checked ([6c75dd6](https://github.com/bearingsoftware/simple-markdown-editor/commit/6c75dd60e5cebf9ad49c7d21e0ee883f6f7d6928))
+* **MDEDIT-262:** say which deletes are checked and what a jammed table costs ([01863b6](https://github.com/bearingsoftware/simple-markdown-editor/commit/01863b691e2b724254cc76e63870d98bd2332689))
+* rewrap a paragraph of the privacy policy ([d35b1a4](https://github.com/bearingsoftware/simple-markdown-editor/commit/d35b1a481b3c93b7ccd03e88b2d6279e241f0a67))
+* rewrap the privacy policy ([75d4469](https://github.com/bearingsoftware/simple-markdown-editor/commit/75d44694cc2aa37c75ee5fc152f9515334ea2571))
+
 ## [0.7.0](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.6.0...v0.7.0) (2027-01-01)
 
 
