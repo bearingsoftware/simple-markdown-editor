@@ -258,7 +258,7 @@ impl<'a> Original<'a> {
             // shows as the first now reaching over the second.
             let joined = leaves.next_if(|&&(next_kind, (_, next_until, _))| {
                 self.code_may_merge
-                    && [kind, next_kind, now_kind] == [BlockKind::CodeBlock; 3]
+                    && [kind, next_kind] == [BlockKind::CodeBlock; 2]
                     && moved(next_until).is_some_and(|end| end <= now_until)
             });
             let holds_table = at <= start && start < until;
