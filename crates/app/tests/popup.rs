@@ -1163,3 +1163,25 @@ fn a_rows_icon_is_centred_in_the_icon_column() {
         );
     }
 }
+
+/// A row closes the list, so the frame is always drawn again, whether or not the row changed the
+/// document. Save and Copy do not, and the list stayed on screen after them (MDEDIT-259).
+#[test]
+fn every_row_of_the_overflow_list_redraws() {
+    let mut narrow = editor("text", NARROWEST);
+    let (x, y) = centre_of(&narrow, Action::More);
+    narrow.click(x, y);
+    let rows = narrow
+        .menu_rows()
+        .expect("the list should be open")
+        .to_vec();
+    assert!(
+        rows.contains(&Action::Copy),
+        "the row this is most about: {rows:?}"
+    );
+
+    for action in rows {
+        let mut narrow = editor("text", NARROWEST);
+        assert!(choose_from_overflow(&mut narrow, action), "{action:?}");
+    }
+}

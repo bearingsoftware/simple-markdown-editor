@@ -229,6 +229,23 @@ fn reloading_instead_of_saving_does_not_then_write() {
     assert!(!editor.document().to_string().contains("MINE"));
 }
 
+/// Save As onto the tab's own file asks the same question, and choosing to reload changes the text
+/// on screen although nothing was written (MDEDIT-259).
+#[test]
+fn reloading_instead_of_saving_as_redraws() {
+    let dir = TempDir::new().unwrap();
+    let answers = Answers::saying(Conflict::Reload);
+    let (mut editor, path) = editor(&dir, "# Notes\n", &answers);
+    let chosen = path.clone();
+    editor.with_file_picker(Box::new(move |_| Some(chosen.clone())));
+    editor.insert_text("MINE");
+
+    externally_write(&path, "# Notes\n\ntheirs\n");
+
+    assert!(editor.save_as_prompted(), "a frame must be asked for");
+    assert!(editor.document().to_string().contains("theirs"));
+}
+
 /// The regression the ticket named: a save updates the stamp before anything can observe the file,
 /// so the *next* save must not think its own write was somebody else's.
 #[test]

@@ -85,6 +85,20 @@ fn ctrl_s_saves_without_asking() {
     assert!(std::fs::read_to_string(&path).unwrap().contains("EDITED"));
 }
 
+/// The title is set as the frame is drawn, so a save that asked for no frame left it saying there
+/// was something to save (MDEDIT-259).
+#[test]
+fn ctrl_s_redraws_to_show_the_file_is_saved() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _, _) = editor(&dir, None);
+    editor.insert_text("EDITED");
+    assert!(editor.title().contains('•'), "got {:?}", editor.title());
+
+    assert!(editor.apply_chord("s", false), "a frame must be asked for");
+
+    assert!(!editor.title().contains('•'), "got {:?}", editor.title());
+}
+
 /// A dismissed Save As writes nowhere at all — not to the new path, and not to the old one as a
 /// consolation.
 #[test]
