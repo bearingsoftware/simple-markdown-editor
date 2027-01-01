@@ -2634,7 +2634,10 @@ impl<T: TextLayout> Editor<T> {
         let Some(path) = (self.pick_save_path)(suggestion.as_deref()) else {
             return false;
         };
-        self.save_as(&path)
+        // Redrawn even when nothing was written: a file changed underneath may have been reloaded
+        // instead (MDEDIT-259).
+        self.save_as(&path);
+        true
     }
 
     /// Does what a menu item asked for. Returns whether the frame needs redrawing.
@@ -3335,9 +3338,11 @@ impl<T: TextLayout> Editor<T> {
             // this the shifted chord fell into the plain-save arm. The menu has always labelled
             // Ctrl+Shift+S as Save As, and the label was the thing telling the truth.
             "s" | "S" if shift => self.save_as_prompted(),
+            // Redrawn although the text is the same: the title, the tab and the Save button all show
+            // whether there is anything to save (MDEDIT-259).
             "s" | "S" => {
                 self.save();
-                false
+                true
             }
             "o" | "O" => self.open_prompted(),
             "n" | "N" => {
@@ -7191,8 +7196,8 @@ impl<T: TextLayout> Editor<T> {
 
         // **An open list is above everything else**, and so is asked next. This function's order is
         // the whole of the z-order, in both directions: drawn last, asked first.
-        if let Some(acted) = self.click_menu(x, y) {
-            return acted || dismissed;
+        if self.click_menu(x, y) {
+            return true;
         }
         // The scrollbar next, because it *overlays* the text rather than taking width from it —
         // a press on the bar must never also land in the document underneath.
@@ -7936,17 +7941,22 @@ impl<T: TextLayout> Editor<T> {
     /// to the menu: on a row it acts, off the panel it closes and is swallowed. That is what every
     /// menu does, and the alternative — a click that both dismisses and lands — is how somebody
     /// closing a menu accidentally moves their caret.
-    fn click_menu(&mut self, x: f32, y: f32) -> Option<bool> {
-        let menu = self.open_menu.clone()?;
+    ///
+    /// Such a click always needs a redraw, whatever the row did, because the list has closed.
+    /// Passing on what the row answered left the list on screen after Save and Copy (MDEDIT-259).
+    fn click_menu(&mut self, x: f32, y: f32) -> bool {
+        let Some(menu) = self.open_menu.clone() else {
+            return false;
+        };
         if menu.kind == toolbar::Menu::TableSize {
             let cell = popup::grid::hit_test(x, y, menu.at);
             self.close_menu();
             // The cell is zero-based and a table of no rows is not a table: the top-left square is
             // one row by one column, which is a header and nothing under it.
-            return Some(match cell {
-                Some((row, column)) => self.document_mut().insert_table(row + 1, column + 1),
-                None => true,
-            });
+            if let Some((row, column)) = cell {
+                self.document_mut().insert_table(row + 1, column + 1);
+            }
+            return true;
         }
         let hit = popup::hit_test(menu.len(), x, y, menu.at, menu.width);
         self.close_menu();
@@ -7954,30 +7964,26 @@ impl<T: TextLayout> Editor<T> {
             // Choosing a hidden tab shows it, and the next frame's strip moves to include it —
             // `overflowing` keeps the active tab in view, which is what makes the list a way *to*
             // the tab rather than a second, separate place to switch from.
-            return Some(match hit.and_then(|row| menu.tabs.get(row).copied()) {
-                Some(index) => match self.workspace.activate(index) {
-                    Ok(_) => true,
-                    Err(error) => {
-                        crate::log_error!("could not open tab: {error}");
-                        true
-                    }
-                },
-                None => true,
-            });
+            if let Some(index) = hit.and_then(|row| menu.tabs.get(row).copied())
+                && let Err(error) = self.workspace.activate(index)
+            {
+                crate::log_error!("could not open tab: {error}");
+            }
+            return true;
         }
-        match hit.and_then(|row| menu.rows.get(row).copied()) {
+        if let Some(action) = hit.and_then(|row| menu.rows.get(row).copied()) {
             // **A displaced dropdown opens its own panel** (MDEDIT-193). The overflow list holds the
             // buttons the bar dropped, verbatim, and some of those open a panel rather than edit
             // anything — so sending every row to `perform` made Headings and Table dead rows, the
             // list closing on a click that did nothing. Asked through `menu_for`, as the bar asks, so
             // Table still opens the edit list inside a table and the next button to open a panel is
             // covered without anyone remembering it here.
-            Some(action) => Some(match self.menu_for(action) {
+            match self.menu_for(action) {
                 Some(kind) => self.open_in_place_of_overflow(kind),
                 None => self.perform(action),
-            }),
-            None => Some(true),
+            };
         }
+        true
     }
 
     /// Opens `kind` where the overflow list just was, under the `More` button that list hung from.
