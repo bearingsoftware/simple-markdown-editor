@@ -112,6 +112,14 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
   optional: a killed run never rewrites the file, so without it the previous quit's `true` survives
   and the next launch calls a crash recovery an ordinary restore. Only the wording depends on it, but
   the wording is the whole point — an ordinary restore says nothing, a recovery says so.
+- **Text typed with no document showing becomes an untitled tab** (MDEDIT-265). With no tab, or with
+  the active tab's file unreadable (an encoding that will not decode), the editor shows a scratch
+  `Document`, which no tab owns, so it was never stored or asked about. The unreadable tab stays, for
+  Reopen with Encoding. Once its text
+  differs from what it started as, the `Document` itself moves into a new tab, undo history and
+  selection included, and a fresh scratch takes its place. It is done in `wake_after_event` and
+  before a snapshot, so no command has to know. Text, not revision: an edit that was undone makes no
+  tab. Undoing to the starting text afterwards leaves the tab.
 - **The way out asks nothing; Discard lives on the per-tab close.** MDEDIT-82 removed the window
   dialog entirely — see the entry above — and the reasoning that shaped its buttons is why there is
   nothing left to ask: Keep was "do what the store already does", Discard would have been Keep with

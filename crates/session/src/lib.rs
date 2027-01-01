@@ -508,6 +508,15 @@ impl Workspace {
     /// The number counts up and is never reused while the editor runs, so closing "Untitled 1" does
     /// not make the next one "Untitled 1" again while it is still on screen.
     pub fn add_untitled(&mut self) -> usize {
+        // **Plain, not Markdown** (MDEDIT-93). A new buffer has no name, and the name is the only
+        // thing this editor will read to decide what a file is. It becomes Markdown at the moment it
+        // is saved as `.md`, through `bind_to_path`.
+        self.add_untitled_holding(Document::in_language(&mdedit_language::PLAIN))
+    }
+
+    /// As [`add_untitled`](Self::add_untitled), for a buffer that already exists: its text, history,
+    /// selection and language come with it.
+    pub fn add_untitled_holding(&mut self, document: Document) -> usize {
         self.next_untitled = self.next_untitled.saturating_add(1);
         let snapshot_id = self.take_snapshot_id();
         self.tabs.push(Tab {
@@ -515,10 +524,7 @@ impl Workspace {
             snapshot_id,
             caret: ByteOffset::ZERO,
             open: Some(OpenTab {
-                // **Plain, not Markdown** (MDEDIT-93). A new buffer has no name, and the name is the
-                // only thing this editor will read to decide what a file is. It becomes Markdown at
-                // the moment it is saved as `.md`, through `bind_to_path`.
-                document: Document::in_language(&mdedit_language::PLAIN),
+                document,
                 file: None,
             }),
         });
