@@ -1,0 +1,10 @@
+{
+  "guide": "Harbour Guide",
+  "edition": 2,
+  "published": false,
+  "routes": [
+    { "name": "Lighthouse loop", "metres": 4200, "minutes": 70 },
+    { "name": "Old quay", "metres": 2800, "minutes": 45 },
+    { "name": "Cliff path", "metres": 7500, "minutes": 140, "notes": null }
+  ]
+}
