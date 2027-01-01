@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.7.0](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.6.0...v0.7.0) (2027-01-01)
+
+
+### Features
+
+* **MDEDIT-241:** embed the version details in mdedit.exe ([4485d8a](https://github.com/bearingsoftware/simple-markdown-editor/commit/4485d8ad0e086496d65edc7740949fbf5b6737ff))
+
+
+### Bug Fixes
+
+* **deps:** bump rustix to 1.1.6 and tokio to 1.53.3 ([d5db308](https://github.com/bearingsoftware/simple-markdown-editor/commit/d5db308a4e2649cf6e62798b0ce8f1ed59cb680a))
+* **deps:** pin minimatch to 11.0.10, the first release that fixes GHSA-3924-r96c-gp9w ([5a47cfb](https://github.com/bearingsoftware/simple-markdown-editor/commit/5a47cfb3547c7213d721bffa0399a23715f41691))
+* **deps:** pin minimatch to 11.0.25, the first release that fixes GHSA-p9q2-3w37-w9wr ([845780d](https://github.com/bearingsoftware/simple-markdown-editor/commit/845780dd244b7b5f3fe1a386399759e096320ac6))
+* **deps:** pin the minimatch override and hold two new transitive versions ([b41d89a](https://github.com/bearingsoftware/simple-markdown-editor/commit/b41d89ae588662d2583d7aef403fa0237a04a845))
+* **deps:** rebuild the lockfiles from origin/main with only the bumps ([b9368b9](https://github.com/bearingsoftware/simple-markdown-editor/commit/b9368b94893754c71736310810ff268ba5173d16))
+* **MDEDIT-233:** default the floor check to the real files, and say what build-status.sh does on a breach ([014dc03](https://github.com/bearingsoftware/simple-markdown-editor/commit/014dc03bb12a5afa7fa14c7c16bbd1e23da2b8d5))
+* **MDEDIT-233:** fail the floor check on a figure that is not a number ([2590c77](https://github.com/bearingsoftware/simple-markdown-editor/commit/2590c77b0fa01d77f05f9425c8b515c2e92ed4fb))
+* **MDEDIT-233:** read the unit floors and restore the IME line ([cca22d4](https://github.com/bearingsoftware/simple-markdown-editor/commit/cca22d45c3be51de2227e30e136657e4757ffc98))
+* **MDEDIT-241:** publish one run at a time per tag, and check out the tag by its full name ([16ef561](https://github.com/bearingsoftware/simple-markdown-editor/commit/16ef561a7e50f9965364b55c7f09b487ff3f69d3))
+* **MDEDIT-244:** typing after End no longer splits a CRLF line ending ([c3f7334](https://github.com/bearingsoftware/simple-markdown-editor/commit/c3f7334d4a35d9648b43605994876c2ff843c1f1))
+* **MDEDIT-245:** insert a tab sent as Unicode input into the document ([44b119a](https://github.com/bearingsoftware/simple-markdown-editor/commit/44b119a514781a7434ad3ef6724c700b2641253e))
+* **MDEDIT-245:** keep the line breaks and tabs in text sent as Unicode input ([188959d](https://github.com/bearingsoftware/simple-markdown-editor/commit/188959d814e3dfbc249bb751bdf2a573f8043d5d))
+* **MDEDIT-245:** text from text expanders and password managers is now typed ([8ed0ddf](https://github.com/bearingsoftware/simple-markdown-editor/commit/8ed0ddf02ea7715721a221ad4b9f50b8ddee1908))
+* **MDEDIT-247:** keep the recovery copy up to date with work done by mouse ([9a7a511](https://github.com/bearingsoftware/simple-markdown-editor/commit/9a7a5114759ac0cdcdfee4f6df61bea937c848c5))
+* **MDEDIT-248:** drop a redundant lookup for a new table row's ending ([c61afec](https://github.com/bearingsoftware/simple-markdown-editor/commit/c61afec1030125b196f4b160a17a21ab29bfd385))
+* **MDEDIT-248:** formatting and table edits keep a Windows file's line breaks ([6bf3a77](https://github.com/bearingsoftware/simple-markdown-editor/commit/6bf3a771322e86c84dd981f09c6c700cf14461d6))
+* **MDEDIT-249:** CRLF and LF files are no longer copied to look for old Mac line endings ([5f2c0c1](https://github.com/bearingsoftware/simple-markdown-editor/commit/5f2c0c1f31f5b8971066a32aa3e327ef2c315817))
+* **MDEDIT-249:** old Mac files get line numbers, code blocks and tables like any other ([b27bcd3](https://github.com/bearingsoftware/simple-markdown-editor/commit/b27bcd34c09cab2952bb49ad30a145fc8da553e6))
+* **MDEDIT-249:** satisfy clippy in fit_endings ([ae31d84](https://github.com/bearingsoftware/simple-markdown-editor/commit/ae31d84be6d0ab3884b630a584a6a9eb0c9a32c7))
+* **MDEDIT-249:** table commands no longer crash on a file with old Mac line endings ([017d0af](https://github.com/bearingsoftware/simple-markdown-editor/commit/017d0af8e6296e7f12283f852735990221552d6d))
+* **MDEDIT-249:** writing several line endings over text no longer loses one ([2e3dafe](https://github.com/bearingsoftware/simple-markdown-editor/commit/2e3dafebeca043e2cad3d4e2a18b09c47efc5fa4))
+* **MDEDIT-252:** clear recovery copies once restored work is saved or closed ([97dacb3](https://github.com/bearingsoftware/simple-markdown-editor/commit/97dacb39273cb3b9bb0b6858dfa2aeea804ecd15))
+* **MDEDIT-252:** declining a changed file keeps older copies you have not seen ([97dbd7e](https://github.com/bearingsoftware/simple-markdown-editor/commit/97dbd7ec3d0b32e6ac5974dadf6d5aeae45db4b2))
+* **MDEDIT-252:** drop renumbering of records that are empty at start-up ([cc7dfcc](https://github.com/bearingsoftware/simple-markdown-editor/commit/cc7dfcc678201db23b2cac42a0fbd4154d9724c9))
+* **MDEDIT-252:** record what declining keeps and what an unreadable manifest costs ([f6346f4](https://github.com/bearingsoftware/simple-markdown-editor/commit/f6346f4b86cb1f1528f92b96ec4b0b036b4dee0c))
+* **MDEDIT-252:** show the file's own tab after restoring several copies of it ([b70d44c](https://github.com/bearingsoftware/simple-markdown-editor/commit/b70d44c7c95b629fc9b23ae0a3041682aa2a4daa))
+* **MDEDIT-255:** formatting beside an accented or CJK character no longer crashes ([b8f2325](https://github.com/bearingsoftware/simple-markdown-editor/commit/b8f23255e338b2ee6d56fdc7f31418bcfb20c97f))
+* **MDEDIT-259:** Ctrl+S clears the unsaved mark at once ([f815f2d](https://github.com/bearingsoftware/simple-markdown-editor/commit/f815f2da9373b07948b3e18b8ea67a3e816cd981))
+* **MDEDIT-259:** redraw after any overflow list row and after Save As ([74d1329](https://github.com/bearingsoftware/simple-markdown-editor/commit/74d1329461e109153b05e63a494e22ca07a7499a))
+
+
+### Documentation
+
+* **MDEDIT-233:** add CONTRIBUTING and correct the README state ([532de7a](https://github.com/bearingsoftware/simple-markdown-editor/commit/532de7a66c99e4cd3848f10ea172ba7e280ab607))
+* **MDEDIT-233:** correct the invariant clause, the set-up and the concurrency note ([b2f9ed3](https://github.com/bearingsoftware/simple-markdown-editor/commit/b2f9ed373d1a61c24b7e08cd521b7c7368072b39))
+* **MDEDIT-233:** document the scans and the coverage floor check ([50c32fa](https://github.com/bearingsoftware/simple-markdown-editor/commit/50c32fa5301ce4aeb194287db44e290a310d45ed))
+* **MDEDIT-237:** say what drawn and the saved title do not prove ([1ab3155](https://github.com/bearingsoftware/simple-markdown-editor/commit/1ab3155d45ac2ebaf264e2a5ac29b881169af963))
+* **MDEDIT-241:** add the code signing policy and the draft release flow ([f775fa2](https://github.com/bearingsoftware/simple-markdown-editor/commit/f775fa2f214f4f2f8bccc79123ada3d1292829ae))
+* **MDEDIT-241:** split the release recovery by cause ([ef6dbd7](https://github.com/bearingsoftware/simple-markdown-editor/commit/ef6dbd7b87e00d193eca16521995a21b2fb53990))
+* **MDEDIT-243:** cover the VS Code extension and the release steps ([2e13d63](https://github.com/bearingsoftware/simple-markdown-editor/commit/2e13d6334372fadec21fa91bee5fe81d06b0c212))
+* **MDEDIT-243:** say which release failures leave nothing published ([7f7a15e](https://github.com/bearingsoftware/simple-markdown-editor/commit/7f7a15e242d793ead7eb8ac6a6ed9bd033850aac))
+* **MDEDIT-245:** say exactly what the window trial covers ([038dc3e](https://github.com/bearingsoftware/simple-markdown-editor/commit/038dc3ed05eb46b556f1ea2c008556dcb6bda75b))
+* **MDEDIT-249:** record the parse cost of looking for lone CRs ([e73e1e9](https://github.com/bearingsoftware/simple-markdown-editor/commit/e73e1e9f3cd8fc53dab22a4f9b14fda3d60df5b2))
+* **MDEDIT-252:** wrap two overlong lines ([f53dcd6](https://github.com/bearingsoftware/simple-markdown-editor/commit/f53dcd6f76c4900da297d9d1557e701cf130570e))
+
 ## [0.6.0](https://github.com/bearingsoftware/simple-markdown-editor/compare/v0.5.4...v0.6.0) (2026-12-28)
 
 
