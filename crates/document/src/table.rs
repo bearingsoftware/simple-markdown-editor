@@ -397,9 +397,7 @@ impl Document {
         let mut column = 0;
         let mut seen_row = false;
         for block in self.blocks() {
-            // A block that starts at the table's end belongs to the next table, which may begin on
-            // the same byte.
-            if block.span().start() < table.start() || block.span().start() >= table.end() {
+            if block.span().start() < table.start() || block.span().end() > table.end() {
                 continue;
             }
             match block.kind() {
