@@ -672,6 +672,21 @@ fn deleting_a_table_leaves_the_text_around_it_where_it_was() {
             ">\t- |^a|\n>\t  |---|\n>\t  \n>\t  > q\n",
             ">\t- \n>\t  > q\n",
         ),
+        // A marker that no longer makes an item is read into the tight text above it.
+        ("- p\n  + |^a|\n    |---|\n", "- p\n  \n"),
+        // An empty line left here would become part of the code above.
+        ("> + ```\n> |^a|\n> |---|\n", "> + ```\n"),
+        // Footnotes and definitions hold the table in their own text.
+        ("[^1]: |^a|\n    |---|\n", "[^1]: \n"),
+        (
+            "[^1]: - |^a|\n      |---|\n\n      more\n",
+            "[^1]: - \n      more\n",
+        ),
+        ("[^1]: > |^a|\n    > |---|\n", "[^1]: > \n"),
+        ("term\n: |^a|\n  |---|\n", "term\n: \n"),
+        ("term\n: - |^a|\n    |---|\n", "term\n: - \n"),
+        // No blank line follows, and the table's own lines still have to go whole.
+        ("-\n  |^a|\n  |---|\n  - sub\n", "-\n  - sub\n"),
         // Three markers left alone would be a thematic break.
         ("- - - - |^a|\n        |---|\n", "- - \n"),
         // The emptied marker would be read as part of the paragraph above, so it goes too.
@@ -683,7 +698,7 @@ fn deleting_a_table_leaves_the_text_around_it_where_it_was() {
         ("- a\n  - |^a|\n    |---|\n", "- a\n  \n"),
         ("> p\n> - |^a|\n>   |---|\n", "> p\n> \n"),
     ] {
-        let mut doc = at(&source.replace('^', ""), "a|");
+        let mut doc = at(&source.replace("|^a", "|a"), "a|");
         assert!(doc.delete_table(), "{source:?}");
         assert_eq!(doc.to_string(), wanted, "from {source:?}");
     }

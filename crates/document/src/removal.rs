@@ -32,7 +32,6 @@ struct Shape<'a> {
     /// Every block but a paragraph, which a list loses on turning tight, a list, which its items
     /// stand for, and quotes and items, which are containers.
     leaves: Vec<(BlockKind, Extent<'a>)>,
-    paragraphs: Vec<Extent<'a>>,
 }
 
 impl<'a> Shape<'a> {
@@ -40,7 +39,6 @@ impl<'a> Shape<'a> {
         let mut shape = Self {
             containers: Vec::new(),
             leaves: Vec::new(),
-            paragraphs: Vec::new(),
         };
         for block in doc.blocks() {
             let (kind, end) = (block.kind(), block.span().end().get());
@@ -56,8 +54,10 @@ impl<'a> Shape<'a> {
                 BlockKind::ListItem | BlockKind::BlockQuote => {
                     shape.containers.push(((kind, start), end));
                 }
-                BlockKind::Paragraph => shape.paragraphs.push((start, end, slice.trim())),
-                BlockKind::List | BlockKind::TableRow | BlockKind::TableCell => {}
+                BlockKind::Paragraph
+                | BlockKind::List
+                | BlockKind::TableRow
+                | BlockKind::TableCell => {}
                 _ => {
                     // A footnote or a definition: a leaf for its own sake, and around others.
                     if kind == BlockKind::Other {
@@ -81,13 +81,6 @@ impl<'a> Shape<'a> {
             open.retain(|&(_, end)| at < end);
             open.iter().map(|&(container, _)| container).collect()
         })
-    }
-
-    /// The text of the paragraph holding the byte at `at`, if one does.
-    fn paragraph(&self, at: usize) -> Option<&'a str> {
-        let after = self.paragraphs.partition_point(|&(start, ..)| start <= at);
-        let &(_, end, text) = self.paragraphs.get(after.checked_sub(1)?)?;
-        (at < end).then_some(text)
     }
 }
 
@@ -214,14 +207,9 @@ impl Document {
                     },
                 );
 
-            let paragraphs = shape.paragraphs.iter().all(|&(at, _, text)| {
-                moved(at).is_some_and(|at| after.paragraph(at).is_none_or(|now| now == text))
-            });
-
             let moved_points: Option<Vec<usize>> = points.iter().map(|&at| moved(at)).collect();
             containers
                 && same_leaves
-                && paragraphs
                 && moved_points.is_some_and(|points| {
                     after
                         .around(&points)
