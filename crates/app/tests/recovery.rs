@@ -21,6 +21,7 @@
 use mdedit_app::SAMPLE;
 use mdedit_app::clipboard::Clipboard;
 use mdedit_app::editor::Editor;
+use mdedit_app::tabs;
 use mdedit_app::toolbar::{self, Action};
 use mdedit_document::Selection;
 use mdedit_menu_win::Command;
@@ -1846,4 +1847,123 @@ fn opening_a_file_over_the_untouched_sample_makes_only_its_tab() {
 
     assert_eq!(editor.workspace().tabs().len(), 1);
     assert!(editor.workspace().tabs()[0].path().is_some());
+}
+
+// ---- MDEDIT-265: a tab whose file cannot be read shows the scratch document ----
+
+/// Its index into `mdedit_file::choices()`, as `encodings.rs` has it.
+const WINDOWS_1252: usize = 4;
+const UNDECODABLE: &[u8] = b"caf\xe9 \x81\x8d";
+
+/// A sample editor that has just opened a file it cannot decode.
+fn undecodable(dir: &TempDir) -> (Editor<Grid>, std::path::PathBuf) {
+    let path = dir.path().join("legacy.txt");
+    std::fs::write(&path, UNDECODABLE).unwrap();
+    let mut editor = sample(dir);
+    assert!(!editor.open_paths(std::slice::from_ref(&path)));
+    let _ = editor.build_frame(1200.0, 700.0, 1.0);
+    idle(&mut editor);
+    (editor, path)
+}
+
+fn click_tab(editor: &mut Editor<Grid>, index: usize) {
+    let _ = editor.build_frame(1200.0, 700.0, 1.0);
+    let rect = editor.tab_rects()[index];
+    editor.click(rect.x + 5.0, toolbar::HEIGHT + tabs::STRIP_HEIGHT / 2.0);
+    assert_eq!(editor.workspace().active(), Some(index));
+}
+
+#[test]
+fn typing_over_an_unreadable_file_goes_to_an_untitled_tab() {
+    let dir = TempDir::new().unwrap();
+    let session = dir.path().join("session.json");
+    let (mut editor, path) = undecodable(&dir);
+    assert_eq!(editor.workspace().tabs().len(), 1);
+
+    editor.insert_text("typed ");
+    let typed = editor.document().to_string();
+    assert!(typed.contains("typed "));
+    idle(&mut editor);
+
+    assert_eq!(editor.workspace().tabs().len(), 2);
+    assert_eq!(editor.workspace().active(), Some(1));
+    assert!(editor.workspace().tabs()[1].is_untitled());
+    assert!(editor.is_modified());
+    assert_eq!(editor.document().to_string(), typed);
+    assert_eq!(stored(&dir), [typed.as_str()]);
+    assert!(editor.may_close());
+    editor.save_session_on_exit(&session);
+
+    click_tab(&mut editor, 0);
+    assert_eq!(editor.workspace().tabs()[0].path(), Some(path.as_path()));
+    assert!(editor.apply_command(Command::ReopenWith(WINDOWS_1252)));
+    assert!(editor.document().to_string().starts_with("café "));
+    assert_eq!(std::fs::read(&path).unwrap(), UNDECODABLE);
+    drop(editor);
+
+    let (workspace, _) = Workspace::restore_session(&session).unwrap();
+    let mut next = Editor::with_workspace(workspace, Grid::new());
+    next.activate_saved_tab();
+    next.with_snapshot_store(Store::in_directory(dir.path().join("recovery")));
+    next.restore_unsaved_work(true);
+
+    assert_eq!(next.workspace().tabs().len(), 2);
+    assert!(next.workspace().tabs()[1].is_untitled());
+    assert_eq!(next.document().to_string(), typed);
+}
+
+#[test]
+fn close_all_after_typing_over_an_unreadable_file_leaves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, path) = undecodable(&dir);
+    editor.with_prompt(Box::new(AlwaysDiscard));
+
+    editor.insert_text("typed ");
+    idle(&mut editor);
+    assert!(editor.apply_command(Command::CloseAll));
+    assert_eq!(editor.workspace().tabs().len(), 0);
+    idle(&mut editor);
+
+    assert_eq!(editor.workspace().tabs().len(), 0);
+    assert_eq!(stored(&dir), [""; 0]);
+    assert_eq!(std::fs::read(&path).unwrap(), UNDECODABLE);
+}
+
+#[test]
+fn looking_at_an_unreadable_file_makes_no_extra_tab() {
+    let dir = TempDir::new().unwrap();
+    let (mut editor, _) = undecodable(&dir);
+
+    assert!(editor.press_right(false));
+    idle(&mut editor);
+    editor.click_at(100.0, 100.0);
+    idle(&mut editor);
+    assert!(editor.may_close());
+
+    assert_eq!(editor.workspace().tabs().len(), 1);
+    assert_eq!(stored(&dir), [""; 0]);
+}
+
+#[test]
+fn text_typed_before_an_unreadable_file_is_opened_stays_in_its_tab() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("legacy.txt");
+    std::fs::write(&path, UNDECODABLE).unwrap();
+    let mut editor = sample(&dir);
+    editor.insert_text("first ");
+    idle(&mut editor);
+
+    assert!(!editor.open_paths(std::slice::from_ref(&path)));
+    idle(&mut editor);
+    assert_eq!(editor.workspace().tabs().len(), 2);
+    assert_eq!(stored(&dir), [sample_with("first ")]);
+
+    editor.insert_text("second ");
+    idle(&mut editor);
+    assert_eq!(editor.workspace().tabs().len(), 3);
+    assert_eq!(
+        unsaved(&editor),
+        [sample_with("first "), editor.document().to_string()]
+    );
+    assert!(editor.document().to_string().contains("second "));
 }

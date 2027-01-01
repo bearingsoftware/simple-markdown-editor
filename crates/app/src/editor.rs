@@ -954,7 +954,7 @@ pub enum Hovered {
 pub struct Editor<T: TextLayout> {
     /// Every open tab. The active one supplies the buffer being edited.
     workspace: Workspace,
-    /// Used only when no file is open, for the built-in sample.
+    /// Used only when no document is showing, for the built-in sample.
     scratch: Document,
     /// What `scratch` started as, and the last revision of it compared against that.
     starting: String,
@@ -2069,11 +2069,12 @@ impl<T: TextLayout> Editor<T> {
         }
     }
 
-    /// Text typed with no tab open belongs to none, so nothing would store it or ask about it
-    /// (MDEDIT-265). The document itself moves into a tab, and its history and caret with it.
+    /// Text typed with no document showing belongs to no tab, so nothing would store it or ask about
+    /// it (MDEDIT-265). That is no tab, or a tab whose file could not be read. The document itself
+    /// moves into a new tab, and its history and caret with it.
     fn keep_untabbed_text(&mut self) {
         let revision = self.scratch.revision();
-        if !self.workspace.tabs().is_empty() || revision == self.scratch_seen {
+        if self.workspace.active_open().is_some() || revision == self.scratch_seen {
             return;
         }
         self.scratch_seen = revision;
@@ -2421,7 +2422,7 @@ impl<T: TextLayout> Editor<T> {
         self.session_ended.load(Ordering::Acquire)
     }
 
-    /// The buffer being edited: the active tab's, or the scratch document if no file is open.
+    /// The buffer being edited: the active tab's, or the scratch document if it has none to show.
     #[must_use]
     pub fn document(&self) -> &Document {
         self.workspace
