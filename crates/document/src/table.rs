@@ -18,6 +18,9 @@
 //!
 //! # What is *not* rewritten
 //!
+//! **A line's container prefix is kept as written** (MDEDIT-254): the `>` markers and indent that
+//! put a row inside a quote or a list item.
+//!
 //! **A cell's text is moved, never re-rendered.** It is taken as bytes and put back as bytes, so
 //! inline emphasis keeps its own token, an escaped `\|` stays escaped, and a link keeps whatever
 //! form it was written in. Only the padding around a cell and the dashes under it are this module's
@@ -101,6 +104,9 @@ pub struct Table {
     /// What each source line ends with: the header, the delimiter, then each body row. The last is
     /// whatever follows `span` in the buffer, which may be nothing.
     endings: Vec<&'static str>,
+    /// What precedes each source line, as written, parallel to `endings`. The header's is empty:
+    /// its own is outside `span`, and may hold a list marker.
+    prefixes: Vec<String>,
 }
 
 /// Which source line row `row` is on. The delimiter is line one.
@@ -163,7 +169,15 @@ impl Table {
         }
     }
 
-    /// Writes the table back out with its pipes aligned, each line ending as it did.
+    /// Gives a row inserted at `at` the prefix of the line above it, which below the header is the
+    /// delimiter's.
+    fn add_prefix(&mut self, at: usize) {
+        let line = line_of(at).min(self.prefixes.len());
+        let above = self.prefixes.get(line.saturating_sub(1)).cloned();
+        self.prefixes.insert(line, above.unwrap_or_default());
+    }
+
+    /// Writes the table back out with its pipes aligned, each line prefixed and ending as it did.
     ///
     /// Widths are counted in **characters, not bytes or display columns**. Bytes would misalign
     /// every non-ASCII table; true display width needs the font, which this crate deliberately
@@ -174,9 +188,11 @@ impl Table {
         let widths = self.widths();
         let mut out = String::new();
         for (index, row) in self.rows.iter().enumerate() {
+            out.push_str(self.prefix(line_of(index)));
             out.push_str(&Self::write_row(row, &widths));
             out.push_str(self.ending(line_of(index)));
             if index == 0 {
+                out.push_str(self.prefix(1));
                 out.push_str(&self.write_delimiter(&widths));
                 out.push_str(self.ending(1));
             }
@@ -186,6 +202,15 @@ impl Table {
 
     fn ending(&self, line: usize) -> &'static str {
         self.endings.get(line).copied().unwrap_or("\n")
+    }
+
+    /// How many quotes the table is in, by the delimiter's prefix.
+    pub(crate) fn depth(&self) -> usize {
+        self.prefix(1).matches('>').count()
+    }
+
+    fn prefix(&self, line: usize) -> &str {
+        self.prefixes.get(line).map_or("", String::as_str)
     }
 
     /// The width each column is written to: its widest cell, and never under [`MIN_WIDTH`].
@@ -263,7 +288,22 @@ impl Document {
             *last = self.ending_after(span.end());
         }
 
-        let mut lines = lines_inclusive(body).map(line_body);
+        let depth = quote_depth(body);
+        let (prefixes, sources): (Vec<String>, Vec<&str>) = lines_inclusive(body)
+            .map(line_body)
+            .enumerate()
+            .map(|(index, line)| {
+                let from = if index == 0 {
+                    0
+                } else {
+                    prefix_len(line, depth)
+                };
+                let (prefix, rest) = line.split_at(from);
+                (prefix.to_owned(), rest)
+            })
+            .unzip();
+
+        let mut lines = sources.into_iter();
         let header = split_row(lines.next()?);
         let alignments: Vec<Alignment> = split_row(lines.next()?)
             .iter()
@@ -281,7 +321,41 @@ impl Document {
             alignments,
             row_spans,
             endings,
+            prefixes,
         })
+    }
+
+    /// [`table_at`](Self::table_at), or `None` where the parser reads the cells differently from
+    /// [`split_row`], as it does `\\|`: writing those back would move text between cells.
+    fn editable_table(&self, at: ByteOffset) -> Option<Table> {
+        let table = self.table_at(at)?;
+        let mut blocks = self.blocks().iter().skip_while(|block| {
+            block.kind() != BlockKind::Table || block.span().start() != table.span.start()
+        });
+        blocks.next()?;
+
+        let (mut rows, mut column) = (0, 0);
+        for block in blocks {
+            match block.kind() {
+                BlockKind::TableRow => {
+                    rows += 1;
+                    column = 0;
+                }
+                BlockKind::TableCell => {
+                    let read = self.rope().byte_slice(block.span().range()).to_string();
+                    // A row the parser padded has empty cells the split does not.
+                    let split = table.rows.get(rows - 1)?.get(column);
+                    if read.trim() != split.map_or("", String::as_str) {
+                        return None;
+                    }
+                    column += 1;
+                }
+                _ => break,
+            }
+        }
+        // No source is known to differ here. The check stays because the operations index `rows` by
+        // the parser's row, and would panic past its end.
+        (rows == table.rows.len()).then_some(table)
     }
 
     /// Which row and column of its table the caret is in, header row included as row zero.
@@ -337,19 +411,14 @@ impl Document {
         let Some((row, _)) = self.caret_cell() else {
             return false;
         };
-        let Some(mut table) = self.table_at(self.selection().head()) else {
+        let Some(mut table) = self.editable_table(self.selection().head()) else {
             return false;
         };
-
-        // The parser counted the rows. A line it ends and the split above does not would leave
-        // `row` past the end.
-        if row >= table.rows.len() {
-            return false;
-        }
 
         let at = if below || row == 0 { row + 1 } else { row };
         table.rows.insert(at, vec![String::new(); table.columns()]);
         table.add_ending(at, self.ending_at(self.selection().head()));
+        table.add_prefix(at);
         self.rewrite(&table)
     }
 
@@ -358,13 +427,9 @@ impl Document {
         let Some((_, column)) = self.caret_cell() else {
             return false;
         };
-        let Some(mut table) = self.table_at(self.selection().head()) else {
+        let Some(mut table) = self.editable_table(self.selection().head()) else {
             return false;
         };
-
-        if column >= table.columns() {
-            return false;
-        }
 
         let at = if right { column + 1 } else { column };
         for row in &mut table.rows {
@@ -389,15 +454,12 @@ impl Document {
         if row == 0 {
             return false;
         }
-        let Some(mut table) = self.table_at(self.selection().head()) else {
+        let Some(mut table) = self.editable_table(self.selection().head()) else {
             return false;
         };
-        if row >= table.rows.len() {
-            return false;
-        }
-
         table.rows.remove(row);
         table.remove_ending(row);
+        table.prefixes.remove(line_of(row));
         self.rewrite(&table)
     }
 
@@ -409,10 +471,10 @@ impl Document {
         let Some((_, column)) = self.caret_cell() else {
             return false;
         };
-        let Some(mut table) = self.table_at(self.selection().head()) else {
+        let Some(mut table) = self.editable_table(self.selection().head()) else {
             return false;
         };
-        if table.columns() <= 1 || column >= table.columns() {
+        if table.columns() <= 1 {
             return false;
         }
 
@@ -427,19 +489,32 @@ impl Document {
         self.rewrite(&table)
     }
 
-    /// Deletes the whole table, and the newline that ended it.
+    /// Deletes the whole table.
+    ///
+    /// Outside any container its lines go whole. Inside one, the edit is chosen by what it leaves
+    /// behind, and where none tried leaves the rest as it was nothing changes (MDEDIT-254).
     pub fn delete_table(&mut self) -> bool {
         let Some(table) = self.table_at(self.selection().head()) else {
             return false;
         };
-        let ending = self.ending_after(table.span.end()).len();
-        let end = ByteOffset::new(table.span.end().get() + ending);
-        let span = ByteSpan::new(table.span.start(), end);
+        let start = table.span.start();
+        let line = self.source_line(start).start();
+        let prefix = self.rope().byte_slice(line.get()..start.get()).to_string();
+        let end = table.span.end().get() + self.ending_after(table.span.end()).len();
+
+        let (span, left) = if prefix.trim().is_empty() && !self.in_container(start) {
+            self.line_removal(ByteSpan::new(line, ByteOffset::new(end)))
+        } else {
+            let Some(edit) = self.contained_removal(&table) else {
+                return false;
+            };
+            edit
+        };
 
         self.transact(|doc| {
-            let ok = doc.remove_lines(span);
+            let ok = doc.replace(span, &left).is_ok();
             if ok {
-                doc.set_selection(crate::Selection::caret(span.start()));
+                doc.set_selection(crate::Selection::caret(span.start().min(start)));
             }
             ok
         })
@@ -467,11 +542,60 @@ impl Document {
                 // The caret's byte moved with the padding around it. Clamping to the table keeps it
                 // in the table rather than wherever the old offset now points.
                 let end = ByteOffset::new(span.start().get() + rendered.len() - last);
-                doc.set_selection(crate::Selection::caret(at.min(end)));
+                let at = out_of_prefix(table, span.start(), &rendered, at.min(end));
+                doc.set_selection(crate::Selection::caret(at));
             }
             ok
         })
     }
+}
+
+/// `at`, or the start of its row's text where `at` is in the prefix of a line of `rendered`, which
+/// is `table` as written at byte `base`.
+fn out_of_prefix(table: &Table, base: ByteOffset, rendered: &str, at: ByteOffset) -> ByteOffset {
+    let mut line_at = base.get();
+    for (line, text) in lines_inclusive(rendered).enumerate() {
+        let after = line_at + table.prefix(line).len();
+        if (line_at..after).contains(&at.get()) {
+            return ByteOffset::new(after);
+        }
+        line_at += text.len();
+    }
+    at
+}
+
+/// How many quotes the table `text` is in.
+///
+/// The delimiter row cannot begin with `>` any other way, so its markers give the depth.
+fn quote_depth(text: &str) -> usize {
+    lines_inclusive(text).nth(1).map_or(0, |line| {
+        line.bytes()
+            .take_while(|b| b.is_ascii_whitespace() || *b == b'>')
+            .filter(|b| *b == b'>')
+            .count()
+    })
+}
+
+/// How many bytes of `line` come before its row: blanks, and no more than `depth` `>` markers, as
+/// a cell may begin with one.
+pub(crate) fn prefix_len(line: &str, depth: usize) -> usize {
+    let bytes = line.as_bytes();
+    let blanks = |from: usize| {
+        bytes
+            .iter()
+            .skip(from)
+            .take_while(|b| b.is_ascii_whitespace())
+            .count()
+    };
+    let mut from = 0;
+    for _ in 0..depth {
+        let marker = from + blanks(from);
+        if bytes.get(marker) != Some(&b'>') {
+            break;
+        }
+        from = marker + 1;
+    }
+    from + blanks(from)
 }
 
 /// The span of each row's cells in `text`, which starts at byte `base` of the buffer.
@@ -481,35 +605,21 @@ impl Document {
 fn source_row_spans(base: usize, text: &str) -> Vec<ByteSpan> {
     let mut spans = Vec::new();
     let mut at = 0;
-    // A quote's prefix is on every line but the first, which the table's own span starts after. The
-    // delimiter row cannot begin with `>` any other way, so its markers give the depth to strip.
-    let depth = lines_inclusive(text).nth(1).map_or(0, |line| {
-        line.bytes()
-            .take_while(|b| b.is_ascii_whitespace() || *b == b'>')
-            .filter(|b| *b == b'>')
-            .count()
-    });
+    let depth = quote_depth(text);
     for (index, raw) in lines_inclusive(text).enumerate() {
         let line_at = at;
         at += raw.len();
         if index == 1 {
             continue;
         }
-        let bytes = line_body(raw).as_bytes();
-        let mut from = 0;
-        if index > 0 {
-            for _ in 0..depth {
-                let blanks = bytes
-                    .iter()
-                    .skip(from)
-                    .take_while(|b| b.is_ascii_whitespace())
-                    .count();
-                if bytes.get(from + blanks) != Some(&b'>') {
-                    break;
-                }
-                from += blanks + 1;
-            }
-        }
+        let line = line_body(raw);
+        let bytes = line.as_bytes();
+        // The first line's prefix is before the table's own span.
+        let from = if index == 0 {
+            0
+        } else {
+            prefix_len(line, depth)
+        };
         let first = bytes
             .iter()
             .skip(from)

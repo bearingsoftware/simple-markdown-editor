@@ -180,3 +180,42 @@ removing a fence works its own out, and block and table commands still approxima
 
 Snapping cannot cover an offset that is not a caret. `empty_pair` adds a delimiter's length to one,
 so it reads with `str::get`.
+
+## MDEDIT-254: a table in a quote or list item keeps each line's prefix
+
+The table's block starts after the first line's prefix, and every later line still has its own. Those
+were read as part of the first cell and dropped on the way out, so a row insert could nest the quote
+deeper or move rows out of a list item. Each line's prefix is now on the model, as written, and goes
+back byte for byte. A new row takes the prefix of the line above it, never the header's, which may
+hold a list marker. The indent of an ordinary table is kept the same way.
+
+**A table the split reads differently from the parser is not rewritten.** The parser takes `\\|` for
+an escaped pipe and the split does not. A row missing its quote marker needs no such check: the
+parser ends the table there.
+
+**Delete Table in a container is chosen by its result, not by the shape of its marker.** Three rounds
+of review found marker shapes a hand-written test of them missed: task boxes, indents, tabs, and
+markers stacked on one line. `removal.rs` now tries, in order, removing the table alone (an empty
+line of the container stays), removing the blank lines after it too (an item may open with only one),
+and removing it with its line's markers, innermost first (an empty item cannot interrupt a paragraph,
+and three `-` alone are a thematic break). Each is parsed, and the first that leaves every other block
+with the same kind, text and containers is made. Only a quote or item that held nothing but the table
+may go. Where none passes, nothing is changed. A table in no container is still removed unchecked
+(MDEDIT-262).
+
+The price is one parse per candidate tried, on top of the one the edit always cost. Delete time in
+milliseconds with the table in a list at the end of the file, against the same edit unchecked. The
+first candidate is taken, or three are refused. Measured on an i7-1270P on mains power with no other
+build or test running, release build, one run each:
+
+| 5 MB of | Unchecked | First candidate | Refusal |
+| --- | --- | --- | --- |
+| Short paragraphs | 94 | 202 | 346 |
+| Mixed content | 175 | 400 | 588 |
+| One-line list items | 236 | 549 | 825 |
+| Quotes | 341 | 848 | 1159 |
+| Definitions | 316 | 839 | 1233 |
+| Lines of eight nested items | 612 | 1431 | 2093 |
+
+At 1 MB each is about a fifth of that. Most of it is parsing. Only the four innermost markers of a line
+are tried, which bounds the count at six.

@@ -13,6 +13,7 @@
 
 use mdedit_document::table::Alignment;
 use mdedit_document::{Document, Selection};
+use mdedit_language::BlockKind;
 use mdedit_offsets::ByteOffset;
 use proptest::prelude::*;
 
@@ -456,4 +457,701 @@ fn a_table_in_a_nested_quote_is_spanned_after_both_prefixes() {
         ),
         [" a | b ", " longer | x "]
     );
+}
+
+// ---- tables in quotes and list items (MDEDIT-254) ----
+
+const COMMANDS: [fn(&mut Document) -> bool; 6] = [
+    |doc| doc.insert_table_row(false),
+    |doc| doc.insert_table_row(true),
+    |doc| doc.insert_table_column(false),
+    |doc| doc.insert_table_column(true),
+    Document::delete_table_row,
+    Document::delete_table_column,
+];
+
+/// A table somewhere, as the bytes around it. Lines are written `\n` and the test converts them.
+struct Layout {
+    /// Everything before the header's first pipe, its prefix included.
+    before: &'static str,
+    /// The delimiter's prefix, then each body row's, all different from one another where the
+    /// container allows it.
+    prefixes: [&'static str; 3],
+    after: &'static str,
+    /// What Delete Table leaves.
+    deleted: &'static str,
+}
+
+const LAYOUTS: &[Layout] = &[
+    Layout {
+        before: "> ",
+        prefixes: ["> ", ">  ", ">\t"],
+        after: "\n",
+        deleted: "> \n",
+    },
+    Layout {
+        before: "out\n\n> in\n>\n> ",
+        prefixes: ["> ", "> ", "> "],
+        after: "\n>\n> tail\n\nout\n",
+        deleted: "out\n\n> in\n>\n> \n>\n> tail\n\nout\n",
+    },
+    Layout {
+        before: "> > ",
+        prefixes: ["> > ", ">> ", "> >"],
+        after: "\n> >\n> > tail\n",
+        deleted: "> > \n> >\n> > tail\n",
+    },
+    Layout {
+        before: ">",
+        prefixes: [">", ">  ", ">"],
+        after: "",
+        deleted: ">",
+    },
+    Layout {
+        before: "- para\n\n  ",
+        prefixes: ["  ", "   ", "  "],
+        after: "\n\n  more\n\nout\n",
+        deleted: "- para\n\n  \n\n  more\n\nout\n",
+    },
+    Layout {
+        before: "- ",
+        prefixes: ["  ", "   ", "    "],
+        after: "\n\n  more\n\nout\n",
+        deleted: "- \n  more\n\nout\n",
+    },
+    Layout {
+        before: "1. ",
+        prefixes: ["   ", "    ", "   "],
+        after: "\n2. next\n",
+        deleted: "1. \n2. next\n",
+    },
+    Layout {
+        before: "> - ",
+        prefixes: [">   ", ">    ", ">   "],
+        after: "\n>\n>   more\n> - next\n",
+        deleted: "> - \n>   more\n> - next\n",
+    },
+    Layout {
+        before: "- > ",
+        prefixes: ["  > ", "  >  ", "  >"],
+        after: "\n\n  more\n",
+        deleted: "- > \n\n  more\n",
+    },
+    Layout {
+        before: "- a\n\n  > ",
+        prefixes: ["  > ", "  > ", "  > "],
+        after: "",
+        deleted: "- a\n\n  > ",
+    },
+    Layout {
+        before: "-\n  ",
+        prefixes: ["  ", "  ", "  "],
+        after: "\n\n  more\n",
+        deleted: "-\n  more\n",
+    },
+    Layout {
+        before: "x\n\n  ",
+        prefixes: [" ", "  ", "   "],
+        after: "\n\ny\n",
+        deleted: "x\n\n\ny\n",
+    },
+    Layout {
+        before: "- a\n\nx\n\n",
+        prefixes: ["", "", ""],
+        after: "\n\ny",
+        deleted: "- a\n\nx\n\n\ny",
+    },
+];
+
+#[test]
+fn every_operation_keeps_each_lines_container_prefix() {
+    // Per command: the lines written, each with the source line whose prefix it keeps.
+    let expected: [&[(usize, &str)]; 6] = [
+        &[
+            (0, "| a   | b   |"),
+            (1, "| --- | --- |"),
+            (1, "|     |     |"),
+            (2, "| c   | d   |"),
+            (3, "| e   | f   |"),
+        ],
+        &[
+            (0, "| a   | b   |"),
+            (1, "| --- | --- |"),
+            (2, "| c   | d   |"),
+            (2, "|     |     |"),
+            (3, "| e   | f   |"),
+        ],
+        &[
+            (0, "|     | a   | b   |"),
+            (1, "| --- | --- | --- |"),
+            (2, "|     | c   | d   |"),
+            (3, "|     | e   | f   |"),
+        ],
+        &[
+            (0, "| a   |     | b   |"),
+            (1, "| --- | --- | --- |"),
+            (2, "| c   |     | d   |"),
+            (3, "| e   |     | f   |"),
+        ],
+        &[
+            (0, "| a   | b   |"),
+            (1, "| --- | --- |"),
+            (3, "| e   | f   |"),
+        ],
+        &[
+            (0, "| b   |"),
+            (1, "| --- |"),
+            (2, "| d   |"),
+            (3, "| f   |"),
+        ],
+    ];
+
+    for layout in LAYOUTS {
+        for eol in ["\n", "\r\n", "\r"] {
+            let ends = |text: &str| text.replace('\n', eol);
+            let table = |lines: &[(usize, &str)]| {
+                let lines: Vec<String> = lines
+                    .iter()
+                    .map(|&(from, line)| {
+                        let prefix = from.checked_sub(1).map_or("", |at| layout.prefixes[at]);
+                        format!("{prefix}{line}")
+                    })
+                    .collect();
+                format!(
+                    "{}{}{}",
+                    ends(layout.before),
+                    lines.join(eol),
+                    ends(layout.after)
+                )
+            };
+            let source = table(&[(0, "|a|b|"), (1, "|---|---|"), (2, "|c|d|"), (3, "|e|f|")]);
+
+            for (command, lines) in COMMANDS.iter().zip(expected) {
+                let mut doc = at(&source, "c|");
+                assert!(command(&mut doc), "{source:?}");
+                assert_eq!(doc.to_string(), table(lines), "from {source:?}");
+                assert!(doc.undo());
+                assert_eq!(doc.to_string(), source);
+            }
+
+            let mut doc = at(&source, "c|");
+            assert!(doc.delete_table(), "{source:?}");
+            assert_eq!(doc.to_string(), ends(layout.deleted), "from {source:?}");
+            assert!(doc.undo());
+            assert_eq!(doc.to_string(), source);
+        }
+    }
+}
+
+#[test]
+fn deleting_a_table_leaves_the_text_around_it_where_it_was() {
+    for (source, wanted) in [
+        ("> |^a|\n> |---|\nafter\n", "> \nafter\n"),
+        ("before\n\n> |^a|\n> |---|\n", "before\n\n> \n"),
+        ("- |^a|\n  |---|\n", "- \n"),
+        ("- |^a|\n  |---|\n\nout\n", "- \n\nout\n"),
+        ("- |^a|\n  |---|\n  ## h\n", "- \n  ## h\n"),
+        ("1) |^a|\n   |---|\n\n\n   more\n", "1) \n   more\n"),
+        ("- x\n- |^a|\n  |---|\n\n- y\n", "- x\n- \n\n- y\n"),
+        ("- - |^a|\n    |---|\n\n  out\n", "- - \n\n  out\n"),
+        ("> -\n>   |^a|\n>   |---|\n>\n>   m\n", "> -\n>   m\n"),
+        ("- [ ] |^a|\n  |---|\n\n  more\n", "- [ ] \n  more\n"),
+        ("- [x] |^a|\n  |---|\n\n  - sub\n", "- [x] \n  - sub\n"),
+        ("1. [X] |^a|\n   |---|\n\n   more\n", "1. [X] \n   more\n"),
+        ("- [ ] |^a|\n  |---|\n", "- [ ] \n"),
+        // The innermost item is the one whose marker is bare.
+        ("- - |^a|\n    |---|\n\n    more\n", "- - \n    more\n"),
+        // A tab-indented item's block starts on the line break before it.
+        ("- w\n\t- |^a|\n\t  |---|\nout\n", "- w\n\t\nout\n"),
+        (
+            "- w\r\n\t- |^a|\r\n\t  |---|\r\nout\r\n",
+            "- w\r\n\t\r\nout\r\n",
+        ),
+        // Here it starts on the quote's `>`.
+        (
+            ">\t- |^a|\n>\t  |---|\n>\t  \n>\t  > q\n",
+            ">\t- \n>\t  > q\n",
+        ),
+        // A marker that no longer makes an item is read into the tight text above it.
+        ("- p\n  + |^a|\n    |---|\n", "- p\n  \n"),
+        // An empty line left here would become part of the code above.
+        ("> + ```\n> |^a|\n> |---|\n", "> + ```\n"),
+        // Footnotes and definitions hold the table in their own text.
+        ("[^1]: |^a|\n    |---|\n", "[^1]: \n"),
+        (
+            "[^1]: - |^a|\n      |---|\n\n      more\n",
+            "[^1]: - \n      more\n",
+        ),
+        ("[^1]: > |^a|\n    > |---|\n", "[^1]: > \n"),
+        ("term\n: |^a|\n  |---|\n", "term\n: \n"),
+        ("term\n: - |^a|\n    |---|\n", "term\n: - \n"),
+        // No blank line follows, and the table's own lines still have to go whole.
+        ("-\n  |^a|\n  |---|\n  - sub\n", "-\n  - sub\n"),
+        // Two blank lines would put the quote outside the definition.
+        ("x\n: |^a|\n  |---|\n  \n  > q\n", "x\n: \n  > q\n"),
+        // Indented into a footnote or definition, the lines going whole would pull `p` into it.
+        ("[^1]: q\n    |^a|\n    |-|\np\n", "[^1]: q\n    \np\n"),
+        ("term\n: q\n\n  |^a|\n  |-|\np\n", "term\n: q\n\n  \np\n"),
+        // Three markers left alone would be a thematic break.
+        ("- - - - |^a|\n        |---|\n", "- - \n"),
+        // The emptied marker would be read as part of the paragraph above, so it goes too.
+        ("p\n- |^a|\n  |---|\n", "p\n\n"),
+        ("p\n* |^a|\n  |---|\n", "p\n\n"),
+        ("p\n+ |^a|\n  |---|\n", "p\n\n"),
+        ("p\n1. |^a|\n   |---|\n", "p\n\n"),
+        ("p\r- |^a|\r  |---|\n", "p\n\n"),
+        ("- a\n  - |^a|\n    |---|\n", "- a\n  \n"),
+        ("> p\n> - |^a|\n>   |---|\n", "> p\n> \n"),
+    ] {
+        let mut doc = at(&source.replace("|^a", "|a"), "a|");
+        assert!(doc.delete_table(), "{source:?}");
+        assert_eq!(doc.to_string(), wanted, "from {source:?}");
+    }
+}
+
+#[test]
+fn a_cell_may_begin_with_a_quote_marker() {
+    let mut doc = at("> | a | b |\n> |---|---|\n> | > x | d |\n", "d");
+    assert!(doc.insert_table_row(true));
+    assert_eq!(
+        doc.to_string(),
+        "> | a   | b   |\n> | --- | --- |\n> | > x | d   |\n> |     |     |\n"
+    );
+}
+
+#[test]
+fn rows_without_outer_pipes_keep_their_prefix() {
+    let mut doc = at("> - a | b\n>   --|--\n>   c | d\n", "c");
+    assert!(doc.insert_table_row(true));
+    assert_eq!(
+        doc.to_string(),
+        "> - | a   | b   |\n>   | --- | --- |\n>   | c   | d   |\n>   |     |     |\n"
+    );
+}
+
+/// A line without the quote's marker ends the table there, so it is never rewritten.
+#[test]
+fn a_line_that_left_the_quote_is_left_alone() {
+    let mut doc = at("> | a |\n> |---|\n| c |\n", "a");
+    assert!(doc.insert_table_row(true));
+    assert_eq!(doc.to_string(), "> | a   |\n> | --- |\n> |     |\n| c |\n");
+}
+
+/// The parser reads `\\|` as an escaped pipe and the split does not, so a rewrite would add a column.
+#[test]
+fn a_table_the_split_reads_differently_is_not_rewritten() {
+    for source in [
+        "| a | b |\n|---|---|\n| c \\\\| d | e |\n",
+        "> | a | b |\n> |---|---|\n> | c | d \\\\| e |\n",
+    ] {
+        for command in COMMANDS {
+            let mut doc = at(source, "c");
+            assert!(!command(&mut doc), "{source:?}");
+            assert_eq!(doc.to_string(), source);
+            assert!(!doc.undo(), "no step was left");
+        }
+        let mut doc = at(source, "c");
+        assert!(doc.caret_cell().is_some());
+        assert!(doc.table_at(doc.selection().head()).is_some());
+        assert!(
+            doc.delete_table(),
+            "removing it moves no text between cells"
+        );
+    }
+}
+
+/// The re-pad moves rows under the caret's byte, which can leave it among a prefix's markers.
+#[test]
+fn the_caret_is_never_left_in_a_prefix() {
+    let source =
+        "> > |aaaaaaaa|b|\n> > |------------------------|---|\n> >      |c|d|\n> >      |e|f|\n";
+    for offset in 0..source.len() {
+        for command in COMMANDS {
+            let mut doc = Document::from(source);
+            doc.set_selection(Selection::caret(ByteOffset::new(offset)));
+            if !command(&mut doc) {
+                continue;
+            }
+            let text = doc.to_string();
+            let head = doc.selection().head().get();
+            let line = text[..head].rfind('\n').map_or(0, |at| at + 1);
+            let pipe = line + text[line..].find('|').unwrap_or(0);
+            assert!(
+                line == 0 || head >= pipe,
+                "caret at {head} is in a prefix of {text:?}, from {offset}"
+            );
+        }
+    }
+}
+
+/// Removing the marker would leave the rest of the item behind, and leaving it would eat the
+/// paragraph above.
+#[test]
+fn a_table_that_cannot_be_taken_out_safely_stays() {
+    for source in [
+        "p\n- |a|\n  |---|\n\n  more\n",
+        "- a\n  * |a|\n    |---|\n\n    more\n",
+        "> p\n> - |a|\n>   |---|\n>\n>   more\n",
+        // Emptied, the item would start further left and take in the line after it.
+        "- - x\n -   |a|\n     |---|\n     - sub\n    - sub\n",
+    ] {
+        let mut doc = at(source, "a|");
+        assert!(!doc.delete_table(), "{source:?}");
+        assert_eq!(doc.to_string(), source);
+        assert!(!doc.undo(), "no step was left");
+    }
+}
+
+/// The blocks around the byte where `word` starts, outermost first, without the two kinds that
+/// come and go as a list turns tight or loses an item.
+fn around(doc: &Document, word: &str) -> Option<Vec<BlockKind>> {
+    let at = doc.to_string().find(word)?;
+    let blocks = doc
+        .blocks()
+        .iter()
+        .filter(|block| block.span().start().get() <= at && at < block.span().end().get());
+    Some(
+        blocks
+            .map(mdedit_language::Block::kind)
+            .filter(|kind| !matches!(kind, BlockKind::Paragraph | BlockKind::List))
+            .collect(),
+    )
+}
+
+#[test]
+fn deleting_a_table_keeps_every_other_blocks_kind_and_container() {
+    // The table's first line up to its pipe, and the prefix of its other lines.
+    let containers = [
+        ("- ", "  "),
+        ("* ", "  "),
+        ("+ ", "  "),
+        ("1. ", "   "),
+        ("- [ ] ", "  "),
+        ("- [x] ", "  "),
+        ("1. [X] ", "   "),
+        ("- - ", "    "),
+        ("> ", "> "),
+        ("> - ", ">   "),
+        ("> - [ ] ", ">   "),
+        ("- > ", "  > "),
+    ];
+    // `~` stands for the container's prefix on a following line.
+    let following = [
+        "",
+        "\n~\n~more\n",
+        "\n~\n~- sub\n",
+        "\n~\n~2. sub\n",
+        "\n~\n~```\n~code\n~```\n",
+        "\n~\n~---\n~z\n",
+        "\n~\n~## head\n",
+        "\nout\n",
+        "\n\nout\n",
+    ];
+    for (first, rest) in containers {
+        let quote = if first.starts_with('>') { "> " } else { "" };
+        for preceding in ["", "p\n", "p\n\n"] {
+            let preceding = if preceding.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "{quote}{}",
+                    preceding.replace("\n\n", &format!("\n{quote}\n"))
+                )
+            };
+            for after in following {
+                let after = after.replace('~', rest);
+                let source = format!("{preceding}{first}|a|\n{rest}|---|{after}");
+                let mut doc = at(&source, "a|");
+                let original = at(&source, "a|");
+                assert!(doc.caret_cell().is_some(), "a table in {source:?}");
+                if !doc.delete_table() {
+                    assert_eq!(doc.to_string(), source);
+                    // Only an item with more in it, right under a paragraph, is refused.
+                    assert!(
+                        after.starts_with(&format!("\n{rest}")) && preceding.ends_with("p\n"),
+                        "refused {source:?}"
+                    );
+                    continue;
+                }
+                assert_left_as_it_was(&original, &doc, &source);
+            }
+        }
+    }
+}
+
+/// Every word outside the table is in the blocks it was in, and no block of a kind that text can
+/// turn into has come or gone.
+fn assert_left_as_it_was(original: &Document, doc: &Document, source: &str) {
+    let text = doc.to_string();
+    for word in [
+        "w", "p\n", "p\r", "more", "sub", "sib", "code", "z\n", "head", "out",
+    ] {
+        let was = around(original, word);
+        if was.is_some() {
+            assert_eq!(
+                around(doc, word),
+                was,
+                "{word:?}: {source:?} became {text:?}"
+            );
+        }
+    }
+    // A marker left under the paragraph without making an item is read as more of it.
+    let paragraph = |doc: &Document| {
+        let text = doc.to_string();
+        let at = text.find("p\n").or_else(|| text.find("p\r"))?;
+        doc.blocks()
+            .iter()
+            .filter(|block| block.kind() == BlockKind::Paragraph)
+            .map(mdedit_language::Block::span)
+            .find(|span| (span.start().get()..span.end().get()).contains(&at))
+            .map(|span| span.slice(&text).trim().to_owned())
+    };
+    if let Some(now) = paragraph(doc) {
+        // A tight item's paragraph has no block until the list turns loose, and anything read into
+        // it would follow the `p`.
+        match paragraph(original) {
+            Some(was) => assert_eq!(now, was, "{source:?} became {text:?}"),
+            None => assert!(now.ends_with('p'), "{source:?} became {text:?}"),
+        }
+    }
+    for kind in [
+        BlockKind::Heading(2),
+        BlockKind::ThematicBreak,
+        BlockKind::CodeBlock,
+        BlockKind::BlockQuote,
+    ] {
+        let count = |doc: &Document| doc.blocks().iter().filter(|b| b.kind() == kind).count();
+        assert_eq!(
+            count(doc),
+            count(original),
+            "{kind:?}: {source:?} became {text:?}"
+        );
+    }
+}
+
+/// The lines of `source` that are not the two of the table at line `table_at` are in `text` in
+/// order, each with its ending, and no other ending than `eol` is.
+fn assert_lines_kept(source: &str, text: &str, eol: &str, table_at: usize) {
+    let mut written = text.split_inclusive(eol);
+    for (index, line) in source.split_inclusive(eol).enumerate() {
+        let blank = line.trim_matches([' ', '\t', '>', '\r', '\n']).is_empty();
+        if index == table_at || index == table_at + 1 || blank {
+            continue;
+        }
+        assert!(
+            written.any(|other| other == line),
+            "{line:?}: {source:?} became {text:?}"
+        );
+    }
+    let stray = text.replace(eol, "");
+    assert!(!stray.contains(['\r', '\n']), "{source:?} became {text:?}");
+}
+
+/// Every `STRIDE`th combination is run, to keep the test quick. It shares no factor with how many
+/// choices any part has, so every pair of choices still meets.
+const STRIDE: usize = 17;
+
+/// Every shape of list marker a table can follow, so that none is left to a list written by hand.
+#[test]
+fn deleting_a_table_after_any_marker_keeps_the_text_around_it() {
+    // The outer container's marker, what carries it on to later lines, and the column that reaches.
+    let outers = [
+        ("", "", 0),
+        ("> ", "> ", 2),
+        (">\t", ">\t", 4),
+        ("- ", "  ", 2),
+        ("- - ", "    ", 4),
+        ("- - - ", "      ", 6),
+        ("- w\n\t", "\t", 4),
+    ];
+    let indents = ["", " ", "  ", "   "];
+    let markers = ["-", "*", "+", "1.", "1)", "10."];
+    let gaps = [" ", "  ", "   ", "\t"];
+    let tasks = ["", "[ ] ", "[x] ", "[X] "];
+    let eols = ["\n", "\r\n", "\r"];
+    let sizes = [
+        outers.len(),
+        indents.len(),
+        markers.len(),
+        gaps.len(),
+        tasks.len(),
+        3,
+        5,
+        eols.len(),
+    ];
+
+    let mut tested = 0;
+    for combination in (0..sizes.iter().product()).step_by(STRIDE) {
+        let mut rest_of = combination;
+        let [outer, indent, marker, gap, task, above, below, eol] = sizes.map(|size| {
+            let choice = rest_of % size;
+            rest_of /= size;
+            choice
+        });
+        let (outer, carried, width) = outers[outer];
+        let (indent, marker, gap) = (indents[indent], markers[marker], gaps[gap]);
+        let (task, eol) = (tasks[task], eols[eol]);
+
+        // Where the item's content starts, a tab running to the next fourth column.
+        let column = width + indent.len() + marker.len();
+        let column = if gap == "\t" {
+            column / 4 * 4 + 4
+        } else {
+            column + gap.len()
+        };
+        let rest = format!("{carried}{}", " ".repeat(column - width));
+        let blank = carried.trim_end();
+        let preceding = match above {
+            0 => outer.to_owned(),
+            1 => format!("{outer}p\n{carried}"),
+            _ => format!("{outer}p\n{blank}\n{carried}"),
+        };
+        let after = match below {
+            0 => String::new(),
+            1 => format!("\n{rest}\n{rest}more\n"),
+            2 => format!("\n{rest}\n{rest}- sub\n"),
+            3 => format!("\n{carried}{indent}{marker} sib\n"),
+            _ => "\n\nout\n".to_owned(),
+        };
+        let first = format!("{preceding}{indent}{marker}{gap}{task}|a|");
+        let delimiter = format!("{rest}|---|");
+        let source = format!("{first}\n{delimiter}{after}").replace('\n', eol);
+
+        let original = Document::from(source.as_str());
+        if !original
+            .blocks()
+            .iter()
+            .any(|b| b.kind() == BlockKind::Table)
+        {
+            continue;
+        }
+        tested += 1;
+        let mut doc = at(&source, "a|");
+        if !doc.delete_table() {
+            assert_eq!(doc.to_string(), source);
+            assert!(!doc.undo(), "no step was left");
+            // The emptied marker line has to stay where the item goes on, and cannot right under
+            // a paragraph, the tab outer's own `w` included. Where it is all dashes, a rule, it
+            // has to stay for a sibling too.
+            let under = above == 1 || (above == 0 && outer.contains('w'));
+            let marks = format!("{outer}{indent}{marker}{task}").replace([' ', '\t'], "");
+            let rule = marks.len() >= 3 && marks.bytes().all(|b| b == b'-');
+            let goes_on = below == 1 || below == 2;
+            assert!(
+                (under && goes_on) || (rule && (goes_on || below == 3)),
+                "refused {source:?}"
+            );
+            continue;
+        }
+        assert!(
+            !doc.blocks().iter().any(|b| b.kind() == BlockKind::Table),
+            "{source:?}"
+        );
+        assert_left_as_it_was(&original, &doc, &source);
+        let table_at = preceding.matches('\n').count();
+        assert_lines_kept(&source, &doc.to_string(), eol, table_at);
+        assert!(doc.undo());
+        assert_eq!(doc.to_string(), source);
+    }
+    assert_eq!(tested, 5_731);
+}
+
+/// Before the table, the prefix of its other lines, and after it.
+const CONTAINERS: &[(&str, &str, &str)] = &[
+    ("", "", "\n"),
+    ("> ", "> ", "\n\nout\n"),
+    ("> > ", ">> ", "\n> >\n> > tail\n"),
+    (">", ">", ""),
+    ("- ", "  ", "\n\nout\n"),
+    ("1. ", "   ", "\n2. next\n"),
+    ("> - ", ">   ", "\n"),
+    ("- > ", "  > ", "\n"),
+    ("- para\n\n  ", "  ", "\n\n  more\n"),
+    ("x\n\n  ", " ", "\n"),
+    ("- [ ] ", "  ", "\n\nout\n"),
+    ("1. [x] ", "   ", "\n"),
+];
+
+/// A caret in the cell at `row` and `column`.
+fn enter(doc: &mut Document, row: usize, column: usize) {
+    let found = (0..doc.to_string().len()).any(|offset| {
+        doc.set_selection(Selection::caret(ByteOffset::new(offset)));
+        doc.caret_cell() == Some((row, column))
+    });
+    assert!(found, "no cell {row},{column} in {:?}", doc.to_string());
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+
+    #[test]
+    fn a_contained_table_survives_any_sequence_of_operations(
+        container in prop::sample::select(CONTAINERS),
+        eol in prop::sample::select(&["\n", "\r\n", "\r"][..]),
+        rows in 1_usize..4,
+        columns in 1_usize..4,
+        operations in prop::collection::vec(
+            (0..COMMANDS.len(), any::<prop::sample::Index>(), any::<prop::sample::Index>()),
+            1..6,
+        ),
+    ) {
+        let (before, prefix, after) = container;
+        let (before, after) = (before.replace('\n', eol), after.replace('\n', eol));
+        let mut model: Vec<Vec<String>> = (0..rows)
+            .map(|row| (0..columns).map(|column| format!("v{row}{column}")).collect())
+            .collect();
+        let line = |cells: &[String]| format!("|{}|", cells.join("|"));
+        let mut lines = vec![line(&model[0]), line(&vec!["---".to_owned(); columns])];
+        lines.extend(model.iter().skip(1).map(|row| line(row)));
+        let source = format!("{before}{}{after}", lines.join(&format!("{eol}{prefix}")));
+
+        let mut doc = Document::from(source.as_str());
+        let mut steps = 0;
+        for (command, row, column) in operations {
+            let (row, column) = (row.index(model.len()), column.index(model[0].len()));
+            enter(&mut doc, row, column);
+            let did = COMMANDS[command](&mut doc);
+            let allowed = match command {
+                4 => row > 0,
+                5 => model[0].len() > 1,
+                _ => true,
+            };
+            prop_assert_eq!(did, allowed);
+            if !did {
+                continue;
+            }
+            steps += 1;
+            match command {
+                0 | 1 => {
+                    let at = if command == 1 || row == 0 { row + 1 } else { row };
+                    model.insert(at, vec![String::new(); model[0].len()]);
+                }
+                2 | 3 => {
+                    for cells in &mut model {
+                        cells.insert(column + command - 2, String::new());
+                    }
+                }
+                4 => {
+                    model.remove(row);
+                }
+                _ => {
+                    for cells in &mut model {
+                        cells.remove(column);
+                    }
+                }
+            }
+
+            let text = doc.to_string();
+            prop_assert!(text.starts_with(&before) && text.ends_with(&after), "{:?}", text);
+            let tables = doc.blocks().iter().filter(|b| b.kind() == BlockKind::Table).count();
+            let parsed = doc.blocks().iter().filter(|b| b.kind() == BlockKind::TableRow).count();
+            prop_assert_eq!((tables, parsed), (1, model.len()), "{:?}", &text);
+            let table = doc.table_at(ByteOffset::new(before.len())).expect("a table");
+            prop_assert_eq!(&table.rows, &model, "{:?}", &text);
+        }
+        for _ in 0..steps {
+            prop_assert!(doc.undo());
+        }
+        prop_assert_eq!(doc.to_string(), source);
+    }
 }
