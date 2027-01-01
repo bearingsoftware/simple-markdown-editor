@@ -1648,3 +1648,171 @@ fn a_failed_save_as_keeps_the_copy() {
 
     assert_eq!(stored(&dir), ["a thought"]);
 }
+
+// ---- text whose file cannot be given back (MDEDIT-264) ----
+
+const SHARE: &str = r"\\server\share\notes.md";
+
+fn tab_names(editor: &Editor<Grid>) -> Vec<String> {
+    let tabs = editor.workspace().tabs();
+    tabs.iter().map(mdedit_session::Tab::display_name).collect()
+}
+
+fn manifest_text(dir: &TempDir) -> String {
+    let path = dir.path().join("recovery").join("manifest.json");
+    std::fs::read_to_string(path).unwrap_or_default()
+}
+
+/// The one tab an entry for a network file comes back as.
+fn assert_recovered(editor: &Editor<Grid>, text: &str) {
+    assert_eq!(tab_names(editor), ["notes.md (recovered)"]);
+    let tab = &editor.workspace().tabs()[0];
+    assert!(tab.is_modified());
+    assert!(tab.is_untitled());
+    assert_eq!(tab.path(), None);
+    let document = &tab.open().unwrap().document;
+    assert_eq!(document.to_string(), text);
+    assert_eq!(document.language().name(), "Markdown");
+}
+
+#[test]
+fn a_network_files_text_comes_back_named_and_unbound_across_restarts() {
+    let dir = TempDir::new().unwrap();
+    left_behind(
+        &dir,
+        &[(3, Some(std::path::Path::new(SHARE)), "# only copy\n", 0)],
+    );
+
+    let mut first = launch(&dir, &[], &unasked());
+    assert_recovered(&first, "# only copy\n");
+    let session = dir.path().join("session.json");
+    first.workspace().save_session(&session).unwrap();
+    let listed = std::fs::read_to_string(&session).unwrap();
+    assert!(!listed.contains("notes.md"), "{listed}");
+    idle(&mut first);
+    assert!(!manifest_text(&dir).contains("server"));
+    drop(first);
+
+    for _ in 0..2 {
+        let mut next = launch(&dir, &[], &unasked());
+        assert_recovered(&next, "# only copy\n");
+        idle(&mut next);
+        assert_eq!(snapshot_files(&dir), 1);
+        assert_eq!(stored(&dir), ["# only copy\n"]);
+    }
+}
+
+/// A verbatim path to a file that is there, with a stamp that does not match it: were the path kept,
+/// the file would be looked at and the conflict asked about.
+#[cfg(windows)]
+#[test]
+fn a_device_path_is_not_looked_at() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    let verbatim = format!(r"\\?\{}", path.display()).replace('\\', "\\\\");
+    let recovery = dir.path().join("recovery");
+    std::fs::create_dir_all(&recovery).unwrap();
+    std::fs::write(recovery.join("1.snapshot"), "edit").unwrap();
+    manifest(
+        &dir,
+        &[format!(
+            r#"{{"id":1,"path":"{verbatim}","modified_ms":1,"len":1}}"#
+        )],
+    );
+
+    let conflict = unasked();
+    let editor = launch(&dir, &[], &conflict);
+    assert_eq!(conflict.asked(), 0);
+    assert_recovered(&editor, "edit");
+}
+
+#[test]
+fn save_as_of_a_recovered_tab_offers_the_name_and_leaves_no_copy() {
+    let dir = TempDir::new().unwrap();
+    left_behind(&dir, &[(3, Some(std::path::Path::new(SHARE)), "kept", 0)]);
+    let target = dir.path().join("elsewhere.md");
+    let mut editor = launch(&dir, &[], &unasked());
+    idle(&mut editor);
+
+    let offered = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let (seen, chosen) = (std::rc::Rc::clone(&offered), target.clone());
+    editor.with_file_picker(Box::new(move |suggestion| {
+        *seen.borrow_mut() = suggestion.map(str::to_owned);
+        Some(chosen.clone())
+    }));
+    assert!(editor.save_as_prompted());
+
+    assert_eq!(offered.borrow().as_deref(), Some("notes.md"));
+    assert_eq!(editor.workspace().tabs()[0].path(), Some(target.as_path()));
+    assert_eq!(tab_names(&editor), ["elsewhere.md"]);
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "kept");
+    assert_eq!(snapshot_files(&dir), 0);
+    assert_eq!(manifest_text(&dir), "");
+}
+
+#[test]
+fn discarding_a_recovered_tab_leaves_no_copy() {
+    let dir = TempDir::new().unwrap();
+    left_behind(&dir, &[(3, Some(std::path::Path::new(SHARE)), "kept", 0)]);
+    let mut editor = launch(&dir, &[], &unasked());
+    idle(&mut editor);
+
+    editor.with_prompt(Box::new(AlwaysDiscard));
+    assert!(editor.apply_command(Command::Close));
+
+    assert_eq!(snapshot_files(&dir), 0);
+    assert_eq!(manifest_text(&dir), "");
+}
+
+#[test]
+fn a_file_that_has_gone_comes_back_under_its_name() {
+    let dir = TempDir::new().unwrap();
+    let path = stored_edit(&dir, "# Notes\n");
+    std::fs::remove_file(&path).unwrap();
+
+    for _ in 0..3 {
+        let mut editor = launch(&dir, &[], &unasked());
+        assert_recovered(&editor, "# MY EDITNotes\n");
+        idle(&mut editor);
+        assert_eq!(snapshot_files(&dir), 1);
+    }
+}
+
+#[test]
+fn a_file_that_will_not_open_leaves_its_text_under_its_name() {
+    let dir = TempDir::new().unwrap();
+    let path = file(&dir, "notes.md");
+    left_behind(&dir, &[(7, Some(&path), "kept", 0)]);
+    std::fs::write(&path, [0xff, 0x00, 0xfe]).unwrap();
+
+    let editor = launch(&dir, &[], &unasked());
+    assert_eq!(
+        tab_names(&editor).last().map(String::as_str),
+        Some("notes.md (recovered)")
+    );
+}
+
+#[test]
+fn network_copies_of_one_name_come_back_as_separate_tabs() {
+    let dir = TempDir::new().unwrap();
+    let other = std::path::Path::new(r"\\other\share\notes.md");
+    let share = std::path::Path::new(SHARE);
+    left_behind(
+        &dir,
+        &[
+            (1, Some(share), "older", 100),
+            (2, Some(share), "newest", 0),
+            (3, Some(other), "other", 0),
+        ],
+    );
+
+    let mut editor = launch(&dir, &[], &unasked());
+    idle(&mut editor);
+    drop(editor);
+    let editor = launch(&dir, &[], &unasked());
+
+    assert_eq!(tab_names(&editor), ["notes.md (recovered)"; 3]);
+    let mut texts = unsaved(&editor);
+    texts.sort();
+    assert_eq!(texts, ["newest", "older", "other"]);
+}

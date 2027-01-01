@@ -1992,6 +1992,9 @@ impl<T: TextLayout> Editor<T> {
             if self.snapshotted.get(&id) == Some(&revision) {
                 continue;
             }
+            if let Some(store) = self.snapshots.as_mut() {
+                store.set_name(id, tab.recovered_name());
+            }
             todo.push(Snapshotting::Write(
                 id,
                 tab.path().map(Path::to_path_buf),
@@ -2102,7 +2105,8 @@ impl<T: TextLayout> Editor<T> {
     ///
     /// Each recovered buffer replaces the text of its tab — opening it if it was only a handle — and
     /// arrives *modified*, so the editor's ordinary unsaved-changes machinery protects it and the
-    /// user decides whether to keep it. Untitled buffers come back as untitled tabs.
+    /// user decides whether to keep it. Untitled buffers come back as untitled tabs, and text whose
+    /// file cannot be opened comes back in a tab named after it.
     pub fn restore_unsaved_work(&mut self, after_clean_exit: bool) {
         let Some(store) = self.snapshots.as_mut() else {
             return;
@@ -2183,8 +2187,9 @@ impl<T: TextLayout> Editor<T> {
         restored
     }
 
-    /// Puts one recovered buffer back, into the tab for `path` or else an untitled one. The tab
-    /// takes the copy's number, so nothing stored has to move.
+    /// Puts one recovered buffer back, into the tab for `path`, or else one named after the file it
+    /// cannot have, or else an untitled one. The tab takes the copy's number, so nothing stored has
+    /// to move.
     ///
     /// Recovery runs after the session has been restored, so the file it is recovering is usually
     /// *already* open. `Workspace::add` returns the existing tab for a path it already holds, which
@@ -2200,15 +2205,18 @@ impl<T: TextLayout> Editor<T> {
             Some(path) => {
                 let index = self.workspace.add(path.to_path_buf());
                 if self.workspace.activate(index).is_err() {
-                    // The file has gone since. The text still matters, so it comes back as an
-                    // untitled buffer rather than being dropped — which is what MDEDIT-55 already
-                    // does for a file deleted under a live tab.
-                    self.workspace.add_untitled()
+                    // The file will not open. The text still matters, so it comes back under the
+                    // file's name, as it does when the store finds the file gone.
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
+                    self.workspace.add_recovered(&name)
                 } else {
                     index
                 }
             }
-            None => self.workspace.add_untitled(),
+            None => match &entry.name {
+                Some(name) => self.workspace.add_recovered(name),
+                None => self.workspace.add_untitled(),
+            },
         };
 
         if self.workspace.activate(index).is_err() {
@@ -2239,7 +2247,8 @@ impl<T: TextLayout> Editor<T> {
     ///   running; a copy that has been sitting on disk since the last session is if anything more
     ///   likely to be stale.
     /// - **Unchanged, or gone** — restored. Gone is not a conflict: the stored text is then the only
-    ///   copy, and `restore_one` brings it back as a scratch buffer.
+    ///   copy, and `restore_one` brings it back with no file. A network file comes with no path
+    ///   either, so nothing here asks the filesystem about it.
     fn stored_edit_is_wanted(&mut self, entry: &mdedit_session::snapshot::Recovered) -> bool {
         let (Some(path), Some(stamp)) = (entry.path.as_deref(), entry.stamp) else {
             return true;
@@ -2630,7 +2639,7 @@ impl<T: TextLayout> Editor<T> {
             .workspace
             .active()
             .and_then(|index| self.workspace.tabs().get(index))
-            .map(mdedit_session::Tab::display_name);
+            .map(mdedit_session::Tab::suggested_name);
         let Some(path) = (self.pick_save_path)(suggestion.as_deref()) else {
             return false;
         };
@@ -6672,10 +6681,12 @@ impl<T: TextLayout> Editor<T> {
     /// **Asked of the path, not of the document.** A tab is a lightweight handle until it is shown,
     /// so most rows have no document to ask — and `detect::language_for` is the same answer the
     /// highlighting uses, which is what stops an icon disagreeing with the colours in the file it
-    /// names. A buffer with no path has no extension either, so it comes out plain text's.
+    /// names. A buffer with no path and no recovered name has no extension either, so it comes out
+    /// plain text's.
     fn icon_for(&self, index: usize) -> file_icon::Icon {
-        self.workspace.tabs()[index]
-            .path()
+        let tab = &self.workspace.tabs()[index];
+        tab.path()
+            .or_else(|| tab.recovered_name().map(Path::new))
             .map_or(file_icon::Icon::Text, |path| {
                 file_icon::Icon::of(crate::detect::language_for(path))
             })

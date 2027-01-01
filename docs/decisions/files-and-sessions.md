@@ -127,9 +127,16 @@ out of `AGENTS.md` when it passed 100 KB — see [the index](README.md) for why 
 - **A missing file is not a hostile one.** `validate`'s last rule is that a path names an existing
   regular file, and applying it to the store threw away the text of any file that had been *deleted*
   — the one case where the stored copy is the only copy left. A missing file now downgrades the entry
-  to one with no path and the text survives as a scratch buffer; the three security rules (UNC and
-  device paths, relative paths, traversal) still refuse outright, and there is a test saying so.
+  to one with no path and the text survives; relative paths and traversal still refuse outright, and
+  there is a test saying so.
   **When relaxing one rule in a boundary, prove the others are intact in the same commit.**
+- **A network path gives its text back and is never touched** (MDEDIT-264). Refusing the entry hid
+  the only copy of work on a share or in WSL, which closing the editor had not asked about. It is now
+  treated as a missing file is. The path is never opened, statted or passed to the shell, because
+  asking about a UNC path sends the user's credentials to the server it names. A buffer restored
+  without its file is a tab called `notes.md (recovered)`: never saved, not in the session file, its
+  language and Save As suggestion taken from the name. The manifest's optional `name` carries it over
+  further restarts. It is untrusted, so only a cleaned last component is kept.
 - **A file changed on disk is noticed on focus and before every save.** MDEDIT-55: `mdedit-file`
   carries a `Stamp` — modification time *and* length, never a hash, because comparing content means
   reading every open file on every focus. The stamp is taken **before** the read, so a write racing

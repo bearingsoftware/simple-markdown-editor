@@ -111,6 +111,20 @@ pub fn validate(path: &Path) -> Result<(), PathRejected> {
     }
 }
 
+/// The longest file name kept for a buffer restored without its file, in characters.
+const MAX_NAME: usize = 255;
+
+/// The file name at the end of `raw`, fit to show and to suggest, or `None` if nothing is left.
+///
+/// For a name that came out of a file we do not trust. It is never opened, so this only has to stop
+/// it passing for a directory or carrying control characters.
+pub(crate) fn plain_name(raw: &str) -> Option<String> {
+    let cleaned: String = raw.chars().filter(|c| !c.is_control()).collect();
+    let last = cleaned.rsplit(['\\', '/', ':']).next()?;
+    let name: String = last.chars().take(MAX_NAME).collect();
+    (!matches!(name.trim(), "" | "." | "..")).then_some(name)
+}
+
 /// Resolves a path given on the command line, or by the shell.
 ///
 /// The result is absolute, because everything downstream needs it to be: a tab is keyed by its path,
@@ -232,8 +246,9 @@ fn looks_like_wsl(reason: &PathRejected) -> bool {
 fn starts_with_double_separator(path: &Path) -> bool {
     let text = path.as_os_str().to_string_lossy();
     let mut characters = text.chars();
+    // Either separator in either place: Windows reads `\/server` as `\\server`.
     matches!(
         (characters.next(), characters.next()),
-        (Some('\\'), Some('\\')) | (Some('/'), Some('/'))
+        (Some('\\' | '/'), Some('\\' | '/'))
     )
 }

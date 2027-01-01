@@ -104,6 +104,9 @@ enum Origin {
     /// own name, and is never written to the session file: it can be regenerated, and restoring a
     /// stale copy of a reference document is worse than not restoring it.
     Generated(String),
+    /// Restored from a stored copy without its file, which has gone or is on a network. Carries
+    /// that file's plain name, never a path. Never saved anywhere, as `Untitled` is.
+    Recovered(String),
 }
 
 /// A file that is open in the editor.
@@ -137,7 +140,7 @@ impl Tab {
     pub fn path(&self) -> Option<&Path> {
         match &self.origin {
             Origin::File(path) => Some(path),
-            Origin::Untitled(_) | Origin::Generated(_) => None,
+            Origin::Untitled(_) | Origin::Generated(_) | Origin::Recovered(_) => None,
         }
     }
 
@@ -150,7 +153,23 @@ impl Tab {
     /// Whether this tab has never been saved anywhere.
     #[must_use]
     pub fn is_untitled(&self) -> bool {
-        matches!(self.origin, Origin::Untitled(_))
+        matches!(self.origin, Origin::Untitled(_) | Origin::Recovered(_))
+    }
+
+    /// The name of the file this buffer was restored from, if it came back without it.
+    #[must_use]
+    pub fn recovered_name(&self) -> Option<&str> {
+        match &self.origin {
+            Origin::Recovered(name) => Some(name),
+            Origin::File(_) | Origin::Untitled(_) | Origin::Generated(_) => None,
+        }
+    }
+
+    /// The file name Save As offers.
+    #[must_use]
+    pub fn suggested_name(&self) -> String {
+        self.recovered_name()
+            .map_or_else(|| self.display_name(), str::to_owned)
     }
 
     /// The name to put on the tab strip.
@@ -163,6 +182,7 @@ impl Tab {
             ),
             Origin::Untitled(number) => format!("Untitled {number}"),
             Origin::Generated(name) => name.clone(),
+            Origin::Recovered(name) => format!("{name} (recovered)"),
         }
     }
 
@@ -499,6 +519,29 @@ impl Workspace {
                 // only thing this editor will read to decide what a file is. It becomes Markdown at
                 // the moment it is saved as `.md`, through `bind_to_path`.
                 document: Document::in_language(&mdedit_language::PLAIN),
+                file: None,
+            }),
+        });
+        self.tabs.len() - 1
+    }
+
+    /// Adds an empty buffer named after a file it is not bound to, and returns its index. A `name`
+    /// with nothing usable in it gives an ordinary untitled tab.
+    pub fn add_recovered(&mut self, name: &str) -> usize {
+        let Some(name) = path::plain_name(name) else {
+            return self.add_untitled();
+        };
+        let document = match self.language_for {
+            Some(resolve) => Document::in_language(resolve(Path::new(&name))),
+            None => Document::from(""),
+        };
+        let snapshot_id = self.take_snapshot_id();
+        self.tabs.push(Tab {
+            origin: Origin::Recovered(name),
+            snapshot_id,
+            caret: ByteOffset::ZERO,
+            open: Some(OpenTab {
+                document,
                 file: None,
             }),
         });
