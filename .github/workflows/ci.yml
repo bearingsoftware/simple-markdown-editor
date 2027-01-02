@@ -10,8 +10,10 @@ name: CI
 # `mdedit-shell-win` and the DirectWrite backend for why dropping it is not an option.
 
 # `paths-ignore` goes on each event rather than beside them — at the top level it is silently
-# ignored. Documentation-only changes compile nothing: Rust doc comments live in `.rs` files, so this
-# skips prose only — AGENTS.md, the research briefs, the plans.
+# ignored. It is set on `push` only. A pull request always starts, so the required `CI result` job
+# always reports; the `changes` job decides whether its work is needed. Documentation-only changes
+# compile nothing: Rust doc comments live in `.rs` files, so this skips prose only — AGENTS.md, the
+# research briefs, the plans.
 on:
   push:
     branches: [main]
@@ -19,9 +21,6 @@ on:
       - "**.md"
       - "docs/**"
   pull_request:
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
   # May be dispatched by hand or by the status board (MDEDIT-195). Without the trigger every
   # dispatch failed 422 and the project stayed stale.
   workflow_dispatch:
@@ -48,10 +47,44 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # Decides whether the work jobs run. A pull request that changes only Markdown or `docs/` skips
+  # them, and `CI result` still reports. Pushes always run.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: decide
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          status=0
+          git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- . ':(exclude,glob)**/*.md' ':(exclude,glob)docs/**' || status=$?
+          case "$status" in
+            0) echo "run=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "run=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::git diff failed with status $status"; exit "$status" ;;
+          esac
+
   # Windows is the primary target, so it gates every PR rather than being a nightly afterthought.
   # It also catches what Linux cannot: line endings, path handling, and the platform layer.
   check:
     name: fmt · clippy · test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -139,6 +172,8 @@ jobs:
 
   msrv:
     name: MSRV (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     # Both, because `muda` and `rfd` are built only on Windows and set the floor there (MDEDIT-240).
     strategy:
@@ -165,6 +200,8 @@ jobs:
 
   deny:
     name: cargo-deny
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -183,6 +220,8 @@ jobs:
   # identical to the Stage and zip step in package.yml.
   notices:
     name: licence notices
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -197,6 +236,8 @@ jobs:
   # scripts/coverage-floors.json. Crates with no floor are not checked here.
   coverage:
     name: coverage (unit)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -223,3 +264,28 @@ jobs:
           name: coverage-lcov
           path: coverage-lcov/
           retention-days: 7
+
+  # The one check to require. It always runs, so a skipped or filtered pull request still reports.
+  # Passes only when the work jobs all succeeded, or all were skipped by `changes` deciding the
+  # change needed no CI.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [changes, check, msrv, deny, notices, coverage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - name: check every job
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e '
+            . as $n
+            | ($n | keys | map(select(. != "changes"))) as $jobs
+            | ($n.changes.result == "success")
+              and (if $n.changes.outputs.run == "true" then all($jobs[]; $n[.].result == "success")
+                   elif $n.changes.outputs.run == "false" then all($jobs[]; $n[.].result == "skipped")
+                   else false end)
+          ' > /dev/null || { echo "::error::CI result: a job failed, was cancelled, or was skipped when work was needed"; exit 1; }
